@@ -199,28 +199,33 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
       <div class="logo-mark"><span>LX</span></div>
       <div><div class="logo-name">LegalXML</div><div class="logo-sub">Publishing system</div></div>
     </div>
+    @{
+      var activePage = ViewData["ActivePage"]?.ToString();
+      var isUserMgmt = activePage == "Departments" || activePage == "Roles" || activePage == "Users" || activePage == "ScreenAccess";
+    }
     <div class="sb-nav" style="flex:1;overflow-y:auto;overflow-x:hidden">
       <div class="nav-sec">Main</div>
-      <a class="nav-item" href="#"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</a>
-      <a class="nav-item" href="#"><span class="nav-icon"><i class="ti ti-upload"></i></span>Intake queue<span class="nav-badge nb-w">12</span></a>
-      <a class="nav-item" href="#"><span class="nav-icon"><i class="ti ti-tags"></i></span>Tag review<span class="nav-badge nb-d">7</span></a>
-      <a class="nav-item" href="#"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>QC results</a>
-      <a class="nav-item" href="#"><span class="nav-icon"><i class="ti ti-world-upload"></i></span>Publication<span class="nav-badge nb-s">41</span></a>
+      <a class="nav-item @(activePage == "ArticleExtractor" ? "active" : "")" href="/ArticleExtractor"><span class="nav-icon"><i class="ti ti-file-text"></i></span>Article & OCR Extractor</a>
+      <a class="nav-item @(activePage == "Dashboard" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</a>
+      <a class="nav-item @(activePage == "Intake" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-upload"></i></span>Intake queue<span class="nav-badge nb-w">12</span></a>
+      <a class="nav-item @(activePage == "TagReview" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-tags"></i></span>Tag review<span class="nav-badge nb-d">7</span></a>
+      <a class="nav-item @(activePage == "QCResults" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>QC results</a>
+      <a class="nav-item @(activePage == "Publication" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-world-upload"></i></span>Publication<span class="nav-badge nb-s">41</span></a>
       <div class="nav-sec">Admin</div>
-      <a class="nav-item" href="#"><span class="nav-icon"><i class="ti ti-adjustments"></i></span>Tagging rules</a>
-      <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "Audit" ? "active" : "")" href="/Audit"><span class="nav-icon"><i class="ti ti-history"></i></span>Audit log</a>
-      <div class="nav-item active" style="background:var(--bga);color:var(--ta)">
+      <a class="nav-item @(activePage == "TaggingRules" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-adjustments"></i></span>Tagging rules</a>
+      <a class="nav-item @(activePage == "Audit" ? "active" : "")" href="/Audit"><span class="nav-icon"><i class="ti ti-history"></i></span>Audit log</a>
+      <div class="nav-item @(isUserMgmt ? "active" : "")">
         <span class="nav-icon"><i class="ti ti-users"></i></span>User management
       </div>
       <div class="nav-sub">
-        <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "Departments" ? "active" : "")" href="/Departments"><span class="nav-icon"><i class="ti ti-building"></i></span>Departments</a>
-        <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "Roles" ? "active" : "")" href="/Roles"><span class="nav-icon"><i class="ti ti-shield"></i></span>Roles</a>
-        <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "Users" ? "active" : "")" href="/Users"><span class="nav-icon"><i class="ti ti-user"></i></span>Users</a>
-        <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "ScreenAccess" ? "active" : "")" href="/ScreenAccess"><span class="nav-icon"><i class="ti ti-lock"></i></span>Screen access</a>
+        <a class="nav-item @(activePage == "Departments" ? "active" : "")" href="/Departments"><span class="nav-icon"><i class="ti ti-building"></i></span>Departments</a>
+        <a class="nav-item @(activePage == "Roles" ? "active" : "")" href="/Roles"><span class="nav-icon"><i class="ti ti-shield"></i></span>Roles</a>
+        <a class="nav-item @(activePage == "Users" ? "active" : "")" href="/Users"><span class="nav-icon"><i class="ti ti-user"></i></span>Users</a>
+        <a class="nav-item @(activePage == "ScreenAccess" ? "active" : "")" href="/ScreenAccess"><span class="nav-icon"><i class="ti ti-lock"></i></span>Screen access</a>
       </div>
-      <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "Settings" ? "active" : "")" href="/Settings"><span class="nav-icon"><i class="ti ti-settings"></i></span>Settings</a>
-      <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "Communication" ? "active" : "")" href="/Settings/Communication"><span class="nav-icon"><i class="ti ti-mail-fast"></i></span>Communication</a>
-      <a class="nav-item @(ViewData["ActivePage"]?.ToString() == "CommunicationEvents" ? "active" : "")" href="/CommunicationEvents"><span class="nav-icon"><i class="ti ti-bell-ringing"></i></span>Communication events</a>
+      <a class="nav-item @(activePage == "Settings" ? "active" : "")" href="/Settings"><span class="nav-icon"><i class="ti ti-settings"></i></span>Settings</a>
+      <a class="nav-item @(activePage == "Communication" ? "active" : "")" href="/Settings/Communication"><span class="nav-icon"><i class="ti ti-mail-fast"></i></span>Communication</a>
+      <a class="nav-item @(activePage == "CommunicationEvents" ? "active" : "")" href="/CommunicationEvents"><span class="nav-icon"><i class="ti ti-bell-ringing"></i></span>Communication events</a>
     </div>
     @{
       var userName = Context.Request.Cookies["user_name"] ?? "System Administrator";
@@ -272,11 +277,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
     </div>
 
     <!-- TABS -->
-    @{
-      var activePage = ViewData["ActivePage"]?.ToString();
-      var showUserMgmtTabs = activePage == "Departments" || activePage == "Roles" || activePage == "Users" || activePage == "ScreenAccess";
-    }
-    @if (showUserMgmtTabs)
+    @if (isUserMgmt)
     {
       <div class="tabs">
         <a class="tab @(activePage == "Departments" ? "active" : "")" href="/Departments"><i class="ti ti-building" style="font-size:13px"></i>Departments</a>

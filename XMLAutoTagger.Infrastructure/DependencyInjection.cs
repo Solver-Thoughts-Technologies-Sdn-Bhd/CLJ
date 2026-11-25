@@ -5,6 +5,8 @@ using XMLAutoTagger.Application.Common.Interfaces;
 using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence;
 using XMLAutoTagger.Infrastructure.Services;
+using XMLAutoTagger.Infrastructure.Services.ArticleExtractor;
+using XMLAutoTagger.Infrastructure.Services.Ocr;
 
 namespace XMLAutoTagger.Infrastructure
 {
@@ -70,6 +72,10 @@ namespace XMLAutoTagger.Infrastructure
             services.AddScoped<IAuditService, AuditService>();
             services.AddHttpClient();
             services.AddScoped<ICommunicationService, CommunicationService>();
+
+            // 4. OCR & Article Extraction Engine
+            services.AddSingleton<NativeOcrService>();
+            services.AddScoped<IArticleExtractionService, ArticleExtractionService>();
 
             return services;
         }

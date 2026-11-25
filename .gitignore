@@ -5,7 +5,9 @@ docs/
 # Build artifacts
 **/bin/
 **/obj/
-bin/
+bin/**/output/
+output/
+
 obj/
 
 # Visual Studio user files

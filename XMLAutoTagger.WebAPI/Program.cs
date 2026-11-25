@@ -64,6 +64,23 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger";
 });
 
+app.UseStaticFiles();
+
+// Serve extracted article chart images from Output/cases
+var outputDir = builder.Configuration["OcrSettings:OutputDirectory"] 
+    ?? Path.Combine(builder.Environment.ContentRootPath, "Output");
+var casesDir = Path.Combine(outputDir, "cases");
+var casesXmlDir = Path.Combine(outputDir, "casesxml");
+
+if (!Directory.Exists(casesDir)) Directory.CreateDirectory(casesDir);
+if (!Directory.Exists(casesXmlDir)) Directory.CreateDirectory(casesXmlDir);
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(casesDir),
+    RequestPath = "/cases"
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 

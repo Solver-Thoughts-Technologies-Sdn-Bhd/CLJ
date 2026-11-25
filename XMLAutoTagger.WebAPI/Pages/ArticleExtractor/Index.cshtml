@@ -1,0 +1,1454 @@
+@page "/ArticleExtractor"
+@model XMLAutoTagger.WebAPI.Pages.ArticleExtractor.IndexModel
+@{
+  ViewData["Title"] = "Article & OCR Extractor";
+
+  ViewData["PageHeading"] = "Article & OCR Extractor";
+
+  ViewData["PageSubtitle"] = "Upload legal PDFs to extract page-demarcated XML and isolate substantive charts";
+
+  ViewData["ActivePage"] = "ArticleExtractor";
+}
+
+<style>
+  .extractor-card {
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .selector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .opt-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .opt-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--tm);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .radio-card-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .radio-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: var(--r);
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .radio-card:hover {
+    background: var(--s3);
+    border-color: var(--bds);
+  }
+  .radio-card.active {
+    background: var(--bga);
+    border-color: var(--ta);
+    color: var(--ta);
+  }
+  .radio-card input {
+    accent-color: var(--ta);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+  .rc-info {
+    flex: 1;
+  }
+  .rc-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rc-desc {
+    font-size: 11px;
+    color: var(--ts);
+    margin-top: 2px;
+  }
+  .rc-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+  .drop-zone {
+    border: 2px dashed var(--bds);
+    border-radius: 8px;
+    padding: 28px 20px;
+    text-align: center;
+    background: var(--s2);
+    cursor: pointer;
+    transition: all .2s;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--ta);
+    background: var(--bga);
+  }
+  .drop-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .dz-icon {
+    font-size: 36px;
+    color: var(--ta);
+    margin-bottom: 8px;
+  }
+  .file-preview {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid var(--bda);
+    border-radius: var(--r);
+    margin-top: 10px;
+  }
+
+  /* OUTPUT VIEWER */
+  .results-container {
+    display: none;
+    margin-top: 24px;
+  }
+  .view-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--bd);
+    background: var(--sf);
+    border-radius: 8px 8px 0 0;
+    padding: 0 16px;
+    gap: 8px;
+  }
+  .v-tab {
+    padding: 12px 18px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ts);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all .15s;
+  }
+  .v-tab:hover {
+    color: var(--tp);
+  }
+  .v-tab.active {
+    color: var(--ta);
+    border-bottom-color: var(--ta);
+  }
+  .v-pane {
+    display: none;
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    padding: 20px;
+  }
+  .v-pane.active {
+    display: block;
+  }
+
+  /* XML Code View */
+  .code-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: #202020;
+    color: #f0f0f0;
+    border-radius: 6px 6px 0 0;
+    font-size: 11.5px;
+  }
+  .xml-editor {
+    width: 100%;
+    height: 520px;
+    background: #181818;
+    color: #e6e6e6;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    padding: 16px;
+    border: none;
+    border-radius: 0 0 6px 6px;
+    resize: vertical;
+    outline: none;
+    white-space: pre;
+    overflow: auto;
+  }
+
+  /* Live Article Preview */
+  .article-preview-paper {
+    background: #fff;
+    color: #111;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 40px 48px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border: 1px solid var(--bd);
+    border-radius: 4px;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .article-preview-paper h1, .article-preview-paper h2 {
+    font-family: var(--font);
+    text-transform: uppercase;
+    text-align: center;
+    letter-spacing: .03em;
+    margin-bottom: 12px;
+  }
+  .article-preview-paper .citation {
+    font-size: 11px;
+    color: #666;
+    font-family: var(--font);
+    margin-bottom: 24px;
+  }
+  .article-preview-paper .author {
+    text-align: center;
+    font-style: italic;
+    margin-bottom: 28px;
+  }
+  .page-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 32px 0 20px;
+    color: #888;
+    font-size: 11px;
+    font-family: var(--font);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .page-divider::before, .page-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e0e0e0;
+  }
+  .article-preview-paper p {
+    margin-bottom: 14px;
+    text-align: justify;
+  }
+  .article-preview-paper .chart-box {
+    text-align: center;
+    margin: 24px 0;
+  }
+  .article-preview-paper .chart-box img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  }
+  .article-preview-paper .chart-caption {
+    font-size: 12px;
+    font-style: italic;
+    color: #555;
+    margin-top: 6px;
+    font-family: var(--font);
+  }
+
+  /* Tab 4: Side-by-Side PDF vs XML */
+  .split-viewer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    height: 760px;
+    margin-top: 4px;
+  }
+  .split-pane {
+    background: #fff;
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 100%;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.02);
+  }
+  .split-pane-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--s2);
+    border-bottom: 1px solid var(--bd);
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .split-pane-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    background: #525659;
+  }
+  .split-pane-body.xml-bg {
+    background: #181818;
+  }
+  .split-pane-body iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+  .split-pane-body textarea {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 16px;
+    border: none;
+    border-radius: 0;
+    resize: none;
+    outline: none;
+    background: #181818;
+    color: #e6e6e6;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre;
+    overflow: auto;
+  }
+  .split-view-mode-pills {
+    display: inline-flex;
+    background: var(--s3);
+    border-radius: 4px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .split-pill {
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 3px;
+    border: none;
+    background: transparent;
+    color: var(--ts);
+    cursor: pointer;
+    transition: all .12s;
+  }
+  .split-pill.active {
+    background: #fff;
+    color: var(--tp);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  @@media (max-width: 900px) {
+    .split-viewer-grid {
+      grid-template-columns: 1fr;
+      height: 1200px;
+    }
+  }
+
+  /* Gallery Grid */
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .gallery-card {
+    background: #fff;
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .gallery-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+  }
+  .gallery-img-wrap {
+    height: 180px;
+    background: var(--s2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .gallery-img-wrap img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .gallery-meta {
+    padding: 10px 12px;
+    border-top: 1px solid var(--bd);
+  }
+  .gallery-title {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gallery-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  /* Step-by-Step Progress Box */
+  .loading-state {
+    display: none;
+    margin-top: 24px;
+    padding: 24px;
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+  }
+  .progress-box {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .progress-bar-track {
+    height: 9px;
+    background: var(--s3);
+    border: 1px solid var(--bd);
+    border-radius: 99px;
+    overflow: hidden;
+    position: relative;
+    margin-bottom: 22px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--ta), #2563eb);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.35s ease;
+    position: relative;
+  }
+  .progress-bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(255,255,255,0) 0%,
+      rgba(255,255,255,0.45) 50%,
+      rgba(255,255,255,0) 100%
+    );
+    animation: shimmer 1.5s infinite;
+  }
+  @@keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  .progress-steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--sf);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    transition: all 0.25s ease;
+  }
+  .step-item.pending {
+    opacity: 0.55;
+  }
+  .step-item.active {
+    opacity: 1.0;
+    border-color: var(--ta);
+    background: var(--bga);
+    box-shadow: 0 0 0 1px var(--ta);
+  }
+  .step-item.done {
+    opacity: 1.0;
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.05);
+  }
+  .step-icon-wrap {
+    font-size: 18px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+  }
+  .step-icon {
+    display: none;
+  }
+  .step-item.pending .pending-icon {
+    display: inline-block;
+    color: var(--tm);
+  }
+  .step-item.active .active-icon {
+    display: inline-block;
+    color: var(--ta);
+  }
+  .step-item.done .done-icon {
+    display: inline-block;
+    color: var(--tg);
+  }
+  .spin {
+    animation: spin 0.85s linear infinite;
+  }
+  .step-content {
+    flex: 1;
+  }
+  .step-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--tp);
+  }
+  .step-item.active .step-title {
+    color: var(--ta);
+  }
+  .step-item.done .step-title {
+    color: var(--tp);
+  }
+  .step-desc {
+    font-size: 11px;
+    color: var(--ts);
+    margin-top: 1px;
+  }
+  @@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<div class="extractor-card">
+  <div style="margin-bottom: 18px;">
+    <div style="font-size: 15px; font-weight: 600;">Legal PDF to XML & Chart Extraction Studio</div>
+    <div style="font-size: 12px; color: var(--ts);">Select document composition, choose your OCR engine, and convert legal articles into structured XML with isolated figures.</div>
+  </div>
+
+  <form id="extractForm" enctype="multipart/form-data">
+    <div class="selector-grid">
+      <!-- 1. PDF Type Selection -->
+      <div class="opt-group">
+        <label class="opt-label"><i class="ti ti-file-type-pdf"></i> Step 1: Select PDF Type</label>
+        <div class="radio-card-group">
+          <label class="radio-card active" onclick="selectPdfType('text_with_image', this)">
+            <input type="radio" name="pdfType" value="text_with_image" checked>
+            <div class="rc-info">
+              <div class="rc-title">
+                <span>Text with image</span>
+                <span class="rc-badge b-a">Recommended</span>
+              </div>
+              <div class="rc-desc">Digital article containing embedded charts/figures.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" onclick="selectPdfType('raw_text', this)">
+            <input type="radio" name="pdfType" value="raw_text">
+            <div class="rc-info">
+              <div class="rc-title">
+                <span>Raw text PDF</span>
+                <span class="rc-badge b-s">Vector</span>
+              </div>
+              <div class="rc-desc">Pure digital text paper without images.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" onclick="selectPdfType('image_pdf', this)">
+            <input type="radio" name="pdfType" value="image_pdf">
+            <div class="rc-info">
+              <div class="rc-title">
+                <span>Image PDF</span>
+                <span class="rc-badge b-w">Scanned</span>
+              </div>
+              <div class="rc-desc">Photocopy or scanned document without selectable text.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Model Type Selection -->
+      <div class="opt-group">
+        <label class="opt-label"><i class="ti ti-cpu"></i> Step 2: Select Model Type</label>
+        <div class="radio-card-group">
+          <label class="radio-card active" id="cardModelInstant" onclick="selectModelType('instant', this)">
+            <input type="radio" name="modelType" value="instant" checked>
+            <div class="rc-info">
+              <div class="rc-title">
+                <span>Instant OCR</span>
+                <span class="rc-badge b-s">&lt; 0.1s Stream</span>
+              </div>
+              <div class="rc-desc">Vector stream extraction; 100% exact digital text.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="cardModelTesseract" onclick="selectModelType('tesseract', this)">
+            <input type="radio" name="modelType" value="tesseract">
+            <div class="rc-info">
+              <div class="rc-title">
+                <span>Tesseract OCR</span>
+                <span class="rc-badge b-a">~1-2s Native C++</span>
+              </div>
+              <div class="rc-desc">Ultra-fast local OCR via Docnet + libtesseract.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="cardModelPaddle" onclick="selectModelType('paddle', this)">
+            <input type="radio" name="modelType" value="paddle">
+            <div class="rc-info">
+              <div class="rc-title">
+                <span>Paddle OCR</span>
+                <span class="rc-badge b-p">~30-45s Deep AI</span>
+              </div>
+              <div class="rc-desc">Deep neural network (DBNet + SVTR) for complex scans.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. File Upload Area -->
+    <div class="opt-group">
+      <label class="opt-label"><i class="ti ti-upload"></i> Step 3: Upload PDF Document</label>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="pdfFileInput" name="file" accept=".pdf" required onchange="handleFileSelected(this.files)">
+        <div class="dz-icon"><i class="ti ti-cloud-upload"></i></div>
+        <div style="font-size: 13.5px; font-weight: 600; color: var(--tp);">Click to browse or drag & drop PDF here</div>
+        <div style="font-size: 11px; color: var(--tm); margin-top: 4px;">Supports research articles, judgments, and legal journals (.pdf)</div>
+      </div>
+
+      <div class="file-preview" id="filePreview">
+        <i class="ti ti-file-text" style="font-size: 24px; color: var(--tr);"></i>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-weight: 600; font-size: 12.5px;" id="fpName">document.pdf</div>
+          <div style="font-size: 11px; color: var(--tm);" id="fpSize">0 KB</div>
+        </div>
+        <button type="button" class="btn btn-xs btn-danger" onclick="clearFile()"><i class="ti ti-trash"></i> Remove</button>
+      </div>
+    </div>
+
+    <!-- Submit Action -->
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 20px;">
+      <button type="submit" class="btn btn-accent" id="btnSubmit" style="padding: 8px 20px; font-size: 13px;">
+        <i class="ti ti-player-play"></i> Start Extraction
+      </button>
+      <span id="validationMsg" style="font-size: 12px; color: var(--tr);"></span>
+    </div>
+  </form>
+
+  <!-- Step-by-Step Progress State -->
+  <div class="loading-state" id="loadingState">
+    <div class="progress-box">
+      <!-- Progress Bar Header with Percentage & Timer -->
+      <div class="progress-header">
+        <div>
+          <div style="font-size: 14px; font-weight: 600; color: var(--tp);" id="loadingTitle">Processing document...</div>
+          <div style="font-size: 11.5px; color: var(--ts); margin-top: 2px;" id="loadingSubtitle">Initializing extraction pipeline...</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--ta);" id="progressPercent">0%</div>
+          <div style="font-size: 11px; color: var(--tm);" id="progressElapsed">Elapsed: 0.0s</div>
+        </div>
+      </div>
+
+      <!-- Animated Progress Bar -->
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressBarFill" style="width: 0%;"></div>
+      </div>
+
+      <!-- Step-by-Step Milestones Checklist -->
+      <div class="progress-steps-list">
+        <div class="step-item pending" id="step1">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">1. Document Ingestion & Validation</div>
+            <div class="step-desc" id="step1Desc">Verifying PDF structure, dimensions, and page count...</div>
+          </div>
+        </div>
+
+        <div class="step-item pending" id="step2">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">2. Text & Character Stream Recognition</div>
+            <div class="step-desc" id="step2Desc">Extracting legal text stream across all pages...</div>
+          </div>
+        </div>
+
+        <div class="step-item pending" id="step3">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">3. Chart & Figure Isolation</div>
+            <div class="step-desc" id="step3Desc">Detecting and isolating substantive embedded graphics...</div>
+          </div>
+        </div>
+
+        <div class="step-item pending" id="step4">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">4. XML Compilation & Output Packaging</div>
+            <div class="step-desc" id="step4Desc">Compiling page-demarcated legal XML and linking preview assets...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Results Section: Triple Viewer -->
+<div class="results-container" id="resultsContainer">
+  <!-- Metrics Banner -->
+  <div class="card" style="margin-bottom: 14px; background: var(--s2);">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; flex-wrap: wrap; gap: 10px;">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Engine:</span>
+          <strong style="font-size: 12px; margin-left: 4px;" id="resEngine">-</strong>
+        </div>
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Elapsed:</span>
+          <strong style="font-size: 12px; margin-left: 4px; color: var(--tg);" id="resElapsed">-</strong>
+        </div>
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Charts Extracted:</span>
+          <strong style="font-size: 12px; margin-left: 4px; color: var(--ta);" id="resImagesCount">0</strong>
+        </div>
+      </div>
+      <div>
+        <a id="btnDownloadXmlTop" href="#" class="btn btn-sm btn-accent" download>
+          <i class="ti ti-download"></i> Download XML
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Viewer Navigation Tabs -->
+  <div class="view-tabs">
+    <div class="v-tab active" onclick="switchViewerTab('tabXml', this)">
+      <i class="ti ti-code"></i> XML View
+    </div>
+    <div class="v-tab" onclick="switchViewerTab('tabPreview', this)">
+      <i class="ti ti-layout-columns"></i> Image with XML View
+    </div>
+    <div class="v-tab" onclick="switchViewerTab('tabImages', this)">
+      <i class="ti ti-photo"></i> Image View (<span id="tabImgBadge">0</span>)
+    </div>
+    <div class="v-tab" onclick="switchViewerTab('tabSideBySide', this)">
+      <i class="ti ti-columns"></i> PDF vs XML View
+    </div>
+  </div>
+
+  <!-- Tab 1: XML View -->
+  <div class="v-pane active" id="tabXml">
+    <div class="code-toolbar">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <i class="ti ti-file-code"></i>
+        <span id="xmlFileNameDisplay">output.xml</span>
+      </div>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" class="btn btn-xs" onclick="copyXmlToClipboard()" style="background:#333;color:#fff;border-color:#555;">
+          <i class="ti ti-copy"></i> Copy XML
+        </button>
+        <button type="button" class="btn btn-xs" onclick="downloadCurrentXml()" style="background:var(--ta);color:#fff;border-color:var(--ta);">
+          <i class="ti ti-download"></i> Download
+        </button>
+      </div>
+    </div>
+    <textarea class="xml-editor" id="xmlContentArea" readonly spellcheck="false"></textarea>
+  </div>
+
+  <!-- Tab 2: Image with XML View (Rendered Article Flow) -->
+  <div class="v-pane" id="tabPreview">
+    <div class="article-preview-paper" id="articleRenderContainer">
+      <!-- Dynamically generated from parsed XML -->
+    </div>
+  </div>
+
+  <!-- Tab 3: Image View (Extracted Assets Gallery) -->
+  <div class="v-pane" id="tabImages">
+    <div style="margin-bottom: 14px; font-size: 12px; color: var(--ts);" id="gallerySummaryText">
+      All substantive charts and figures isolated from the document (excluding logos and headers):
+    </div>
+    <div class="gallery-grid" id="galleryContainer">
+      <!-- Dynamically populated -->
+    </div>
+  </div>
+
+  <!-- Tab 4: Side-by-Side PDF vs XML View -->
+  <div class="v-pane" id="tabSideBySide">
+    <div class="split-viewer-grid">
+      <!-- Left: Original Uploaded PDF -->
+      <div class="split-pane">
+        <div class="split-pane-hdr">
+          <div style="display: flex; align-items: center; gap: 7px;">
+            <i class="ti ti-file-type-pdf" style="color: var(--tr); font-size: 16px;"></i>
+            <span id="splitPdfName">Original Uploaded PDF</span>
+          </div>
+          <div>
+            <a id="splitPdfPopout" href="#" target="_blank" class="btn btn-xs" style="background:#fff;border-color:var(--bds);">
+              <i class="ti ti-external-link"></i> Popout PDF
+            </a>
+          </div>
+        </div>
+        <div class="split-pane-body" style="background:#525659;position:relative;">
+          <iframe id="splitPdfFrame" src="" title="Original Uploaded PDF"></iframe>
+          <div id="splitPdfPlaceholder" style="display:none;position:absolute;inset:0;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--tm);font-size:12px;gap:8px;">
+            <i class="ti ti-file-upload" style="font-size:28px;"></i>
+            <span>Upload a PDF to view side-by-side</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Converted Legal XML -->
+      <div class="split-pane">
+        <div class="split-pane-hdr">
+          <div style="display: flex; align-items: center; gap: 7px;">
+            <i class="ti ti-file-code" style="color: var(--ta); font-size: 16px;"></i>
+            <span id="splitXmlName">Converted XML</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div class="split-view-mode-pills">
+              <button type="button" class="split-pill active" id="btnSplitModeCode" onclick="toggleSplitRightMode('code', this)">XML Code</button>
+              <button type="button" class="split-pill" id="btnSplitModePreview" onclick="toggleSplitRightMode('preview', this)">Formatted View</button>
+            </div>
+            <button type="button" class="btn btn-xs" onclick="copyXmlToClipboard()" style="background:#333;color:#fff;border-color:#555;">
+              <i class="ti ti-copy"></i> Copy
+            </button>
+            <button type="button" class="btn btn-xs btn-accent" onclick="downloadCurrentXml()">
+              <i class="ti ti-download"></i> Download
+            </button>
+          </div>
+        </div>
+        <div class="split-pane-body xml-bg" id="splitRightBody">
+          <textarea id="splitXmlArea" readonly spellcheck="false"></textarea>
+          <div id="splitPreviewWrap" style="display:none;height:100%;overflow-y:auto;background:var(--bg);padding:20px;">
+            <div class="article-preview-paper" id="splitArticleRenderContainer" style="padding:28px 32px;max-width:100%;box-shadow:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Image Lightbox Modal -->
+<div class="modal-overlay" id="imgModal" style="display: none;" onclick="closeModal()">
+  <div class="modal-box" style="max-width: 800px; padding: 12px; text-align: center;" onclick="event.stopPropagation()">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <span style="font-weight: 600; font-size: 13px;" id="modalImgTitle">Image Preview</span>
+      <button class="btn btn-xs btn-danger" onclick="closeModal()"><i class="ti ti-x"></i></button>
+    </div>
+    <img id="modalImgSrc" src="" style="max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 4px;">
+    <div style="margin-top: 10px; display: flex; justify-content: flex-end; gap: 6px;">
+      <a id="modalImgDownload" href="#" download class="btn btn-sm btn-accent"><i class="ti ti-download"></i> Download Image</a>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+  <script>
+    let currentExtractionResult = null;
+
+    // Radio button card styling and smart defaults
+    function selectPdfType(type, element) {
+      document.querySelectorAll('input[name="pdfType"]').forEach(r => {
+        r.closest('.radio-card').classList.remove('active');
+      });
+      element.classList.add('active');
+      element.querySelector('input').checked = true;
+
+      // Automatically remove attached file and reset results when PDF type changes
+      clearFile();
+      const resultsContainer = document.getElementById('resultsContainer');
+      if (resultsContainer) resultsContainer.style.display = 'none';
+
+      const instantCard = document.getElementById('cardModelInstant');
+
+      // Smart auto-recommendation for model type
+      if (type === 'image_pdf') {
+        const tessCard = document.getElementById('cardModelTesseract');
+        selectModelType('tesseract', tessCard, false);
+        instantCard.style.opacity = '0.45';
+        instantCard.title = 'Scanned PDF requires an OCR engine';
+      } else {
+        instantCard.style.opacity = '1.0';
+        instantCard.title = '';
+        const instantCardEl = document.getElementById('cardModelInstant');
+        selectModelType('instant', instantCardEl, false);
+      }
+    }
+
+    function selectModelType(model, element, triggerClear = true) {
+      const selectedPdfType = document.querySelector('input[name="pdfType"]:checked')?.value;
+      if (model === 'instant' && selectedPdfType === 'image_pdf') {
+        alert('Scanned image PDFs contain no selectable vector characters. An OCR engine (Tesseract or Paddle) is required.');
+        const tessCard = document.getElementById('cardModelTesseract');
+        selectModelType('tesseract', tessCard, false);
+        return;
+      }
+      document.querySelectorAll('input[name="modelType"]').forEach(r => {
+        r.closest('.radio-card').classList.remove('active');
+      });
+      element.classList.add('active');
+      element.querySelector('input').checked = true;
+
+      // Automatically remove attached file and reset results when Model type changes
+      if (triggerClear) {
+        clearFile();
+        const resultsContainer = document.getElementById('resultsContainer');
+        if (resultsContainer) resultsContainer.style.display = 'none';
+      }
+    }
+
+    // Drag and drop / file handling
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('pdfFileInput');
+    const filePreview = document.getElementById('filePreview');
+
+    ['dragenter', 'dragover'].forEach(name => {
+      dropZone.addEventListener(name, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(name => {
+      dropZone.addEventListener(name, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        handleFileSelected(e.dataTransfer.files);
+      }
+    });
+
+    let currentPdfBlobUrl = null;
+
+    function handleFileSelected(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        alert('Please upload a valid .pdf file.');
+        clearFile();
+        return;
+      }
+
+      if (currentPdfBlobUrl) {
+        URL.revokeObjectURL(currentPdfBlobUrl);
+      }
+      currentPdfBlobUrl = URL.createObjectURL(file);
+
+      // Pre-link side-by-side iframe
+      const splitFrame = document.getElementById('splitPdfFrame');
+      const splitPopout = document.getElementById('splitPdfPopout');
+      const splitTitle = document.getElementById('splitPdfName');
+      const splitHolder = document.getElementById('splitPdfPlaceholder');
+      if (splitFrame) splitFrame.src = currentPdfBlobUrl;
+      if (splitPopout) splitPopout.href = currentPdfBlobUrl;
+      if (splitTitle) splitTitle.textContent = file.name;
+      if (splitHolder) splitHolder.style.display = 'none';
+
+      document.getElementById('fpName').textContent = file.name;
+      document.getElementById('fpSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+      filePreview.style.display = 'flex';
+      dropZone.style.display = 'none';
+      document.getElementById('validationMsg').textContent = '';
+    }
+
+    function clearFile() {
+      if (currentPdfBlobUrl) {
+        URL.revokeObjectURL(currentPdfBlobUrl);
+        currentPdfBlobUrl = null;
+      }
+      fileInput.value = '';
+      filePreview.style.display = 'none';
+      dropZone.style.display = 'block';
+
+      const splitFrame = document.getElementById('splitPdfFrame');
+      const splitPopout = document.getElementById('splitPdfPopout');
+      const splitTitle = document.getElementById('splitPdfName');
+      const splitHolder = document.getElementById('splitPdfPlaceholder');
+      if (splitFrame) splitFrame.src = '';
+      if (splitPopout) splitPopout.href = '#';
+      if (splitTitle) splitTitle.textContent = 'Original Uploaded PDF';
+      if (splitHolder) splitHolder.style.display = 'flex';
+    }
+
+    // Step-by-Step Progress Bar Controller
+    class StepProgressBar {
+      constructor() {
+        this.container = document.getElementById('loadingState');
+        this.fill = document.getElementById('progressBarFill');
+        this.percentText = document.getElementById('progressPercent');
+        this.elapsedText = document.getElementById('progressElapsed');
+        this.title = document.getElementById('loadingTitle');
+        this.subtitle = document.getElementById('loadingSubtitle');
+        this.stepElements = [
+          document.getElementById('step1'),
+          document.getElementById('step2'),
+          document.getElementById('step3'),
+          document.getElementById('step4')
+        ];
+        this.timer = null;
+        this.progressTimer = null;
+        this.scheduleTimeline = [];
+        this.startTime = 0;
+        this.currentPercent = 0;
+      }
+
+      start(pdfType, modelType) {
+        this.startTime = Date.now();
+        this.currentPercent = 0;
+        this.updatePercent(5);
+        this.fill.style.background = 'linear-gradient(90deg, var(--ta), #2563eb)';
+        this.container.style.display = 'block';
+
+        const step2Desc = document.getElementById('step2Desc');
+        const step3Desc = document.getElementById('step3Desc');
+
+        if (pdfType === 'image_pdf') {
+          step2Desc.textContent = (modelType === 'paddle')
+            ? 'Running PaddleOCR deep neural network inference on scanned pages...'
+            : 'Rendering high-resolution pages & executing Native C++ Tesseract OCR...';
+          step3Desc.textContent = 'Bypassing chart extraction for pure scanned photocopy text...';
+        } else if (pdfType === 'raw_text') {
+          step2Desc.textContent = 'Extracting digital vector character stream instantly (< 0.1s)...';
+          step3Desc.textContent = 'Bypassing chart extraction for pure raw text paper...';
+        } else {
+          step2Desc.textContent = (modelType === 'paddle')
+            ? 'Executing PaddleOCR character stream analysis...'
+            : (modelType === 'tesseract')
+              ? 'Executing Tesseract C++ OCR on page layers...'
+              : 'Extracting digital vector character stream (< 0.1s)...';
+          step3Desc.textContent = 'Detecting raster images and vector chart diagrams...';
+        }
+
+        // Reset all steps to pending
+        this.stepElements.forEach(el => {
+          if (el) el.className = 'step-item pending';
+        });
+
+        // Activate step 1
+        this.setStepStatus(0, 'active');
+        this.title.textContent = 'Processing Document...';
+        this.subtitle.textContent = 'Uploading and validating PDF structure...';
+
+        // Start elapsed timer
+        this.timer = setInterval(() => {
+          const elapsed = ((Date.now() - this.startTime) / 1000).toFixed(1);
+          this.elapsedText.textContent = `Elapsed: ${elapsed}s`;
+        }, 100);
+
+        // Dynamic milestone timing based on model
+        const expectedTotalMs = (modelType === 'paddle') ? 35000 : (modelType === 'tesseract' ? 4500 : 1600);
+
+        const t1 = Math.min(expectedTotalMs * 0.15, 600);
+        const t2 = Math.min(expectedTotalMs * 0.55, Math.max(expectedTotalMs - 900, 1000));
+        const t3 = Math.min(expectedTotalMs * 0.80, Math.max(expectedTotalMs - 400, 1400));
+
+        this.scheduleTimeline = [
+          setTimeout(() => {
+            this.setStepStatus(0, 'done');
+            this.setStepStatus(1, 'active');
+            this.updatePercent(35);
+            this.subtitle.textContent = step2Desc.textContent;
+          }, t1),
+
+          setTimeout(() => {
+            this.setStepStatus(1, 'done');
+            this.setStepStatus(2, 'active');
+            this.updatePercent(70);
+            this.subtitle.textContent = step3Desc.textContent;
+          }, t2),
+
+          setTimeout(() => {
+            this.setStepStatus(2, 'done');
+            this.setStepStatus(3, 'active');
+            this.updatePercent(88);
+            this.subtitle.textContent = 'Compiling Akoma Ntoso / Legal XML structure...';
+          }, t3)
+        ];
+
+        // Smooth increment between milestones up to 92%
+        this.progressTimer = setInterval(() => {
+          if (this.currentPercent < 92) {
+            this.updatePercent(this.currentPercent + 1);
+          }
+        }, Math.max(expectedTotalMs / 100, 50));
+      }
+
+      updatePercent(val) {
+        this.currentPercent = Math.min(val, 100);
+        this.fill.style.width = `${this.currentPercent}%`;
+        this.percentText.textContent = `${this.currentPercent}%`;
+      }
+
+      setStepStatus(idx, status) {
+        if (this.stepElements[idx]) {
+          this.stepElements[idx].className = `step-item ${status}`;
+        }
+      }
+
+      complete() {
+        if (this.scheduleTimeline) {
+          this.scheduleTimeline.forEach(clearTimeout);
+        }
+        clearInterval(this.progressTimer);
+        clearInterval(this.timer);
+
+        this.stepElements.forEach((el, i) => this.setStepStatus(i, 'done'));
+        this.updatePercent(100);
+        this.title.textContent = 'Extraction Complete!';
+        this.subtitle.textContent = 'Compiling output tabs and live article stream...';
+
+        const totalElapsed = ((Date.now() - this.startTime) / 1000).toFixed(2);
+        this.elapsedText.textContent = `Elapsed: ${totalElapsed}s`;
+      }
+
+      error(msg) {
+        if (this.scheduleTimeline) {
+          this.scheduleTimeline.forEach(clearTimeout);
+        }
+        clearInterval(this.progressTimer);
+        clearInterval(this.timer);
+
+        this.title.textContent = 'Extraction Interrupted';
+        this.subtitle.textContent = msg || 'An error occurred during processing.';
+        this.fill.style.background = 'var(--tr)';
+      }
+
+      hide() {
+        this.container.style.display = 'none';
+      }
+    }
+
+    const progress = new StepProgressBar();
+
+    // Form Submission via AJAX to /api/article-extractor/extract
+    document.getElementById('extractForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!fileInput.files || fileInput.files.length === 0) {
+        document.getElementById('validationMsg').textContent = 'Please choose a PDF file first.';
+        return;
+      }
+
+      const formData = new FormData(this);
+      const pdfType = document.querySelector('input[name="pdfType"]:checked').value;
+      const modelType = document.querySelector('input[name="modelType"]:checked').value;
+
+      const resultsContainer = document.getElementById('resultsContainer');
+      const btnSubmit = document.getElementById('btnSubmit');
+
+      resultsContainer.style.display = 'none';
+      btnSubmit.disabled = true;
+
+      // Start the animated multi-step progress bar
+      progress.start(pdfType, modelType);
+
+      try {
+        const response = await fetch('/api/article-extractor/extract', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || 'Article extraction failed.');
+        }
+
+        // Complete 100% and show checkmarks
+        progress.complete();
+        await new Promise(resolve => setTimeout(resolve, 400));
+
+        currentExtractionResult = data;
+        renderResults(data);
+      } catch (err) {
+        progress.error(err.message);
+        alert('Extraction Error: ' + err.message);
+      } finally {
+        progress.hide();
+        btnSubmit.disabled = false;
+      }
+    });
+
+    // Render Result Panels
+    function renderResults(data) {
+      document.getElementById('resultsContainer').style.display = 'block';
+
+      // Banner metrics
+      document.getElementById('resEngine').textContent = data.engine;
+      document.getElementById('resElapsed').textContent = (data.elapsedMilliseconds / 1000).toFixed(2) + 's';
+      document.getElementById('resImagesCount').textContent = data.totalImagesExtracted;
+      document.getElementById('tabImgBadge').textContent = data.images ? data.images.length : 0;
+
+      // 1. XML View
+      document.getElementById('xmlFileNameDisplay').textContent = data.xmlFileName || 'output.xml';
+      document.getElementById('xmlContentArea').value = data.xmlContent;
+      const downloadXmlUrl = `/api/article-extractor/download-xml?fileName=${encodeURIComponent(data.xmlFileName)}`;
+      document.getElementById('btnDownloadXmlTop').href = downloadXmlUrl;
+
+      // 2. Image with XML View (Live article flow)
+      renderArticlePreview(data.xmlContent, data.images, 'articleRenderContainer');
+
+      // 3. Image View Gallery
+      renderImagesGallery(data.images);
+
+      // 4. Tab 4: PDF vs XML Side-by-Side View
+      if (currentPdfBlobUrl) {
+        const splitFrame = document.getElementById('splitPdfFrame');
+        if (splitFrame && splitFrame.src !== currentPdfBlobUrl) {
+          splitFrame.src = currentPdfBlobUrl;
+        }
+        document.getElementById('splitPdfPopout').href = currentPdfBlobUrl;
+        document.getElementById('splitPdfName').textContent = fileInput.files[0]?.name || 'Original Uploaded PDF';
+        const splitHolder = document.getElementById('splitPdfPlaceholder');
+        if (splitHolder) splitHolder.style.display = 'none';
+      }
+      document.getElementById('splitXmlName').textContent = data.xmlFileName || 'Converted Legal XML';
+      document.getElementById('splitXmlArea').value = data.xmlContent;
+      renderArticlePreview(data.xmlContent, data.images, 'splitArticleRenderContainer');
+
+      // Scroll to results
+      document.getElementById('resultsContainer').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Parse XML text and render styled HTML article
+    function renderArticlePreview(xmlString, images, targetContainerId = 'articleRenderContainer') {
+      const container = document.getElementById(targetContainerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (!xmlString || !xmlString.trim()) {
+        container.innerHTML = `<div class="warn-box">No XML content available to render.</div>`;
+        return;
+      }
+
+      try {
+        let cleanXml = xmlString.trim();
+        // If root element starts with a digit (e.g. <01_...), prefix with doc_ to ensure strict XML validity
+        cleanXml = cleanXml.replace(/^<([0-9][^\s>]*)/, '<doc_$1').replace(/<\/([0-9][^\s>]*)\s*>$/, '</doc_$1>');
+
+        const parser = new DOMParser();
+        let xmlDoc = parser.parseFromString(cleanXml, "application/xml");
+
+        // Fallback to HTML parser if parsererror occurs
+        if (xmlDoc.querySelector('parsererror')) {
+          xmlDoc = parser.parseFromString(xmlString, "text/html");
+        }
+
+        const findFirst = (...names) => {
+          for (const n of names) {
+            const els = xmlDoc.getElementsByTagName(n);
+            if (els && els.length > 0 && els[0].textContent) return els[0].textContent.trim();
+          }
+          return '';
+        };
+
+        const citation = findFirst('CITATION', 'citation');
+        const head = findFirst('HEAD', 'head', 'TITLE', 'title');
+        const author = findFirst('AUTHOR', 'author');
+
+        let html = '';
+        if (citation) html += `<div class="citation">${citation}</div>`;
+        if (head) html += `<h1>${head}</h1>`;
+        if (author) html += `<div class="author"><i>by</i><br/><strong>${author}</strong></div>`;
+
+        let pages = Array.from(xmlDoc.getElementsByTagName('PAGE'));
+        if (pages.length === 0) {
+          pages = Array.from(xmlDoc.getElementsByTagName('page'));
+        }
+
+        let imagesRenderedCount = 0;
+
+        if (pages.length > 0) {
+          pages.forEach((page, idx) => {
+            const pageNum = page.getAttribute('number') || page.getAttribute('NUMBER') || (idx + 1);
+            html += `<div class="page-divider">Page ${pageNum}</div>`;
+
+            // Process child nodes of page
+            const children = Array.from(page.children);
+            if (children.length > 0) {
+              children.forEach(node => {
+                const tag = node.tagName.toLowerCase();
+                if (tag === 'articlebreak') {
+                  html += `<div style="text-align:center;color:#aaa;margin:16px 0;">&bull; &bull; &bull;</div>`;
+                } else if (tag === 'p') {
+                  const img = node.querySelector('img');
+                  if (img) {
+                    const src = img.getAttribute('src') || '';
+                    const cleanSrc = src.startsWith('/') ? src : '/' + src;
+                    html += `<div class="chart-box"><img src="${cleanSrc}" alt="Chart"></div>`;
+                    imagesRenderedCount++;
+                  } else {
+                    html += `<p>${node.innerHTML}</p>`;
+                  }
+                }
+              });
+            } else {
+              html += `<p>${page.textContent}</p>`;
+            }
+          });
+        } else {
+          // If no <PAGE> tags, render all <p> paragraphs
+          const paras = Array.from(xmlDoc.getElementsByTagName('p'));
+          paras.forEach(p => {
+            html += `<p>${p.innerHTML}</p>`;
+          });
+        }
+
+        // If images were extracted but not yet embedded in the text flow, render an extracted figures section
+        if (imagesRenderedCount === 0 && images && images.length > 0) {
+          html += `<div class="page-divider">Extracted Document Figures</div>`;
+          images.forEach(img => {
+            const url = img.url || img.Url || '';
+            const fileName = img.fileName || img.FileName || 'Chart';
+            html += `<div class="chart-box"><img src="${url}" alt="${fileName}"><div class="chart-caption">${fileName}</div></div>`;
+          });
+        }
+
+        const footnotes = xmlDoc.getElementsByTagName('FOOTNOTES')[0] || xmlDoc.getElementsByTagName('footnotes')[0];
+        if (footnotes) {
+          html += `<div class="page-divider">Footnotes</div>`;
+          html += `<div style="font-size:12px;color:#555;">${footnotes.innerHTML}</div>`;
+        }
+
+        container.innerHTML = html;
+      } catch (e) {
+        container.innerHTML = `<div class="warn-box">Could not render HTML preview: ${e.message}</div><pre style="white-space:pre-wrap;font-size:11px;">${xmlString}</pre>`;
+      }
+    }
+
+    // Render Image Gallery Cards
+    function renderImagesGallery(images) {
+      const gallery = document.getElementById('galleryContainer');
+      gallery.innerHTML = '';
+
+      if (!images || images.length === 0) {
+        const selectedPdfType = document.querySelector('input[name="pdfType"]:checked')?.value;
+        let emptyMsg = "No substantive charts or figures were found in this document (header/logo noise was filtered).";
+        if (selectedPdfType === 'image_pdf') {
+          emptyMsg = "Image PDF mode: Pure text extracted directly from scanned pages via OCR. Full-page scan images are not saved or embedded.";
+        } else if (selectedPdfType === 'raw_text') {
+          emptyMsg = "Raw text mode: Vector text extracted directly from PDF without images.";
+        }
+        gallery.innerHTML = `<div style="color:var(--tm);font-size:12px;grid-column:1/-1;padding:12px;background:var(--s2);border-radius:6px;border:1px dashed var(--bd);">${emptyMsg}</div>`;
+        return;
+      }
+
+      images.forEach(img => {
+        const url = img.url || img.Url || '';
+        const fileName = img.fileName || img.FileName || 'Chart Image';
+        const displayWidth = img.displayWidth || img.DisplayWidth || '650';
+
+        const card = document.createElement('div');
+        card.className = 'gallery-card';
+        card.innerHTML = `
+          <div class="gallery-img-wrap" onclick="openModal('${url}', '${fileName}')">
+            <img src="${url}" alt="${fileName}" loading="lazy">
+          </div>
+          <div class="gallery-meta">
+            <div class="gallery-title" title="${fileName}">${fileName}</div>
+            <div style="font-size:10.5px;color:var(--tm);margin-top:2px;">Width: ${displayWidth}px</div>
+            <div class="gallery-actions">
+              <button class="btn btn-xs" onclick="openModal('${url}', '${fileName}')"><i class="ti ti-zoom-in"></i> Preview</button>
+              <a href="${url}" download="${fileName}" class="btn btn-xs btn-accent"><i class="ti ti-download"></i> Download</a>
+            </div>
+          </div>
+        `;
+        gallery.appendChild(card);
+      });
+    }
+
+    // Tab Switching
+    function switchViewerTab(tabId, tabElement) {
+      document.querySelectorAll('.v-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.v-pane').forEach(p => p.classList.remove('active'));
+
+      tabElement.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    // Toggle between XML Code and Formatted Article View in Split Viewer (Tab 4)
+    function toggleSplitRightMode(mode, btn) {
+      document.querySelectorAll('.split-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const xmlArea = document.getElementById('splitXmlArea');
+      const previewWrap = document.getElementById('splitPreviewWrap');
+      const rightBody = document.getElementById('splitRightBody');
+
+      if (mode === 'preview') {
+        xmlArea.style.display = 'none';
+        previewWrap.style.display = 'block';
+        rightBody.classList.remove('xml-bg');
+      } else {
+        xmlArea.style.display = 'block';
+        previewWrap.style.display = 'none';
+        rightBody.classList.add('xml-bg');
+      }
+    }
+
+    // Copy & Download
+    function copyXmlToClipboard() {
+      const text = document.getElementById('xmlContentArea').value;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('XML successfully copied to clipboard!');
+      });
+    }
+
+    function downloadCurrentXml() {
+      if (!currentExtractionResult || !currentExtractionResult.xmlFileName) return;
+      window.location.href = `/api/article-extractor/download-xml?fileName=${encodeURIComponent(currentExtractionResult.xmlFileName)}`;
+    }
+
+    // Lightbox Modal
+    function openModal(src, title) {
+      document.getElementById('modalImgSrc').src = src;
+      document.getElementById('modalImgTitle').textContent = title;
+      document.getElementById('modalImgDownload').href = src;
+      document.getElementById('imgModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('imgModal').style.display = 'none';
+    }
+  </script>
+}

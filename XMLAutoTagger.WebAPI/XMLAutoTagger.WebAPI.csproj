@@ -19,4 +19,10 @@
     <ProjectReference Include="..\XMLAutoTagger.Infrastructure\XMLAutoTagger.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Scripts\extract_article_xml.py">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
