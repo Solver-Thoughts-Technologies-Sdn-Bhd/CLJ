@@ -1,0 +1,68 @@
+@page "/Legal/Details/{id:int}"
+@model XMLAutoTagger.WebAPI.Pages.Legal.DetailsModel
+@using XMLAutoTagger.Application.Features.LegalPdf.DTOs
+@{
+    ViewData["Title"] = $"Case {Model.Details.Case.CaseNumber}";
+    ViewData["PageHeading"] = Model.Details.Case.CaseNumber;
+    ViewData["PageSubtitle"] = Model.Details.Case.PartyDisplay;
+    ViewData["ActivePage"] = "LegalSearch";
+}
+
+<div style="margin-bottom:12px;">
+  <a href="/Legal/Search" class="btn btn-sm"><i class="ti ti-arrow-left"></i> Back to Search</a>
+</div>
+
+<div class="g2" style="gap:16px;margin-bottom:16px;">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-file-description"></i> Case Metadata</div>
+      <span class="badge @LegalCaseStatuses.BadgeClass(Model.Details.Case.Status)">@Model.Details.Case.Status</span>
+    </div>
+    <div class="card-body">
+      <table class="tbl">
+        <tr><th style="width:140px;">Case Number</th><td>@Model.Details.Case.CaseNumber</td></tr>
+        <tr><th>Parties</th><td>@Model.Details.Case.PartyDisplay</td></tr>
+        <tr><th>Judge</th><td><a href="/Legal/Judges?id=@Model.Details.Judge.Id" style="color:var(--ta);text-decoration:none;">@Model.Details.Judge.Name (@Model.Details.Judge.Title)</a></td></tr>
+        <tr><th>Jurisdiction</th><td>@Model.Details.Case.Jurisdiction</td></tr>
+        <tr><th>Citation Series</th><td>@Model.Details.Case.CitationType</td></tr>
+        <tr><th>Received Date</th><td>@Model.Details.Case.ReceivedDate.ToString("dd MMM yyyy")</td></tr>
+        <tr><th>Judgment Date</th><td>@(Model.Details.Case.JudgementDate?.ToString("dd MMM yyyy") ?? "Pending")</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><div class="card-title"><i class="ti ti-calendar-due"></i> Deadlines &amp; Activity</div></div>
+    <div class="card-body">
+      <div style="font-size:11px;font-weight:600;color:var(--tm);text-transform:uppercase;margin-bottom:6px;">Deadlines</div>
+      @if (Model.Details.Deadlines.Count == 0)
+      {
+        <div style="font-size:12px;color:var(--tm);margin-bottom:12px;">No deadlines assigned.</div>
+      }
+      else
+      {
+        <table class="tbl" style="margin-bottom:12px;">
+          @foreach (var d in Model.Details.Deadlines)
+          {
+            <tr><td>@d.Title</td><td><span class="badge b-a">@d.DueDate.ToString("dd MMM yyyy")</span></td></tr>
+          }
+        </table>
+      }
+
+      <div style="font-size:11px;font-weight:600;color:var(--tm);text-transform:uppercase;margin-bottom:6px;">Activity Log</div>
+      @if (Model.Details.Activities.Count == 0)
+      {
+        <div style="font-size:12px;color:var(--tm);">No recent activity recorded.</div>
+      }
+      else
+      {
+        <table class="tbl">
+          @foreach (var a in Model.Details.Activities)
+          {
+            <tr><td>@a.Message</td><td style="font-size:11px;color:var(--tm);">@a.At.ToLocalTime().ToString("dd MMM, HH:mm")</td></tr>
+          }
+        </table>
+      }
+    </div>
+  </div>
+</div>

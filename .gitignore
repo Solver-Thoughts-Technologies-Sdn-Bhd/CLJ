@@ -1,6 +1,8 @@
 # Exclusions requested
 .vs/
 docs/
+LegalPdfConverter
+NlcPdfToXml
 
 # Build artifacts
 **/bin/
@@ -20,3 +22,4 @@ obj/
 # OS generated
 .DS_Store
 Thumbs.db
+

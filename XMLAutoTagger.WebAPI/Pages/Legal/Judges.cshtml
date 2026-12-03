@@ -1,0 +1,81 @@
+@page "/Legal/Judges"
+@model XMLAutoTagger.WebAPI.Pages.Legal.JudgesModel
+@using XMLAutoTagger.Application.Features.LegalPdf.DTOs
+@{
+    ViewData["Title"] = "Browse by Judge";
+    ViewData["PageHeading"] = "Browse Cases by Judge";
+    ViewData["PageSubtitle"] = "Select a judge to inspect assigned cases and workload";
+    ViewData["ActivePage"] = "LegalJudges";
+}
+
+<div class="sidebar-layout">
+  <!-- Left: Judge List -->
+  <div class="card">
+    <div class="card-hdr"><div class="card-title"><i class="ti ti-gavel"></i> Judges</div></div>
+    <div class="card-body">
+      <form method="get" style="margin-bottom:10px;">
+        <input type="text" class="form-input" name="judgeSearch" value="@Model.Data.Search" placeholder="Filter judge name..." />
+      </form>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        @foreach (var j in Model.Data.Judges)
+        {
+          var isSelected = Model.Data.Selected?.Id == j.Id;
+          var count = Model.Data.Counts.TryGetValue(j.Id, out var c) ? c : 0;
+          <a href="/Legal/Judges?id=@j.Id&judgeSearch=@Model.Data.Search&status=@Model.Data.Status"
+             class="item-card @(isSelected ? "selected" : "")" style="text-decoration:none;color:inherit;padding:10px;">
+            <div class="av av-bl">@j.Initials</div>
+            <div style="flex:1;min-width:0;">
+              <div class="item-name" style="font-size:12.5px;">@j.Name</div>
+              <div class="item-meta">@j.Title</div>
+            </div>
+            <span class="badge b-n">@count</span>
+          </a>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Judge Cases -->
+  <div class="card">
+    <div class="card-hdr">
+      <div>
+        <div class="card-title">@(Model.Data.Selected?.Name ?? "No Judge Selected")</div>
+        <div style="font-size:11px;color:var(--tm);">@(Model.Data.Selected?.Title ?? "") &middot; Total: @Model.Data.Total &middot; Active: @Model.Data.Active</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <a href="/Legal/Judges?id=@Model.Data.Selected?.Id&status=All" class="btn btn-xs @(Model.Data.Status == "All" ? "btn-accent" : "")">All</a>
+        @foreach (var st in LegalCaseStatuses.All)
+        {
+          <a href="/Legal/Judges?id=@Model.Data.Selected?.Id&status=@st" class="btn btn-xs @(Model.Data.Status == st ? "btn-accent" : "")">@st</a>
+        }
+      </div>
+    </div>
+    <div class="card-body" style="padding:0;">
+      <table class="tbl">
+        <thead><tr><th>Case Number</th><th>Parties</th><th>Jurisdiction</th><th>Received</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var c in Model.Data.Cases)
+          {
+            <tr>
+              <td><strong>@c.CaseNumber</strong></td>
+              <td>@c.PartyDisplay</td>
+              <td>@c.Jurisdiction</td>
+              <td>@c.ReceivedDate.ToString("dd MMM yyyy")</td>
+              <td><span class="badge @LegalCaseStatuses.BadgeClass(c.Status)">@c.Status</span></td>
+              <td><a href="/Legal/Details/@c.Id" class="btn btn-xs">Details</a></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (Model.Data.PageCount > 1)
+    {
+      <div style="display:flex;justify-content:center;gap:6px;padding:12px;border-top:0.5px solid var(--bd);">
+        @for (var p = 1; p <= Model.Data.PageCount; p++)
+        {
+          <a href="/Legal/Judges?id=@Model.Data.Selected?.Id&status=@Model.Data.Status&page=@p" class="btn btn-xs @(p == Model.Data.Page ? "btn-accent" : "")">@p</a>
+        }
+      </div>
+    }
+  </div>
+</div>

@@ -6,6 +6,13 @@ using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence;
 using XMLAutoTagger.Infrastructure.Services;
 using XMLAutoTagger.Infrastructure.Services.ArticleExtractor;
+using XMLAutoTagger.Infrastructure.Services.LegalPdf;
+using XMLAutoTagger.Infrastructure.Services.LegalPdf.LanguageDetection;
+using XMLAutoTagger.Infrastructure.Services.LegalPdf.Parsing;
+using XMLAutoTagger.Infrastructure.Services.LegalPdf.Tables;
+using XMLAutoTagger.Infrastructure.Services.Legislation.Models;
+using XMLAutoTagger.Infrastructure.Services.Legislation.Parsing;
+using XMLAutoTagger.Infrastructure.Services.Legislation.Services;
 using XMLAutoTagger.Infrastructure.Services.Ocr;
 
 namespace XMLAutoTagger.Infrastructure
@@ -76,6 +83,27 @@ namespace XMLAutoTagger.Infrastructure
             // 4. OCR & Article Extraction Engine
             services.AddSingleton<NativeOcrService>();
             services.AddScoped<IArticleExtractionService, ArticleExtractionService>();
+
+            // 5. Legal PDF Converter (Bilingual Court & Table XML Engine)
+            services.AddSingleton<ILanguageDetectionService>(_ => new NTextCatLanguageDetectionService(
+                configuration.GetSection("LanguageDetection").Get<LanguageDetectionOptions>()));
+            services.AddSingleton<ICaseParser, CLJUParser>();
+            services.AddSingleton<ICaseParser, ILRUParser>();
+            services.AddSingleton<ICaseParser, SMCUParser>();
+            services.AddSingleton<CaseParserRegistry>();
+            services.AddSingleton<PageAwareTableExtractionService>();
+            services.AddSingleton<MetadataExtractor>();
+            services.AddSingleton<XmlExporter>();
+            services.AddScoped<PdfConversionService>();
+            services.AddScoped<WorkerConversionHandler>();
+            services.AddScoped<ILegalPdfConversionService, LegalPdfConversionService>();
+            services.AddSingleton<ILegalWorkspaceService, LegalWorkspaceService>();
+
+            // 6. Legislation / Large Case Files PDF to XML Engine
+            services.Configure<ConversionOptions>(configuration.GetSection("Conversion"));
+            services.AddSingleton<IWordLexicon, HunspellWordLexicon>();
+            services.AddSingleton<ILegislationConversionService, LegislationConversionService>();
+            services.AddSingleton<ConversionJobRunner>();
 
             return services;
         }

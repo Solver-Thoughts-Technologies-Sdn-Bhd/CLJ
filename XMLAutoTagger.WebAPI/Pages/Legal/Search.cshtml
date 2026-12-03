@@ -1,0 +1,119 @@
+@page "/Legal/Search"
+@model XMLAutoTagger.WebAPI.Pages.Legal.SearchModel
+@using XMLAutoTagger.Application.Features.LegalPdf.DTOs
+@{
+    ViewData["Title"] = "Case Search";
+    ViewData["PageHeading"] = "Legal Case Search";
+    ViewData["PageSubtitle"] = "Filter, sort, and export cases across courts and judges";
+    ViewData["ActivePage"] = "LegalSearch";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-body">
+    <form method="get">
+      <div class="g3" style="margin-bottom:12px;">
+        <div>
+          <label class="form-label">Keyword</label>
+          <input type="text" class="form-input" name="Q" value="@Model.Query.Q" placeholder="Case no., party, or judge..." />
+        </div>
+        <div>
+          <label class="form-label">Judge</label>
+          <select class="form-select" name="JudgeId">
+            <option value="">All Judges</option>
+            @foreach (var j in Model.Result.Judges)
+            {
+              <option value="@j.Id" selected="@(Model.Query.JudgeId == j.Id)">@j.Name</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Status</label>
+          <select class="form-select" name="Statuses">
+            <option value="">All Statuses</option>
+            @foreach (var st in LegalCaseStatuses.All)
+            {
+              <option value="@st" selected="@(Model.Query.Statuses.Contains(st))">@st</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="g3" style="margin-bottom:12px;">
+        <div>
+          <label class="form-label">Jurisdiction</label>
+          <select class="form-select" name="Jurisdictions">
+            <option value="">All Jurisdictions</option>
+            @foreach (var jur in Model.Result.Jurisdictions)
+            {
+              <option value="@jur" selected="@(Model.Query.Jurisdictions.Contains(jur))">@jur</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="form-label">From Year</label>
+          <input type="number" class="form-input" name="FromYear" value="@Model.Query.FromYear" min="1900" max="2100" />
+        </div>
+        <div>
+          <label class="form-label">To Year</label>
+          <input type="number" class="form-input" name="ToYear" value="@Model.Query.ToYear" min="1900" max="2100" />
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="submit" class="btn btn-accent"><i class="ti ti-search"></i> Search</button>
+          <a href="/Legal/Search" class="btn">Reset</a>
+        </div>
+        <a href="/api/legal-workspace/cases/export@((Request.QueryString.Value ?? ""))" class="btn btn-sm">
+          <i class="ti ti-download"></i> Export CSV (@Model.Result.Total)
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-list"></i> Results (@Model.Result.Total)</div>
+    <span style="font-size:11px;color:var(--tm);">Page @Model.Result.Query.Page of @Model.Result.PageCount</span>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Case Number</th>
+          <th>Parties</th>
+          <th>Judge</th>
+          <th>Jurisdiction</th>
+          <th>Received</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var c in Model.Result.Cases)
+        {
+          <tr>
+            <td><strong>@c.CaseNumber</strong></td>
+            <td>@c.PartyDisplay</td>
+            <td>@c.JudgeName</td>
+            <td>@c.Jurisdiction</td>
+            <td>@c.ReceivedDate.ToString("dd MMM yyyy")</td>
+            <td><span class="badge @LegalCaseStatuses.BadgeClass(c.Status)">@c.Status</span></td>
+            <td><a href="/Legal/Details/@c.Id" class="btn btn-xs">Details</a></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (Model.Result.PageCount > 1)
+  {
+    <div style="display:flex;justify-content:center;gap:6px;padding:12px;border-top:0.5px solid var(--bd);">
+      @for (var p = 1; p <= Model.Result.PageCount; p++)
+      {
+        var active = p == Model.Result.Query.Page ? "btn-accent" : "";
+        <a href="?Q=@Model.Query.Q&JudgeId=@Model.Query.JudgeId&Scope=@Model.Query.Scope&Page=@p" class="btn btn-xs @active">@p</a>
+      }
+    </div>
+  }
+</div>

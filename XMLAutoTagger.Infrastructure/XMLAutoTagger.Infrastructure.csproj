@@ -16,8 +16,14 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-    <PackageReference Include="PdfPig" Version="0.1.9" />
+    <PackageReference Include="NTextCat" Version="0.3.65" />
+    <PackageReference Include="PdfPig" Version="0.1.11" />
     <PackageReference Include="Tesseract" Version="5.2.0" />
+    <PackageReference Include="WeCantSpell.Hunspell" Version="*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Services\LegalPdf\LanguageModels\EnglishMalay.profile.xml" />
   </ItemGroup>
 
   <ItemGroup>

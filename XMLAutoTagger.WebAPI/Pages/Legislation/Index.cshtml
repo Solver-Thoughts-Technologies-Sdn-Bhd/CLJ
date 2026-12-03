@@ -1,0 +1,449 @@
+@page "/Legislation"
+@model XMLAutoTagger.WebAPI.Pages.Legislation.IndexModel
+@{
+    ViewData["Title"] = "Legislation — Act PDF to XML";
+    ViewData["PageHeading"] = "Legislation (Act PDF to XML)";
+    ViewData["PageSubtitle"] = "Large legislation & case files converter with Hunspell word repair and background job progress";
+    ViewData["ActivePage"] = "Legislation";
+}
+
+<style>
+  .leg-wrap {
+    --brand: var(--ta);
+    --brand-2: #2563eb;
+    --line: var(--bd);
+    --err: var(--tr);
+    --ok: var(--tg);
+    --warn: var(--tw);
+  }
+  .leg-card {
+    background: var(--sf);
+    border-radius: 10px;
+    border: 0.5px solid var(--bd);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .leg-card h2 {
+    font-size: 14.5px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--tp);
+  }
+  .hidden { display: none !important; }
+
+  .leg-drop {
+    border: 2px dashed var(--bds);
+    border-radius: 10px;
+    padding: 2rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: .15s;
+    background: var(--s2);
+  }
+  .leg-drop:hover, .leg-drop.over {
+    border-color: var(--brand);
+    background: var(--bga);
+  }
+  .leg-drop svg {
+    width: 40px;
+    height: 40px;
+    stroke: var(--brand);
+    margin-bottom: .4rem;
+  }
+  .leg-drop b { display: block; font-size: 13px; }
+  .leg-muted { color: var(--tm); font-size: 11.5px; }
+
+  .leg-file {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    margin-top: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--bda);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .leg-file .ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: var(--bgr);
+    color: var(--err);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: .72rem;
+  }
+  .leg-file .meta { flex: 1; min-width: 0; }
+  .leg-file .name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .leg-x {
+    background: none;
+    border: 0;
+    color: var(--tm);
+    font-size: 1.3rem;
+    cursor: pointer;
+  }
+
+  .leg-steps {
+    display: flex;
+    gap: .4rem;
+    margin: .2rem 0 1.1rem;
+    flex-wrap: wrap;
+  }
+  .leg-step {
+    flex: 1;
+    min-width: 92px;
+    text-align: center;
+    font-size: .78rem;
+    color: var(--tm);
+    position: relative;
+    padding-top: 1.5rem;
+  }
+  .leg-step::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--bd);
+    transition: .25s;
+  }
+  .leg-step.active {
+    color: var(--tp);
+    font-weight: 600;
+  }
+  .leg-step.active::before {
+    background: var(--brand);
+    box-shadow: 0 0 0 5px rgba(24, 95, 165, .2);
+  }
+  .leg-step.done { color: var(--ok); }
+  .leg-step.done::before { background: var(--ok); }
+
+  .leg-bar {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--s3);
+    overflow: hidden;
+  }
+  .leg-bar > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--brand), var(--brand-2));
+    transition: width .35s ease;
+    background-size: 28px 28px;
+    background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%, transparent);
+    animation: legSlide 1s linear infinite;
+  }
+  .leg-bar.finished > i { animation: none; background: var(--ok); }
+  .leg-bar.failed > i { animation: none; background: var(--err); }
+  @@keyframes legSlide { to { background-position: 28px 0; } }
+
+  .leg-pinfo {
+    display: flex;
+    justify-content: space-between;
+    margin-top: .5rem;
+    font-size: .85rem;
+  }
+  .leg-pinfo .pct { font-weight: 700; }
+
+  .leg-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: .8rem;
+    margin-bottom: 1rem;
+  }
+  .leg-stat {
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    padding: .75rem 1rem;
+    background: var(--s2);
+  }
+  .leg-stat b {
+    display: block;
+    font-size: 1.4rem;
+    line-height: 1.1;
+  }
+  .leg-stat span { color: var(--ts); font-size: .8rem; }
+
+  .leg-tabs {
+    display: flex;
+    gap: .3rem;
+    border-bottom: 1px solid var(--bd);
+  }
+  .leg-tab {
+    background: none;
+    border: 0;
+    padding: .5rem .9rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ts);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .leg-tab.on {
+    color: var(--brand);
+    border-bottom-color: var(--brand);
+  }
+  .leg-badge {
+    display: inline-block;
+    min-width: 1.4rem;
+    padding: 0 .4rem;
+    border-radius: 999px;
+    background: var(--bgw);
+    color: var(--warn);
+    font-size: .72rem;
+    font-weight: 700;
+    text-align: center;
+    margin-left: .3rem;
+  }
+  .leg-badge.zero { background: var(--bgg); color: var(--ok); }
+
+  pre.leg-code {
+    margin: 0;
+    background: #181818;
+    color: #e6e6e6;
+    border-radius: 8px;
+    padding: 1rem;
+    max-height: 60vh;
+    overflow: auto;
+    font: 12px/1.5 Consolas, "Cascadia Mono", monospace;
+    white-space: pre;
+    border: 1px solid var(--bd);
+  }
+  pre.leg-code.wrap { white-space: pre-wrap; word-break: break-word; }
+
+  .leg-warnlist { margin: 0; padding-left: 1.2rem; font-size: 12.5px; }
+  .leg-warnlist li { margin: .25rem 0; }
+  .leg-alert-err {
+    border-radius: 8px;
+    padding: .75rem 1rem;
+    margin-top: 1rem;
+    border: 1px solid var(--bdr);
+    background: var(--bgr);
+    color: var(--err);
+    font-size: 12.5px;
+  }
+  .leg-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .6rem;
+    flex-wrap: wrap;
+    margin-bottom: .8rem;
+  }
+</style>
+
+<div class="leg-wrap">
+  <!-- 1. choose file -->
+  <section class="leg-card" id="pickCard">
+    <h2>1 &middot; Choose your Act / Large Case PDF</h2>
+    <div class="leg-drop" id="drop" tabindex="0" role="button" aria-label="Choose PDF file">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+        <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+      </svg>
+      <b>Drag &amp; drop a PDF here, or click to browse</b>
+      <span class="leg-muted">Large Acts &amp; Case Files (up to 300 MB, hundreds of pages) are supported</span>
+      <input type="file" id="pdf" accept="application/pdf,.pdf" class="hidden" />
+    </div>
+    <div class="leg-file hidden" id="fileCard">
+      <div class="ico">PDF</div>
+      <div class="meta">
+        <div class="name" id="fileName"></div>
+        <div class="leg-muted" id="fileSize"></div>
+      </div>
+      <button type="button" class="leg-x" id="clearBtn" title="Remove file" aria-label="Remove file">&times;</button>
+    </div>
+    <div style="margin-top:1rem;">
+      <button type="button" class="btn btn-accent" id="convertBtn" disabled style="padding:8px 18px;font-size:13px;">
+        <i class="ti ti-player-play"></i> Convert to XML
+      </button>
+    </div>
+  </section>
+
+  <!-- 2. progress -->
+  <section class="leg-card hidden" id="progressCard" aria-live="polite">
+    <h2>2 &middot; Conversion progress</h2>
+    <div class="leg-steps" id="steps">
+      <div class="leg-step" data-i="0">Upload</div>
+      <div class="leg-step" data-i="1">Read PDF</div>
+      <div class="leg-step" data-i="2">Structure</div>
+      <div class="leg-step" data-i="3">Content</div>
+      <div class="leg-step" data-i="4">Build XML</div>
+      <div class="leg-step" data-i="5">Ready</div>
+    </div>
+    <div class="leg-bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barFill"></i></div>
+    <div class="leg-pinfo">
+      <span id="stage" class="leg-muted">Waiting&hellip;</span>
+      <span><span class="pct" id="pct">0%</span> &middot; <span class="leg-muted" id="elapsed">0:00</span></span>
+    </div>
+    <div class="leg-alert-err hidden" id="errBox"></div>
+  </section>
+
+  <!-- 3. result -->
+  <section class="leg-card hidden" id="resultCard">
+    <h2>3 &middot; Preview &amp; download</h2>
+    <div class="leg-stats" id="stats"></div>
+    <div class="leg-toolbar">
+      <div class="leg-tabs">
+        <button type="button" class="leg-tab on" data-tab="xml">XML preview</button>
+        <button type="button" class="leg-tab" data-tab="warn">Warnings <span class="leg-badge zero" id="warnBadge">0</span></button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" id="wrapBtn">Wrap lines</button>
+        <button type="button" class="btn btn-sm" id="copyBtn">Copy XML</button>
+        <a class="btn btn-sm btn-accent" id="downloadBtn" href="#"><i class="ti ti-download"></i> Download XML</a>
+        <button type="button" class="btn btn-sm" id="againBtn">Convert another</button>
+      </div>
+    </div>
+    <div id="tab-xml">
+      <pre class="leg-code" id="xmlOut"></pre>
+      <div class="leg-muted hidden" id="truncNote" style="margin-top:.4rem">Preview shows the first 300,000 characters. The download and copy contain the full XML.</div>
+    </div>
+    <div id="tab-warn" class="hidden"><ul class="leg-warnlist" id="warnList"></ul></div>
+  </section>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+  const URLS = {
+    start:  "/api/legislation/start",
+    status: "/api/legislation/status",
+    xml:    "/api/legislation/xml"
+  };
+  const $ = id => document.getElementById(id);
+  const show = (el, v = true) => el.classList.toggle("hidden", !v);
+  const UPLOAD_SHARE = 10;
+  let file = null, jobId = null, timer = null, t0 = 0, tick = null;
+
+  const drop = $("drop"), input = $("pdf");
+  drop.onclick = () => input.click();
+  drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
+  ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => setFile(e.dataTransfer.files[0]));
+  input.onchange = () => setFile(input.files[0]);
+  $("clearBtn").onclick = () => setFile(null);
+
+  function setFile(f) {
+    if (f && !/\.pdf$/i.test(f.name)) { alert("Please choose a PDF file."); f = null; }
+    file = f || null;
+    show($("fileCard"), !!file); show(drop, !file);
+    if (file) { $("fileName").textContent = file.name; $("fileSize").textContent = fmtSize(file.size); }
+    $("convertBtn").disabled = !file;
+  }
+  const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+  const fmtTime = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+  function setProgress(overall, text, serverPct, upload) {
+    overall = Math.max(0, Math.min(100, Math.round(overall)));
+    $("barFill").style.width = overall + "%";
+    $("bar").setAttribute("aria-valuenow", overall);
+    $("pct").textContent = overall + "%";
+    if (text) $("stage").textContent = text;
+    let step = upload ? 0 : serverPct < 58 ? 1 : serverPct < 74 ? 2 : serverPct < 90 ? 3 : serverPct < 100 ? 4 : 5;
+    document.querySelectorAll(".leg-step").forEach(s => {
+      const i = +s.dataset.i;
+      s.classList.toggle("done", i < step || step === 5);
+      s.classList.toggle("active", i === step && step !== 5);
+    });
+  }
+
+  $("convertBtn").onclick = () => {
+    if (!file) return;
+    resetResult(); show($("progressCard")); show($("errBox"), false);
+    $("bar").className = "leg-bar"; setProgress(0, "Uploading\u2026", 0, true);
+    $("convertBtn").disabled = true;
+    t0 = Date.now(); clearInterval(tick);
+    tick = setInterval(() => $("elapsed").textContent = fmtTime(Math.floor((Date.now() - t0) / 1000)), 500);
+
+    const fd = new FormData(); fd.append("pdf", file);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", URLS.start);
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable) setProgress(e.loaded / e.total * UPLOAD_SHARE, `Uploading\u2026 ${Math.round(e.loaded / e.total * 100)}%`, 0, true);
+    };
+    xhr.onload = () => {
+      if (xhr.status !== 200) return fail(xhr.responseText || "Upload failed.");
+      jobId = JSON.parse(xhr.responseText).jobId;
+      setProgress(UPLOAD_SHARE, "Starting conversion\u2026", 0, false);
+      poll();
+    };
+    xhr.onerror = () => fail("Network error while uploading.");
+    xhr.send(fd);
+  };
+
+  async function poll() {
+    try {
+      const r = await fetch(`${URLS.status}/${jobId}`);
+      if (!r.ok) return fail("The job was not found (it may have expired).");
+      const s = await r.json();
+      if (s.status === "Failed") return fail(s.error || "Conversion failed.");
+      setProgress(UPLOAD_SHARE + s.percent * (100 - UPLOAD_SHARE) / 100, s.stage, s.percent, false);
+      if (s.status === "Done") return done(s);
+      timer = setTimeout(poll, 600);
+    } catch (e) { fail(String(e)); }
+  }
+
+  function fail(msg) {
+    clearTimeout(timer); clearInterval(tick);
+    $("bar").classList.add("failed");
+    $("stage").textContent = "Failed";
+    $("errBox").textContent = msg; show($("errBox"));
+    $("convertBtn").disabled = !file;
+  }
+
+  async function done(s) {
+    clearInterval(tick);
+    $("bar").classList.add("finished"); setProgress(100, "Completed", 100, false);
+    $("convertBtn").disabled = !file;
+
+    const limit = 300000;
+    const text = await (await fetch(`${URLS.xml}/${jobId}?max=${limit}`)).text();
+    $("xmlOut").textContent = text;
+    show($("truncNote"), s.xmlLength > limit);
+
+    $("stats").innerHTML = [
+      ["Pages", s.stats.pages], ["Sections", s.stats.sections], ["Notes", s.stats.notes], ["Schedules", s.stats.schedules],
+      ["File size", fmtSize(s.xmlLength)]
+    ].map(([k, v]) => `<div class="leg-stat"><b>${v}</b><span>${k}</span></div>`).join("");
+
+    const w = s.warnings || [];
+    $("warnBadge").textContent = w.length; $("warnBadge").classList.toggle("zero", w.length === 0);
+    $("warnList").innerHTML = w.length ? w.map(x => `<li>${esc(x)}</li>`).join("") : `<li class="leg-muted">No warnings</li>`;
+    $("downloadBtn").href = `${URLS.xml}/${jobId}?download=true`;
+    $("downloadBtn").setAttribute("download", s.fileName);
+    show($("resultCard"));
+    $("resultCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  function resetResult() { show($("resultCard"), false); $("xmlOut").textContent = ""; clearTimeout(timer); }
+
+  document.querySelectorAll(".leg-tab").forEach(t => t.onclick = () => {
+    document.querySelectorAll(".leg-tab").forEach(x => x.classList.toggle("on", x === t));
+    show($("tab-xml"), t.dataset.tab === "xml"); show($("tab-warn"), t.dataset.tab === "warn");
+  });
+  $("wrapBtn").onclick = () => $("xmlOut").classList.toggle("wrap");
+  $("copyBtn").onclick = async () => {
+    const full = await (await fetch(`${URLS.xml}/${jobId}`)).text();
+    await navigator.clipboard.writeText(full);
+    $("copyBtn").textContent = "Copied \u2713"; setTimeout(() => $("copyBtn").textContent = "Copy XML", 1500);
+  };
+  $("againBtn").onclick = () => { resetResult(); show($("progressCard"), false); setFile(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
+})();
+</script>
+}

@@ -1,0 +1,48 @@
+@page "/Legal/Calendar"
+@model XMLAutoTagger.WebAPI.Pages.Legal.CalendarModel
+@{
+    ViewData["Title"] = "My Calendar";
+    ViewData["PageHeading"] = "My Legal Calendar";
+    ViewData["PageSubtitle"] = "Monthly editorial and citation review deadlines";
+    ViewData["ActivePage"] = "LegalCalendar";
+    var prev = Model.Data.Month.AddMonths(-1);
+    var next = Model.Data.Month.AddMonths(1);
+    var daysInMonth = DateTime.DaysInMonth(Model.Data.Month.Year, Model.Data.Month.Month);
+    var firstDayOffset = (int)Model.Data.Month.DayOfWeek;
+}
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-calendar"></i> @Model.Data.Month.ToString("MMMM yyyy")</div>
+    <div style="display:flex;gap:6px;">
+      <a href="/Legal/Calendar?year=@prev.Year&month=@prev.Month" class="btn btn-xs"><i class="ti ti-chevron-left"></i> Prev</a>
+      <a href="/Legal/Calendar" class="btn btn-xs">Today</a>
+      <a href="/Legal/Calendar?year=@next.Year&month=@next.Month" class="btn btn-xs">Next <i class="ti ti-chevron-right"></i></a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center;font-size:11px;font-weight:600;color:var(--tm);margin-bottom:8px;">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;">
+      @for (var i = 0; i < firstDayOffset; i++)
+      {
+        <div style="min-height:84px;background:var(--s2);border-radius:6px;opacity:0.4;"></div>
+      }
+      @for (var day = 1; day <= daysInMonth; day++)
+      {
+        var current = new DateOnly(Model.Data.Month.Year, Model.Data.Month.Month, day);
+        var items = Model.Data.Deadlines.Where(d => d.DueDate == current).ToList();
+        <div style="min-height:84px;border:1px solid var(--bd);border-radius:6px;padding:6px;background:var(--sf);display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:11px;font-weight:600;color:var(--ts);">@day</div>
+          @foreach (var item in items)
+          {
+            <a href="/Legal/Details/@item.CaseId" style="font-size:10.5px;padding:3px 5px;border-radius:4px;background:var(--bga);color:var(--ta);text-decoration:none;font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@item.Title (@item.CaseNumber)">
+              @item.Title
+            </a>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

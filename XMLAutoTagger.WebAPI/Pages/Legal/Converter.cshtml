@@ -1,0 +1,559 @@
+@page "/Legal/Converter"
+@model XMLAutoTagger.WebAPI.Pages.Legal.ConverterModel
+@{
+    ViewData["Title"] = "Legal PDF Converter";
+    ViewData["PageHeading"] = "Legal PDF Converter";
+    ViewData["PageSubtitle"] = "Bilingual (EN / BM) court judgment classification, geometric table extraction & publication XML";
+    ViewData["ActivePage"] = "LegalConverter";
+}
+
+<style>
+  .legal-card {
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .legal-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .legal-drop {
+    border: 2px dashed var(--bds);
+    border-radius: 8px;
+    padding: 24px 18px;
+    text-align: center;
+    background: var(--s2);
+    cursor: pointer;
+    position: relative;
+    transition: all .18s;
+  }
+  .legal-drop:hover, .legal-drop.dragover {
+    border-color: var(--ta);
+    background: var(--bga);
+  }
+  .legal-drop input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .legal-file-bar {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid var(--bda);
+    border-radius: var(--r);
+    margin-top: 10px;
+  }
+  .review-box {
+    background: var(--s2);
+    border: 1px solid var(--bda);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .review-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .xml-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: #202020;
+    color: #f0f0f0;
+    border-radius: 6px 6px 0 0;
+    font-size: 11.5px;
+  }
+  .xml-viewer {
+    width: 100%;
+    height: 520px;
+    background: #181818;
+    color: #e6e6e6;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 14px;
+    border: none;
+    border-radius: 0 0 6px 6px;
+    resize: vertical;
+    outline: none;
+    white-space: pre;
+    overflow: auto;
+  }
+  .v-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--bd);
+    background: var(--sf);
+    border-radius: 8px 8px 0 0;
+    padding: 0 14px;
+    gap: 6px;
+  }
+  .v-tab {
+    padding: 11px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ts);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .v-tab:hover { color: var(--tp); }
+  .v-tab.active {
+    color: var(--ta);
+    border-bottom-color: var(--ta);
+  }
+  .v-pane {
+    display: none;
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    padding: 18px;
+  }
+  .v-pane.active { display: block; }
+  .meta-kv {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .meta-item {
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .meta-item .k {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    color: var(--tm);
+    font-weight: 600;
+  }
+  .meta-item .v {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--tp);
+    margin-top: 2px;
+    word-break: break-word;
+  }
+</style>
+
+<!-- Upload & Convert Card -->
+<div class="legal-card">
+  <div style="margin-bottom: 16px;">
+    <div style="font-size: 15px; font-weight: 600;">Bilingual Legal Judgment PDF Converter</div>
+    <div style="font-size: 12px; color: var(--ts);">Converts digital court judgments (CLJU / ILRU / SMCU) with automatic EN/BM language detection, court classification, and geometric table extraction.</div>
+  </div>
+
+  <form id="legalConvertForm" enctype="multipart/form-data">
+    <div class="legal-grid-2">
+      <div>
+        <label class="form-label">Document Language</label>
+        <select class="form-select" id="legalLanguage" name="language">
+          <option value="AUTO" selected>Auto-detect cover &amp; body (Recommended)</option>
+          <option value="ENGLISH">English (Override)</option>
+          <option value="MALAYSIAN">Bahasa Malaysia (Override)</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Document ID (Optional, XML-safe)</label>
+        <input type="text" class="form-input" id="legalDocumentId" name="documentId" placeholder="e.g. CLJU_2026_578 (auto-detected if omitted)" maxlength="100" />
+      </div>
+    </div>
+
+    <div class="legal-drop" id="legalDropZone">
+      <input type="file" id="legalFileInput" name="file" accept=".pdf" required onchange="onLegalFileSelected(this.files)">
+      <div style="font-size: 32px; color: var(--ta); margin-bottom: 6px;"><i class="ti ti-scale"></i></div>
+      <div style="font-size: 13px; font-weight: 600; color: var(--tp);">Click to browse or drag &amp; drop a legal judgment PDF</div>
+      <div style="font-size: 11px; color: var(--tm); margin-top: 3px;">Digital text PDF up to 20 MB (max 200 pages)</div>
+    </div>
+
+    <div class="legal-file-bar" id="legalFileBar">
+      <i class="ti ti-file-type-pdf" style="font-size: 22px; color: var(--tr);"></i>
+      <div style="flex: 1; min-width: 0;">
+        <div style="font-weight: 600; font-size: 12.5px;" id="legalFileName">document.pdf</div>
+        <div style="font-size: 11px; color: var(--tm);" id="legalFileSize">0 KB</div>
+      </div>
+      <button type="button" class="btn btn-xs btn-danger" onclick="clearLegalFile()"><i class="ti ti-trash"></i> Remove</button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 16px;">
+      <button type="submit" class="btn btn-accent" id="btnLegalConvert" style="padding: 8px 20px; font-size: 13px;">
+        <i class="ti ti-player-play"></i> Convert Legal PDF
+      </button>
+      <span id="legalErrorMsg" style="font-size: 12px; color: var(--tr);"></span>
+    </div>
+  </form>
+</div>
+
+<!-- Results Section -->
+<div id="legalResultsSection" style="display: none;">
+  <!-- Status & Language Detection Banner -->
+  <div class="legal-card" style="padding: 14px 18px; background: var(--s2);">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Doc ID:</span>
+          <strong style="font-size: 12.5px; margin-left: 4px;" id="resDocId">-</strong>
+        </div>
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Pages:</span>
+          <strong style="font-size: 12.5px; margin-left: 4px;" id="resPages">0</strong>
+        </div>
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Detected:</span>
+          <span class="badge b-a" id="resLangBadge" style="margin-left: 4px;">-</span>
+        </div>
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Tables:</span>
+          <strong style="font-size: 12.5px; margin-left: 4px; color: var(--ta);" id="resTablesCount">0</strong>
+        </div>
+        <div>
+          <span style="font-size: 11px; color: var(--tm); text-transform: uppercase;">Elapsed:</span>
+          <strong style="font-size: 12.5px; margin-left: 4px; color: var(--tg);" id="resLegalElapsed">-</strong>
+        </div>
+      </div>
+      <span class="badge b-w" id="resReviewBadge">Review Needed</span>
+    </div>
+  </div>
+
+  <!-- Review & Confirm Classification Panel -->
+  <div class="review-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <div>
+        <div style="font-size: 13.5px; font-weight: 600;"><i class="ti ti-shield-check"></i> Classification Review &amp; Confirmation</div>
+        <div style="font-size: 11.5px; color: var(--ts);" id="reviewEvidenceText">Verify the detected court, trial type, and publication status, then click Confirm &amp; Regenerate XML.</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-accent" id="btnConfirmClassification" onclick="confirmClassification()">
+        <i class="ti ti-check"></i> Confirm &amp; Regenerate XML
+      </button>
+    </div>
+
+    <div class="review-grid">
+      <div>
+        <label class="form-label">Court</label>
+        <select class="form-select" id="revCourtId">
+          <option value="">-- Select Court --</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Trial Type</label>
+        <select class="form-select" id="revTrialType">
+          <option value="">-- Select Trial Type --</option>
+          <option value="CIVIL">CIVIL</option>
+          <option value="CRIMINAL">CRIMINAL</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Publication Type</label>
+        <select class="form-select" id="revPublicationType">
+          <option value="">-- Select Publication Type --</option>
+          <option value="REPORT">REPORT</option>
+          <option value="UNREPORTED">UNREPORTED</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Warnings Box -->
+  <div id="legalWarningsBox" class="warn-box" style="display: none; flex-direction: column; gap: 4px;"></div>
+
+  <!-- Output Tabs -->
+  <div class="v-tabs">
+    <div class="v-tab active" onclick="switchLegalTab('tabPubXml', this)"><i class="ti ti-code"></i> Publication XML</div>
+    <div class="v-tab" onclick="switchLegalTab('tabTablesXml', this)"><i class="ti ti-table"></i> Tables XML</div>
+    <div class="v-tab" onclick="switchLegalTab('tabPageTablesXml', this)"><i class="ti ti-file-spreadsheet"></i> Page-Aware Tables XML</div>
+    <div class="v-tab" onclick="switchLegalTab('tabMetaDiag', this)"><i class="ti ti-list-details"></i> Metadata &amp; Diagnostics</div>
+  </div>
+
+  <!-- Tab 1: Publication XML -->
+  <div class="v-pane active" id="tabPubXml">
+    <div class="xml-toolbar">
+      <span id="pubXmlTitle">publication.xml</span>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" class="btn btn-xs" onclick="copyText('pubXmlArea')" style="background:#333;color:#fff;border-color:#555;"><i class="ti ti-copy"></i> Copy</button>
+        <button type="button" class="btn btn-xs btn-accent" onclick="downloadXml('pubXmlArea', '.xml')"><i class="ti ti-download"></i> Download .xml</button>
+      </div>
+    </div>
+    <textarea class="xml-viewer" id="pubXmlArea" readonly spellcheck="false"></textarea>
+  </div>
+
+  <!-- Tab 2: Tables XML -->
+  <div class="v-pane" id="tabTablesXml">
+    <div class="xml-toolbar">
+      <span>tables.xml</span>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" class="btn btn-xs" onclick="copyText('tablesXmlArea')" style="background:#333;color:#fff;border-color:#555;"><i class="ti ti-copy"></i> Copy</button>
+        <button type="button" class="btn btn-xs btn-accent" onclick="downloadXml('tablesXmlArea', '.tables.xml')"><i class="ti ti-download"></i> Download .tables.xml</button>
+      </div>
+    </div>
+    <textarea class="xml-viewer" id="tablesXmlArea" readonly spellcheck="false"></textarea>
+  </div>
+
+  <!-- Tab 3: Page-Aware Tables XML -->
+  <div class="v-pane" id="tabPageTablesXml">
+    <div class="xml-toolbar">
+      <span>page-tables.xml</span>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" class="btn btn-xs" onclick="copyText('pageTablesXmlArea')" style="background:#333;color:#fff;border-color:#555;"><i class="ti ti-copy"></i> Copy</button>
+        <button type="button" class="btn btn-xs btn-accent" onclick="downloadXml('pageTablesXmlArea', '.page-tables.xml')"><i class="ti ti-download"></i> Download .page-tables.xml</button>
+      </div>
+    </div>
+    <textarea class="xml-viewer" id="pageTablesXmlArea" readonly spellcheck="false"></textarea>
+  </div>
+
+  <!-- Tab 4: Metadata & Diagnostics -->
+  <div class="v-pane" id="tabMetaDiag">
+    <div class="meta-kv" id="metaKvGrid"></div>
+    <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Parties</div>
+    <table class="tbl" style="margin-bottom: 16px;">
+      <thead><tr><th>Name</th><th>Role</th><th>Registration</th><th>Details</th></tr></thead>
+      <tbody id="partiesTableBody"></tbody>
+    </table>
+    <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Extracted Statutory Structures</div>
+    <table class="tbl">
+      <thead><tr><th>Type</th><th>Number</th><th>Name</th><th>Page</th></tr></thead>
+      <tbody id="structuresTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  let currentLegalResult = null;
+
+  // Load supported courts on page load
+  (async function loadCourts() {
+    try {
+      const resp = await fetch('/api/legal-pdf/courts');
+      if (!resp.ok) return;
+      const courts = await resp.json();
+      const sel = document.getElementById('revCourtId');
+      courts.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.name} (${c.aliases || ''})`;
+        sel.appendChild(opt);
+      });
+    } catch (e) { console.error(e); }
+  })();
+
+  const dropZone = document.getElementById('legalDropZone');
+  const fileInput = document.getElementById('legalFileInput');
+
+  ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
+  dropZone.addEventListener('drop', e => {
+    if (e.dataTransfer.files.length > 0) {
+      fileInput.files = e.dataTransfer.files;
+      onLegalFileSelected(e.dataTransfer.files);
+    }
+  });
+
+  function onLegalFileSelected(files) {
+    if (!files || files.length === 0) return;
+    const f = files[0];
+    if (!f.name.toLowerCase().endsWith('.pdf')) {
+      alert('Only .pdf files are accepted.');
+      clearLegalFile();
+      return;
+    }
+    document.getElementById('legalFileName').textContent = f.name;
+    document.getElementById('legalFileSize').textContent = (f.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('legalFileBar').style.display = 'flex';
+    dropZone.style.display = 'none';
+    document.getElementById('legalErrorMsg').textContent = '';
+  }
+
+  function clearLegalFile() {
+    fileInput.value = '';
+    document.getElementById('legalFileBar').style.display = 'none';
+    dropZone.style.display = 'block';
+  }
+
+  document.getElementById('legalConvertForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!fileInput.files || fileInput.files.length === 0) {
+      document.getElementById('legalErrorMsg').textContent = 'Please select a PDF file first.';
+      return;
+    }
+    const btn = document.getElementById('btnLegalConvert');
+    const errEl = document.getElementById('legalErrorMsg');
+    errEl.textContent = '';
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader-2"></i> Converting...';
+
+    try {
+      const formData = new FormData(this);
+      const resp = await fetch('/api/legal-pdf/convert', { method: 'POST', body: formData });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        throw new Error(data.message || 'Conversion failed.');
+      }
+      currentLegalResult = data;
+      renderLegalResult(data);
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-player-play"></i> Convert Legal PDF';
+    }
+  });
+
+  async function confirmClassification() {
+    if (!currentLegalResult || !currentLegalResult.reviewToken) return;
+    const courtId = document.getElementById('revCourtId').value;
+    const trialType = document.getElementById('revTrialType').value;
+    const publicationType = document.getElementById('revPublicationType').value;
+
+    if (!courtId || !trialType || !publicationType) {
+      alert('Please select Court, Trial Type, and Publication Type.');
+      return;
+    }
+
+    const btn = document.getElementById('btnConfirmClassification');
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/legal-pdf/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewToken: currentLegalResult.reviewToken,
+          courtId,
+          trialType,
+          publicationType
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        throw new Error(data.message || 'Confirmation failed.');
+      }
+      currentLegalResult = data;
+      renderLegalResult(data);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderLegalResult(data) {
+    document.getElementById('legalResultsSection').style.display = 'block';
+    const meta = data.metadata || {};
+    const det = meta.detection || {};
+    const cls = meta.classification || {};
+
+    document.getElementById('resDocId').textContent = meta.documentId || '-';
+    document.getElementById('resPages').textContent = data.pageCount || 0;
+    document.getElementById('resTablesCount').textContent = meta.extractedTableCount || 0;
+    document.getElementById('resLegalElapsed').textContent = (data.elapsedMilliseconds / 1000).toFixed(2) + 's';
+
+    const conf = det.confidence ? ` (${(det.confidence * 100).toFixed(1)}%)` : '';
+    document.getElementById('resLangBadge').textContent = `Body: ${det.primaryLanguage || '-'} | Cover: ${det.coverLanguage || '-'}${conf}`;
+
+    const revBadge = document.getElementById('resReviewBadge');
+    if (data.isConfirmed) {
+      revBadge.className = 'badge b-s';
+      revBadge.textContent = 'Confirmed';
+    } else if (data.needsReview) {
+      revBadge.className = 'badge b-w';
+      revBadge.textContent = 'Needs Review';
+    } else {
+      revBadge.className = 'badge b-a';
+      revBadge.textContent = 'Auto-Detected';
+    }
+
+    document.getElementById('revCourtId').value = cls.courtId || '';
+    document.getElementById('revTrialType').value = cls.trialType || '';
+    document.getElementById('revPublicationType').value = cls.publicationType || '';
+    document.getElementById('reviewEvidenceText').textContent = cls.evidence ? `Evidence: ${cls.evidence}` : 'Verify classification below.';
+
+    // Warnings
+    const warnBox = document.getElementById('legalWarningsBox');
+    if (meta.warnings && meta.warnings.length > 0) {
+      warnBox.style.display = 'flex';
+      warnBox.innerHTML = meta.warnings.map(w => `<div><i class="ti ti-alert-triangle"></i> ${escapeHtml(w)}</div>`).join('');
+    } else {
+      warnBox.style.display = 'none';
+      warnBox.innerHTML = '';
+    }
+
+    // XML areas
+    document.getElementById('pubXmlTitle').textContent = `${meta.documentId || 'output'}.xml`;
+    document.getElementById('pubXmlArea').value = data.xml || '';
+    document.getElementById('tablesXmlArea').value = data.tablesXml || '';
+    document.getElementById('pageTablesXmlArea').value = data.pageTablesXml || '';
+
+    // Metadata grid
+    const kvs = [
+      ['Title', meta.title],
+      ['Case Number', meta.caseNumberDisplay || meta.caseNumber],
+      ['Court', meta.court],
+      ['Judge', meta.judge],
+      ['Judgment Date', meta.judgmentDate],
+      ['Counsel', meta.counsel],
+      ['Language', meta.language],
+      ['Act Number', meta.actNumber || '-']
+    ];
+    document.getElementById('metaKvGrid').innerHTML = kvs.map(([k, v]) =>
+      `<div class="meta-item"><div class="k">${k}</div><div class="v">${escapeHtml(v || '-')}</div></div>`
+    ).join('');
+
+    // Parties
+    const partiesBody = document.getElementById('partiesTableBody');
+    partiesBody.innerHTML = (meta.parties && meta.parties.length > 0)
+      ? meta.parties.map(p => `<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.role)}</td><td>${escapeHtml(p.companyNumber || '-')}</td><td>${escapeHtml(p.details || '-')}</td></tr>`).join('')
+      : '<tr><td colspan="4" style="color:var(--tm);">No parties extracted</td></tr>';
+
+    // Structures
+    const structBody = document.getElementById('structuresTableBody');
+    structBody.innerHTML = (meta.structures && meta.structures.length > 0)
+      ? meta.structures.map(s => `<tr><td>${escapeHtml(s.type)}</td><td>${escapeHtml(s.number)}</td><td>${escapeHtml(s.name)}</td><td>${s.page}</td></tr>`).join('')
+      : '<tr><td colspan="4" style="color:var(--tm);">No statutory headings indexed</td></tr>';
+
+    document.getElementById('legalResultsSection').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function switchLegalTab(tabId, el) {
+    document.querySelectorAll('.v-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.v-pane').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById(tabId).classList.add('active');
+  }
+
+  function copyText(areaId) {
+    const val = document.getElementById(areaId).value;
+    navigator.clipboard.writeText(val).then(() => alert('Copied to clipboard!'));
+  }
+
+  function downloadXml(areaId, ext) {
+    const val = document.getElementById(areaId).value;
+    const base = (currentLegalResult?.metadata?.documentId || 'legal_output');
+    const blob = new Blob([val], { type: 'application/xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = base + ext;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+</script>
+}

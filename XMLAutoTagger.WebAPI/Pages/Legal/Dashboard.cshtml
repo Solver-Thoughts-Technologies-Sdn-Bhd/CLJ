@@ -1,0 +1,103 @@
+@page "/Legal/Dashboard"
+@model XMLAutoTagger.WebAPI.Pages.Legal.DashboardModel
+@{
+    ViewData["Title"] = "Legal Dashboard";
+    ViewData["PageHeading"] = "Legal Workspace Dashboard";
+    ViewData["PageSubtitle"] = "Case ingestion metrics, citation breakdown, and upcoming deadlines (demo dataset)";
+    ViewData["ActivePage"] = "LegalDashboard";
+}
+
+<div class="g3" style="margin-bottom:16px;">
+  <a href="/Legal/Search?scope=uploaded" class="card" style="text-decoration:none;color:inherit;padding:16px;">
+    <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">Cases Uploaded</div>
+    <div style="font-size:26px;font-weight:700;margin:6px 0;color:var(--ta);">@Model.Data.Uploaded</div>
+    <div style="font-size:11px;color:var(--tg);">@Model.Data.UploadedTrend</div>
+  </a>
+  <a href="/Legal/Search?scope=assigned" class="card" style="text-decoration:none;color:inherit;padding:16px;">
+    <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">Assigned to Me</div>
+    <div style="font-size:26px;font-weight:700;margin:6px 0;color:var(--tp);">@Model.Data.Assigned</div>
+    <div style="font-size:11px;color:var(--ts);">@Model.Data.AssignedTrend</div>
+  </a>
+  <a href="/Legal/Search?scope=progress" class="card" style="text-decoration:none;color:inherit;padding:16px;">
+    <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">In Progress</div>
+    <div style="font-size:26px;font-weight:700;margin:6px 0;color:var(--tw);">@Model.Data.InProgress</div>
+    <div style="font-size:11px;color:var(--ts);">@Model.Data.ProgressTrend</div>
+  </a>
+</div>
+
+<div class="g2" style="gap:16px;margin-bottom:16px;">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-bookmarks"></i> Citation Series Breakdown</div>
+      <a href="/Legal/Converter" class="btn btn-xs btn-accent"><i class="ti ti-scale"></i> Open Converter</a>
+    </div>
+    <div class="card-body">
+      <table class="tbl">
+        <thead><tr><th>Series</th><th>Cases</th><th>Share</th></tr></thead>
+        <tbody>
+          @{ var totalCit = Math.Max(1, Model.Data.Citations.Values.Sum()); }
+          @foreach (var kv in Model.Data.Citations)
+          {
+            var pct = (kv.Value * 100.0 / totalCit).ToString("0.0");
+            <tr>
+              <td><strong>@kv.Key</strong></td>
+              <td>@kv.Value</td>
+              <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="flex:1;height:6px;background:var(--s3);border-radius:99px;overflow:hidden;">
+                    <div style="width:@pct%;height:100%;background:var(--ta);"></div>
+                  </div>
+                  <span style="font-size:11px;color:var(--tm);width:38px;">@pct%</span>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-calendar-event"></i> Upcoming Deadlines</div>
+      <a href="/Legal/Calendar" class="btn btn-xs">View Calendar</a>
+    </div>
+    <div class="card-body">
+      <table class="tbl">
+        <thead><tr><th>Due</th><th>Task</th><th>Case</th></tr></thead>
+        <tbody>
+          @foreach (var d in Model.Data.Deadlines)
+          {
+            <tr>
+              <td><span class="badge b-a">@d.DueDate.ToString("dd MMM")</span></td>
+              <td>@d.Title</td>
+              <td><a href="/Legal/Details/@d.CaseId" style="color:var(--ta);text-decoration:none;font-weight:500;">@d.CaseNumber</a></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-activity"></i> Recent Workspace Activity</div>
+    <a href="/Legal/Search" class="btn btn-xs">Search All Cases</a>
+  </div>
+  <div class="card-body">
+    <table class="tbl">
+      <thead><tr><th>Case</th><th>Event</th><th>Time</th></tr></thead>
+      <tbody>
+        @foreach (var a in Model.Data.Activities)
+        {
+          <tr>
+            <td><a href="/Legal/Details/@a.CaseId" style="color:var(--ta);text-decoration:none;font-weight:600;">@a.CaseNumber</a></td>
+            <td>@a.Message</td>
+            <td style="color:var(--tm);font-size:11px;">@a.At.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -38,7 +38,10 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 builder.Services.AddRazorPages();
+builder.Services.AddDataProtection();
 builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = 300_000_000);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 300_000_000);
 
 var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "http://localhost:5079/";
 builder.Services.AddHttpClient<XMLAutoTagger.WebAPI.Services.ApiClients.IUserManagementApiClient, XMLAutoTagger.WebAPI.Services.ApiClients.UserManagementApiClient>(client =>
@@ -54,6 +57,9 @@ using (var scope = app.Services.CreateScope())
 {
     var initializer = scope.ServiceProvider.GetRequiredService<XMLAutoTagger.Application.Common.Interfaces.IApplicationDbInitializer>();
     await initializer.InitializeAsync();
+
+    // Warm embedded NTextCat language model before accepting requests
+    _ = scope.ServiceProvider.GetService<XMLAutoTagger.Infrastructure.Services.LegalPdf.LanguageDetection.ILanguageDetectionService>();
 }
 
 // Configure the HTTP request pipeline.

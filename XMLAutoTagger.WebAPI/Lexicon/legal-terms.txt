@@ -1,0 +1,17 @@
+# Domain words not (reliably) in general dictionaries. One or more words per line; '#' starts a comment.
+# --- document structure (English) ---
+Act Acts Part Parts Division Divisions Chapter Chapters Section Sections Subsection Subsections Schedule Schedules
+Paragraph Paragraphs Subparagraph Subparagraphs Proviso Preamble Gazette Revised Repealed Deleted
+# --- document structure (Bahasa Malaysia) ---
+Akta Bahagian Bab Seksyen Subseksyen Jadual Perenggan Subperenggan Proviso Mukadimah Gazet Disemak Dimansuhkan Dipadam
+# --- land law (English) ---
+alienate alienated alienation proprietor co-proprietor co-proprietors chargor chargee chargees lienholder lienholders
+sublease subleases sublessee sublessees subtenancy lessor lessee caveat caveats caveator easement easements
+forfeiture forfeit reversion subdivision subdivided amalgamation partition resurvey revesting leasehold
+mukim mukims penghulu penghulus padi bendang wakaf Baitulmal kampung ringgit hectare hectares shophouse shophouses
+# --- land law (Bahasa Malaysia) ---
+tanah kanun negara hakmilik pajakan pajak gadaian kaveat pendaftar pentadbir pemilik pemegang pindah milik pindahmilik
+mukim penghulu kampung bendang wakaf Baitulmal ukur pengukuran pecah bahagi cantum serah balik lucuthak
+# --- places ---
+Johore Johor Kedah Kelantan Malacca Melaka Negeri Sembilan Pahang Penang Pulau Pinang Perak Perlis Selangor Terengganu
+Putrajaya Labuan Sabah Sarawak Malaysia Malaysian Kuala Lumpur
