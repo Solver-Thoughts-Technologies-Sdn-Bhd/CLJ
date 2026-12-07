@@ -1,0 +1,72 @@
+namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
+{
+    public enum DocumentCategory
+    {
+        Acts,
+        CaseLaw
+    }
+
+    /// <summary>
+    /// Every kind of file the user can choose. To add a kind: add it here, add one line to <see cref="DocumentCatalog.All"/>,
+    /// and create a parser class for it (Parsers/*.cs) - nothing else has to change.
+    /// </summary>
+    public enum DocumentKind
+    {
+        // ---- Acts ----
+        PrincipalAct,
+        PuA,
+        PuB,
+        AmendingAct,
+
+        // ---- Case law ----
+        FederalCourtCase,
+        CourtOfAppealCase,
+        HighCourtCase
+    }
+
+    /// <summary>One entry of the selection lists. <see cref="Rules"/> is shown to the user as the checks that will be applied.</summary>
+    public sealed record DocumentKindInfo(DocumentKind Kind, DocumentCategory Category, string Label, string Rules);
+
+    /// <summary>Single source of truth for the two selection lists (category, then type) and for the parser lookup.</summary>
+    public static class DocumentCatalog
+    {
+        public static IReadOnlyList<DocumentKindInfo> All { get; } = new List<DocumentKindInfo>
+        {
+            new(DocumentKind.PrincipalAct, DocumentCategory.Acts, "Principal Act",
+                "Principal Act parser - not created yet."),
+
+            new(DocumentKind.PuA, DocumentCategory.Acts, "PU(A)",
+                "Subsidiary legislation printed as \"P.U. (A) nnn.\" (Malay version, then English version, per instrument). " +
+                "Checked: P.U. (A) headings present (and not P.U. (B)), the preamble of the selected language (\"In exercise of the powers...\" / " +
+                "\"Pada menjalankan kuasa...\"), the gazette date on the cover, numbered sections, well-formed XML. Output: MY_FS_PUA_{year}_{number}."),
+
+            new(DocumentKind.PuB, DocumentCategory.Acts, "PU(B)",
+                "Gazette notices printed as \"P.U. (B) nnn.\". Same checks as PU(A) but for P.U. (B) headings. " +
+                "Output: MY_FS_PUB_{year}_{number}. Based on the PU(A) rules - verify against a real PU(B) sample."),
+
+            new(DocumentKind.AmendingAct, DocumentCategory.Acts, "Amending",
+                "Amending enactments (state layout \"Enactment A88\" / \"Enakmen A88\", with the Royal assent page). " +
+                "Checked: enactment header present, preamble, numbered sections, well-formed XML. Output: MY_BE_SOB_{year}_{number}."),
+
+            new(DocumentKind.FederalCourtCase, DocumentCategory.CaseLaw, "Federal Court cases",
+                "Federal Court case parser - not created yet."),
+
+            new(DocumentKind.CourtOfAppealCase, DocumentCategory.CaseLaw, "Court of Appeal cases",
+                "Court of Appeal case parser - not created yet."),
+
+            new(DocumentKind.HighCourtCase, DocumentCategory.CaseLaw, "High Court cases",
+                "High Court case parser - not created yet.")
+        };
+
+        public static DocumentKindInfo Get(DocumentKind kind) => All.First(k => k.Kind == kind);
+
+        public static IEnumerable<DocumentKindInfo> For(DocumentCategory category) => All.Where(k => k.Category == category);
+
+        public static string CategoryLabel(DocumentCategory category) => category switch
+        {
+            DocumentCategory.Acts => "Acts",
+            DocumentCategory.CaseLaw => "Case Law",
+            _ => category.ToString()
+        };
+    }
+}

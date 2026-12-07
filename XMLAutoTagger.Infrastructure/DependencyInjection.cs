@@ -6,6 +6,8 @@ using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence;
 using XMLAutoTagger.Infrastructure.Services;
 using XMLAutoTagger.Infrastructure.Services.ArticleExtractor;
+using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers;
+using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services;
 using XMLAutoTagger.Infrastructure.Services.LegalPdf;
 using XMLAutoTagger.Infrastructure.Services.LegalPdf.LanguageDetection;
 using XMLAutoTagger.Infrastructure.Services.LegalPdf.Parsing;
@@ -104,6 +106,76 @@ namespace XMLAutoTagger.Infrastructure
             services.AddSingleton<IWordLexicon, HunspellWordLexicon>();
             services.AddSingleton<ILegislationConversionService, LegislationConversionService>();
             services.AddSingleton<ConversionJobRunner>();
+
+            // 7. Gazette & Act Tagger (PDF_Reading_Sample_V1)
+            services.AddTextRepair(o =>
+            {
+                var baseLexDir = Path.Combine(AppContext.BaseDirectory, "Data", "lexicon");
+                var cwdLexDir = Path.Combine(Directory.GetCurrentDirectory(), "Data", "lexicon");
+                o.LexiconFolder = Directory.Exists(baseLexDir) ? baseLexDir : cwdLexDir;
+                o.ExtraWords = new[] { "arputham", "zainuddin" };
+            });
+
+            services.AddSingleton(_ =>
+            {
+                var basePath = Path.Combine(AppContext.BaseDirectory, "Data", "principal-acts.json");
+                var cwdPath = Path.Combine(Directory.GetCurrentDirectory(), "Data", "principal-acts.json");
+                return new PrincipalActRegistry(File.Exists(basePath) ? basePath : cwdPath);
+            });
+
+            foreach (var parserType in typeof(IDocumentParser).Assembly.GetTypes()
+                         .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IDocumentParser).IsAssignableFrom(t)))
+            {
+                services.AddSingleton(typeof(IDocumentParser), parserType);
+            }
+            services.AddSingleton<DocumentParserFactory>();
+
+            services.AddSingleton(sp =>
+            {
+                var lexDir = Path.Combine(AppContext.BaseDirectory, "Data", "lexicon");
+                if (!Directory.Exists(lexDir))
+                {
+                    lexDir = Path.Combine(Directory.GetCurrentDirectory(), "Data", "lexicon");
+                }
+
+                var lex = new Lexicon();
+                var enPath = Path.Combine(lexDir, "english.tsv");
+                var msPath = Path.Combine(lexDir, "malay.tsv");
+                if (File.Exists(enPath)) lex.Load(enPath);
+                if (File.Exists(msPath)) lex.Load(msPath);
+                lex.AddGazetteTerms();
+
+                lex.AddWords(500, "pengambilan", "alih", "kawalan", "perniagaan", "berlesen", "menurut",
+                    "seksyen", "pemberitahuan", "dengan", "diberi", "bahawa", "negara", "telah", "mulai",
+                    "tarikh", "mengambil", "dibawah", "bawah", "mempunyai", "pejabat", "berdaftar",
+                    "tingkat", "menara", "jalan", "sultan", "termasuk", "semua", "cawangan", "seluruh",
+                    "bertarikh", "pada", "bagi", "pihak", "atas", "nama", "gabenor", "timbalan",
+                    "lembaga", "loteri", "perkhidmatan", "masyarakat", "kebajikan", "perintah",
+                    "menjalankan", "kuasa", "diberi", "oleh", "menteri", "membuat", "berikut",
+                    "dinamakan", "dibenarkan", "menganjurkan", "awam", "kelima", "tahun", "disember",
+                    "cukai", "pendapatan", "perlantikan", "pesuruhjaya", "khas", "menetapkan",
+                    "encik", "dilantik", "seorang", "agong", "sebagai", "hendaklah", "memegang",
+                    "jawatan", "itu", "tempoh", "satu", "mulai", "dari", "kewangan",
+                    "central", "bank", "malaysia", "section", "banking", "pursuant", "notice",
+                    "hereby", "given", "assumed", "control", "business", "licensed", "registered",
+                    "office", "including", "branches", "offices", "throughout", "dated", "behalf",
+                    "governor", "deputy", "social", "welfare", "services", "lotteries", "board",
+                    "fifth", "lottery", "order", "exercise", "powers", "conferred", "minister",
+                    "makes", "following", "citation", "permitted", "promote", "public", "year",
+                    "Banking", "Act");
+                return lex;
+            });
+
+            services.AddSingleton(sp =>
+            {
+                var lex = sp.GetRequiredService<Lexicon>();
+                var lexDir = Path.Combine(AppContext.BaseDirectory, "Data", "lexicon");
+                Directory.CreateDirectory(lexDir);
+                var logPath = Path.Combine(lexDir, "suspect-lines.log");
+                return new SpacingRepairer(lex, line => File.AppendAllText(logPath, line + Environment.NewLine));
+            });
+
+            services.AddScoped<IPdfTaggingService, PdfTaggingService>();
 
             return services;
         }

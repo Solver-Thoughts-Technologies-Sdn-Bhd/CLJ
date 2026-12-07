@@ -1,0 +1,292 @@
+@page "/PdfTagging"
+@model XMLAutoTagger.WebAPI.Pages.PdfTagging.IndexModel
+@{
+    ViewData["Title"] = "Gazette & Act Tagger";
+    ViewData["PageHeading"] = "Gazette & Act Tagger";
+    ViewData["PageSubtitle"] = "Select document category & type, validate against parser rules, and generate PU(A) / PU(B) / Enactment XML";
+    ViewData["ActivePage"] = "PdfTagging";
+}
+
+<style>
+  .gt-card {
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .gt-card-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--tp);
+  }
+  .gt-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .gt-rules {
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: var(--ts);
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 8px 12px;
+  }
+  .gt-alert-err {
+    background: var(--bgr);
+    border: 1px solid var(--bdr);
+    color: var(--tr);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+  }
+  .gt-alert-warn {
+    background: var(--bgw);
+    border: 1px solid var(--bdw);
+    color: var(--tw);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+  }
+  .gt-xml-box {
+    width: 100%;
+    min-height: 360px;
+    background: #181818;
+    color: #e6e6e6;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 12px;
+    border: none;
+    border-radius: 6px;
+    resize: vertical;
+  }
+</style>
+
+<div id="gtErrorBox" class="gt-alert-err" style="display:none;"></div>
+<div id="gtValErrorsBox" class="gt-alert-err" style="display:none;"></div>
+<div id="gtValWarningsBox" class="gt-alert-warn" style="display:none;"></div>
+
+<form id="gtForm" enctype="multipart/form-data">
+  <div class="gt-card">
+    <div class="gt-card-title">1. Type of File</div>
+    <div class="gt-grid-2">
+      <div>
+        <label class="form-label" for="gtCategory">File Category</label>
+        <select id="gtCategory" name="category" class="form-select" required>
+          <option value="Acts" selected>Acts</option>
+          <option value="CaseLaw">Case Law</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="gtKind">File Type</label>
+        <select id="gtKind" name="kind" class="form-select" required></select>
+      </div>
+    </div>
+    <div id="gtKindInfo" class="gt-rules">Loading parser rules...</div>
+  </div>
+
+  <div class="gt-card">
+    <div class="gt-card-title">2. Language &amp; PDF File</div>
+    <div style="margin-bottom:14px;">
+      <label class="form-label">Language to Extract</label>
+      <div style="display:flex;gap:18px;margin-top:4px;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="radio" name="language" value="en" checked /> English
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="radio" name="language" value="ms" /> Malay (Bahasa Malaysia)
+        </label>
+      </div>
+    </div>
+
+    <div class="gt-grid-2" style="margin-bottom:12px;">
+      <div>
+        <label class="form-label" for="gtPdfFile">PDF File (max 50 MB)</label>
+        <input type="file" id="gtPdfFile" name="pdfFile" class="form-input" accept=".pdf,application/pdf" required />
+      </div>
+      <div>
+        <label class="form-label" for="gtOnly">Only This Instrument (Optional)</label>
+        <input type="text" id="gtOnly" name="only" class="form-input" placeholder="e.g. 268 or A88 (leave blank for all)" />
+      </div>
+    </div>
+
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-bottom:14px;">
+      <input type="checkbox" id="gtShowLines" name="showLines" value="true" />
+      Show the text lines read from the PDF (Preview only)
+    </label>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="button" id="btnGtPreview" class="btn btn-accent" onclick="runTagging('preview')">
+        <i class="ti ti-eye"></i> Validate, Convert &amp; Preview
+      </button>
+      <button type="button" id="btnGtDownload" class="btn btn-primary" onclick="runTagging('download')">
+        <i class="ti ti-download"></i> Validate, Convert &amp; Download XML / ZIP
+      </button>
+    </div>
+  </div>
+</form>
+
+<div id="gtResultsArea"></div>
+
+@section Scripts {
+<script>
+(function () {
+  let kinds = [];
+  const catSel = document.getElementById('gtCategory');
+  const kindSel = document.getElementById('gtKind');
+  const infoBox = document.getElementById('gtKindInfo');
+  const btns = [document.getElementById('btnGtPreview'), document.getElementById('btnGtDownload')];
+
+  async function loadKinds() {
+    const resp = await fetch('/api/pdf-tagging/kinds');
+    kinds = await resp.json();
+    fillKinds('PuA');
+  }
+
+  function fillKinds(keep) {
+    const wanted = keep || kindSel.value;
+    kindSel.innerHTML = '';
+    kinds.filter(k => k.category === catSel.value).forEach(k => {
+      const opt = document.createElement('option');
+      opt.value = k.value;
+      opt.textContent = k.label + (k.implemented ? '' : ' (not available yet)');
+      opt.selected = k.value === wanted;
+      kindSel.appendChild(opt);
+    });
+    if (!kindSel.value && kindSel.options.length) kindSel.selectedIndex = 0;
+    showRules();
+  }
+
+  function showRules() {
+    const current = kinds.find(k => k.value === kindSel.value);
+    infoBox.textContent = current ? current.rules : '';
+    btns.forEach(b => b.disabled = !current || !current.implemented);
+  }
+
+  catSel.addEventListener('change', () => fillKinds(null));
+  kindSel.addEventListener('change', showRules);
+  loadKinds();
+
+  window.runTagging = async function (mode) {
+    const fileInput = document.getElementById('gtPdfFile');
+    const errBox = document.getElementById('gtErrorBox');
+    const valErrBox = document.getElementById('gtValErrorsBox');
+    const valWarnBox = document.getElementById('gtValWarningsBox');
+    const resArea = document.getElementById('gtResultsArea');
+
+    errBox.style.display = 'none';
+    valErrBox.style.display = 'none';
+    valWarnBox.style.display = 'none';
+    resArea.innerHTML = '';
+
+    if (!fileInput.files || fileInput.files.length === 0) {
+      errBox.textContent = 'Please choose a PDF file to upload.';
+      errBox.style.display = 'block';
+      return;
+    }
+
+    const form = document.getElementById('gtForm');
+    const fd = new FormData(form);
+    if (!document.getElementById('gtShowLines').checked) {
+      fd.set('showLines', 'false');
+    }
+
+    btns.forEach(b => b.disabled = true);
+    try {
+      const endpoint = mode === 'download' ? '/api/pdf-tagging/download' : '/api/pdf-tagging/preview';
+      const resp = await fetch(endpoint, { method: 'POST', body: fd });
+
+      if (mode === 'download' && resp.ok) {
+        const blob = await resp.blob();
+        const disp = resp.headers.get('content-disposition') || '';
+        const match = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i.exec(disp);
+        const dlName = match ? match[1].replace(/['"]/g, '') : 'tagged_output.xml';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = dlName;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        if (data.error) {
+          errBox.textContent = data.error;
+          errBox.style.display = 'block';
+        }
+        if (data.validationErrors && data.validationErrors.length > 0) {
+          valErrBox.innerHTML = '<strong>Validation failed - nothing was converted.</strong><ul style="margin:6px 0 0 18px;">'
+            + data.validationErrors.map(e => `<li>${esc(e)}</li>`).join('') + '</ul>';
+          valErrBox.style.display = 'block';
+        }
+        if (data.validationWarnings && data.validationWarnings.length > 0) {
+          valWarnBox.innerHTML = '<strong>Validation notes</strong><ul style="margin:6px 0 0 18px;">'
+            + data.validationWarnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
+          valWarnBox.style.display = 'block';
+        }
+        return;
+      }
+
+      if (data.validationErrors && data.validationErrors.length > 0) {
+        valErrBox.innerHTML = '<strong>Validation failed - nothing was converted.</strong><ul style="margin:6px 0 0 18px;">'
+          + data.validationErrors.map(e => `<li>${esc(e)}</li>`).join('') + '</ul>';
+        valErrBox.style.display = 'block';
+      }
+      if (data.validationWarnings && data.validationWarnings.length > 0) {
+        valWarnBox.innerHTML = '<strong>Validation notes</strong><ul style="margin:6px 0 0 18px;">'
+          + data.validationWarnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
+        valWarnBox.style.display = 'block';
+      }
+
+      let html = '';
+      if (data.lines && data.lines.length > 0) {
+        html += `<div class="gt-card"><div class="gt-card-title">Text Lines Read From PDF (${data.lines.length})</div><textarea class="gt-xml-box" readonly>${esc(data.lines.join('\n'))}</textarea></div>`;
+      }
+      if (data.notes && data.notes.length > 0) {
+        html += data.notes.map(n => `<div class="info-box">${esc(n)}</div>`).join('');
+      }
+      if (data.documents && data.documents.length > 0) {
+        data.documents.forEach(d => {
+          const warns = (d.warnings || []).map(w => `<div class="gt-alert-warn" style="margin-bottom:8px;">${esc(w)}</div>`).join('');
+          html += `
+            <div class="gt-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+                <div><strong>${esc(d.number)}</strong> <span style="color:var(--ts);">— ${esc(d.title)}</span> <code style="margin-left:8px;font-size:11px;">${esc(d.fileName)}</code></div>
+                <button type="button" class="btn btn-xs btn-accent" onclick="copyText(this)"><i class="ti ti-copy"></i> Copy XML</button>
+              </div>
+              ${warns}
+              <textarea class="gt-xml-box" readonly>${esc(d.xml)}</textarea>
+            </div>`;
+        });
+      }
+      resArea.innerHTML = html;
+    } catch (e) {
+      errBox.textContent = 'Request failed: ' + e.message;
+      errBox.style.display = 'block';
+    } finally {
+      showRules();
+    }
+  };
+
+  window.copyText = function (btn) {
+    const ta = btn.closest('.gt-card').querySelector('textarea');
+    navigator.clipboard.writeText(ta.value).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.innerHTML = '<i class="ti ti-copy"></i> Copy XML', 1500);
+    });
+  };
+
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+})();
+</script>
+}

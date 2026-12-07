@@ -60,6 +60,9 @@ using (var scope = app.Services.CreateScope())
 
     // Warm embedded NTextCat language model before accepting requests
     _ = scope.ServiceProvider.GetService<XMLAutoTagger.Infrastructure.Services.LegalPdf.LanguageDetection.ILanguageDetectionService>();
+
+    // Warm Gazette TextRepairService lexicon
+    _ = scope.ServiceProvider.GetService<XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services.ITextRepairService>();
 }
 
 // Configure the HTTP request pipeline.
