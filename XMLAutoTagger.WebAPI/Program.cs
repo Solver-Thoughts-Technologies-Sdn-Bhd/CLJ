@@ -96,6 +96,12 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapRazorPages();
 
+app.MapGet("/", (HttpContext context) =>
+{
+    var hasToken = !string.IsNullOrEmpty(context.Request.Cookies["jwt_token"]);
+    return Results.Redirect(hasToken ? "/ArticleExtractor" : "/login");
+});
+
 app.MapGet("/logout", (HttpContext context) =>
 {
     context.Response.Cookies.Delete("jwt_token");

@@ -16,6 +16,7 @@ using XMLAutoTagger.Infrastructure.Services.Legislation.Models;
 using XMLAutoTagger.Infrastructure.Services.Legislation.Parsing;
 using XMLAutoTagger.Infrastructure.Services.Legislation.Services;
 using XMLAutoTagger.Infrastructure.Services.Ocr;
+using XMLAutoTagger.Infrastructure.Services.ScannedPdf;
 
 namespace XMLAutoTagger.Infrastructure
 {
@@ -176,6 +177,9 @@ namespace XMLAutoTagger.Infrastructure
             });
 
             services.AddScoped<IPdfTaggingService, PdfTaggingService>();
+
+            // 8. Scanned PDF Unified OCR Engine (Only Text, Tables PU(A)/PU(B), Forms, Images)
+            services.AddScoped<IScannedPdfService, ScannedPdfService>();
 
             return services;
         }
