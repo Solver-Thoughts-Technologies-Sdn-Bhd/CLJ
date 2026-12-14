@@ -3,38 +3,222 @@
 @{
     ViewData["Title"] = "Gazette & Act Tagger";
     ViewData["PageHeading"] = "Gazette & Act Tagger";
-    ViewData["PageSubtitle"] = "Select document category & type, validate against parser rules, and generate PU(A) / PU(B) / Enactment XML";
+    ViewData["PageSubtitle"] = "Select document category & type, validate against parser rules, and generate Principal Act / PU(A) / PU(B) / Enactment XML";
     ViewData["ActivePage"] = "PdfTagging";
 }
 
 <style>
-  .gt-card {
+  .sc-card {
     background: var(--sf);
     border: 0.5px solid var(--bd);
     border-radius: 8px;
-    padding: 18px 20px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .sc-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
     margin-bottom: 16px;
   }
-  .gt-card-title {
-    font-size: 13.5px;
-    font-weight: 600;
-    margin-bottom: 12px;
-    color: var(--tp);
+  .sc-radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
-  .gt-grid-2 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 14px;
+  .sc-radio-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all .15s;
   }
-  .gt-rules {
+  .sc-radio-card:hover { background: var(--s3); border-color: var(--bds); }
+  .sc-radio-card.active { background: var(--bga); border-color: var(--ta); color: var(--ta); }
+  .sc-radio-card.disabled { opacity: 0.6; cursor: not-allowed; }
+  .sc-radio-card input { accent-color: var(--ta); width: 15px; height: 15px; }
+  .sc-drop {
+    border: 2px dashed var(--bds);
+    border-radius: 8px;
+    padding: 28px 18px;
+    text-align: center;
+    cursor: pointer;
+    background: var(--s2);
+    transition: all .15s;
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .sc-drop:hover, .sc-drop.dragover { border-color: var(--ta); background: var(--bga); }
+  .sc-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .sc-file-bar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    margin-bottom: 16px;
+  }
+  .sc-rules {
     margin-top: 10px;
     font-size: 11.5px;
     color: var(--ts);
     background: var(--s2);
     border: 1px solid var(--bd);
     border-radius: 6px;
-    padding: 8px 12px;
+    padding: 9px 12px;
   }
+  .sc-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--bd); margin-bottom: 0; }
+  .sc-tab {
+    padding: 9px 16px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ts);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .15s;
+  }
+  .sc-tab.active { color: var(--ta); border-bottom-color: var(--ta); }
+  .sc-pane {
+    display: none;
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    padding: 18px;
+  }
+  .sc-pane.active { display: block; }
+  .sc-xml-area {
+    width: 100%;
+    height: 520px;
+    background: #181818;
+    color: #e6e6e6;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 14px;
+    border: none;
+    border-radius: 0 0 6px 6px;
+    resize: vertical;
+  }
+  .sc-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    height: 700px;
+  }
+  .sc-split-box {
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .sc-split-hdr {
+    padding: 8px 12px;
+    background: var(--s2);
+    border-bottom: 1px solid var(--bd);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .loading-state {
+    display: none;
+    margin-top: 22px;
+    padding: 24px;
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+  }
+  .progress-box { max-width: 640px; margin: 0 auto; }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .progress-bar-track {
+    height: 9px;
+    background: var(--s3);
+    border: 1px solid var(--bd);
+    border-radius: 99px;
+    overflow: hidden;
+    position: relative;
+    margin-bottom: 22px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--ta), #2563eb);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.35s ease;
+    position: relative;
+  }
+  .progress-bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
+    animation: shimmer 1.5s infinite;
+  }
+  @@keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  @@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .progress-steps-list { display: flex; flex-direction: column; gap: 10px; }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--sf);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    transition: all 0.25s ease;
+  }
+  .step-item.pending { opacity: 0.55; }
+  .step-item.active {
+    opacity: 1.0;
+    border-color: var(--ta);
+    background: var(--bga);
+    box-shadow: 0 0 0 1px var(--ta);
+  }
+  .step-item.done {
+    opacity: 1.0;
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.05);
+  }
+  .step-icon-wrap {
+    font-size: 18px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+  }
+  .step-icon { display: none; }
+  .step-item.pending .pending-icon { display: inline-block; color: var(--tm); }
+  .step-item.active .active-icon { display: inline-block; color: var(--ta); }
+  .step-item.done .done-icon { display: inline-block; color: var(--tg); }
+  .spin { animation: spin 0.85s linear infinite; }
+  .step-content { flex: 1; }
+  .step-title { font-size: 12.5px; font-weight: 600; color: var(--tp); }
+  .step-item.active .step-title { color: var(--ta); }
+  .step-item.done .step-title { color: var(--tp); }
+  .step-desc { font-size: 11px; color: var(--ts); margin-top: 1px; }
   .gt-alert-err {
     background: var(--bgr);
     border: 1px solid var(--bdr);
@@ -53,29 +237,15 @@
     margin-bottom: 14px;
     font-size: 12.5px;
   }
-  .gt-xml-box {
-    width: 100%;
-    min-height: 360px;
-    background: #181818;
-    color: #e6e6e6;
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px;
-    line-height: 1.5;
-    padding: 12px;
-    border: none;
-    border-radius: 6px;
-    resize: vertical;
-  }
 </style>
 
 <div id="gtErrorBox" class="gt-alert-err" style="display:none;"></div>
 <div id="gtValErrorsBox" class="gt-alert-err" style="display:none;"></div>
 <div id="gtValWarningsBox" class="gt-alert-warn" style="display:none;"></div>
 
-<form id="gtForm" enctype="multipart/form-data">
-  <div class="gt-card">
-    <div class="gt-card-title">1. Type of File</div>
-    <div class="gt-grid-2">
+<div class="sc-card">
+  <form id="gtForm" enctype="multipart/form-data">
+    <div class="sc-grid-2" style="margin-bottom:14px;">
       <div>
         <label class="form-label" for="gtCategory">File Category</label>
         <select id="gtCategory" name="category" class="form-select" required>
@@ -88,27 +258,23 @@
         <select id="gtKind" name="kind" class="form-select" required></select>
       </div>
     </div>
-    <div id="gtKindInfo" class="gt-rules">Loading parser rules...</div>
-  </div>
+    <div id="gtKindInfo" class="sc-rules" style="margin-top:0;margin-bottom:16px;">Loading parser rules...</div>
 
-  <div class="gt-card">
-    <div class="gt-card-title">2. Language &amp; PDF File</div>
-    <div style="margin-bottom:14px;">
-      <label class="form-label">Language to Extract</label>
-      <div style="display:flex;gap:18px;margin-top:4px;">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="radio" name="language" value="en" checked /> English
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="radio" name="language" value="ms" /> Malay (Bahasa Malaysia)
-        </label>
-      </div>
-    </div>
-
-    <div class="gt-grid-2" style="margin-bottom:12px;">
+    <div class="sc-grid-2" style="margin-bottom:14px;">
       <div>
-        <label class="form-label" for="gtPdfFile">PDF File (max 50 MB)</label>
-        <input type="file" id="gtPdfFile" name="pdfFile" class="form-input" accept=".pdf,application/pdf" required />
+        <label class="form-label">Language to Extract</label>
+        <div style="display:flex;gap:18px;margin-top:6px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
+            <input type="radio" name="language" value="en" checked /> English
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
+            <input type="radio" name="language" value="ms" /> Malay (Bahasa Malaysia)
+          </label>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-top:12px;">
+          <input type="checkbox" id="gtShowLines" name="showLines" value="true" />
+          <span>Show the text lines read from the PDF (Preview only)</span>
+        </label>
       </div>
       <div>
         <label class="form-label" for="gtOnly">Only This Instrument (Optional)</label>
@@ -116,32 +282,172 @@
       </div>
     </div>
 
-    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-bottom:14px;">
-      <input type="checkbox" id="gtShowLines" name="showLines" value="true" />
-      Show the text lines read from the PDF (Preview only)
-    </label>
+    <!-- Step 3: Upload -->
+    <label class="form-label"><i class="ti ti-upload"></i> Step 3: Upload PDF (Max 50 MB)</label>
+    <div class="sc-drop" id="gtDropZone">
+      <input type="file" id="gtPdfFile" name="pdfFile" accept=".pdf,application/pdf" required onchange="onGtFile(this.files)" />
+      <div style="font-size:32px;color:var(--ta);margin-bottom:6px;"><i class="ti ti-cloud-upload"></i></div>
+      <div style="font-size:13px;font-weight:600;">Click to browse or drag &amp; drop Act / Gazette PDF here</div>
+      <div style="font-size:11px;color:var(--tm);margin-top:3px;">Supports Principal Acts, PU(A), PU(B), and State Amending Enactments (.pdf)</div>
+    </div>
 
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <button type="button" id="btnGtPreview" class="btn btn-accent" onclick="runTagging('preview')">
+    <div class="sc-file-bar" id="gtFileBar">
+      <i class="ti ti-file-type-pdf" style="font-size:22px;color:var(--tr);"></i>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:600;font-size:12.5px;" id="gtFileName">document.pdf</div>
+        <div style="font-size:11px;color:var(--tm);" id="gtFileSize">0 KB</div>
+      </div>
+      <button type="button" class="btn btn-xs btn-danger" onclick="clearGtFile()"><i class="ti ti-trash"></i> Remove</button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <button type="button" id="btnGtPreview" class="btn btn-accent" style="padding:8px 20px;font-size:13px;" onclick="runTagging('preview')">
         <i class="ti ti-eye"></i> Validate, Convert &amp; Preview
       </button>
-      <button type="button" id="btnGtDownload" class="btn btn-primary" onclick="runTagging('download')">
+      <button type="button" id="btnGtDownload" class="btn btn-primary" style="padding:8px 20px;font-size:13px;" onclick="runTagging('download')">
         <i class="ti ti-download"></i> Validate, Convert &amp; Download XML / ZIP
       </button>
+      <span id="gtStatusMsg" style="font-size:12px;color:var(--ts);"></span>
+    </div>
+  </form>
+
+  <!-- Step-by-Step Progress State -->
+  <div class="loading-state" id="gtLoadingState">
+    <div class="progress-box">
+      <div class="progress-header">
+        <div>
+          <div style="font-size:14px;font-weight:600;color:var(--tp);" id="gtLoadingTitle">Processing Document...</div>
+          <div style="font-size:11.5px;color:var(--ts);margin-top:2px;" id="gtLoadingSubtitle">Initializing Gazette &amp; Act Tagger...</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:18px;font-weight:700;color:var(--ta);" id="gtProgressPercent">0%</div>
+          <div style="font-size:11px;color:var(--tm);" id="gtProgressElapsed">Elapsed: 0.0s</div>
+        </div>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="gtProgressBarFill" style="width:0%;"></div>
+      </div>
+      <div class="progress-steps-list">
+        <div class="step-item pending" id="gtStep1">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">1. PDF Extraction &amp; Text Repair</div>
+            <div class="step-desc">Reading PDF lines &amp; repairing kerning/word splits...</div>
+          </div>
+        </div>
+        <div class="step-item pending" id="gtStep2">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">2. Parser Rule Validation</div>
+            <div class="step-desc">Validating cover, preamble, and section markers...</div>
+          </div>
+        </div>
+        <div class="step-item pending" id="gtStep3">
+          <div class="step-icon-wrap">
+            <i class="ti ti-circle step-icon pending-icon"></i>
+            <i class="ti ti-loader-2 step-icon active-icon spin"></i>
+            <i class="ti ti-circle-check-filled step-icon done-icon"></i>
+          </div>
+          <div class="step-content">
+            <div class="step-title">3. XML Compilation &amp; Packaging</div>
+            <div class="step-desc">Building well-formed LegalXML output...</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
-</form>
+</div>
 
-<div id="gtResultsArea"></div>
+<!-- Results -->
+<div id="gtResultsSection" style="display:none;">
+  <div class="sc-card" style="padding:12px 18px;background:var(--s2);">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div><span style="font-size:11px;color:var(--tm);text-transform:uppercase;">Type:</span> <span class="badge b-a" id="resGtKind">-</span></div>
+        <div><span style="font-size:11px;color:var(--tm);text-transform:uppercase;">Instruments:</span> <strong style="font-size:12px;" id="resGtCount">0</strong></div>
+        <div><span style="font-size:11px;color:var(--tm);text-transform:uppercase;">Elapsed:</span> <strong style="font-size:12px;color:var(--tg);" id="resGtElapsed">-</strong></div>
+      </div>
+      <button type="button" class="btn btn-sm btn-accent" onclick="runTagging('download')"><i class="ti ti-download"></i> Download XML / ZIP</button>
+    </div>
+  </div>
+
+  <div id="gtNotesBox" style="margin-bottom:14px;"></div>
+
+  <div class="sc-tabs">
+    <div class="sc-tab active" onclick="switchGtTab('tabGtXml', this)"><i class="ti ti-code"></i> XML View</div>
+    <div class="sc-tab" onclick="switchGtTab('tabGtSplit', this)"><i class="ti ti-columns"></i> PDF vs XML View</div>
+    <div class="sc-tab" id="tabBtnGtLines" style="display:none;" onclick="switchGtTab('tabGtLines', this)"><i class="ti ti-align-left"></i> Text Lines (<span id="gtLinesBadge">0</span>)</div>
+  </div>
+
+  <div class="sc-pane active" id="tabGtXml">
+    <div id="gtDocsContainer"></div>
+  </div>
+
+  <div class="sc-pane" id="tabGtSplit">
+    <div class="sc-split">
+      <div class="sc-split-box">
+        <div class="sc-split-hdr"><span>Original PDF</span></div>
+        <iframe id="gtPdfFrame" style="flex:1;border:none;width:100%;"></iframe>
+      </div>
+      <div class="sc-split-box">
+        <div class="sc-split-hdr"><span>Generated XML</span></div>
+        <textarea class="sc-xml-area" id="gtSplitXml" style="flex:1;height:auto;border-radius:0;" readonly spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="sc-pane" id="tabGtLines">
+    <textarea class="sc-xml-area" id="gtLinesArea" readonly spellcheck="false"></textarea>
+  </div>
+</div>
 
 @section Scripts {
 <script>
-(function () {
   let kinds = [];
+  let activeKind = 'PuA';
+  let gtPdfBlob = null;
   const catSel = document.getElementById('gtCategory');
   const kindSel = document.getElementById('gtKind');
-  const infoBox = document.getElementById('gtKindInfo');
-  const btns = [document.getElementById('btnGtPreview'), document.getElementById('btnGtDownload')];
+
+  const drop = document.getElementById('gtDropZone');
+  const fileIn = document.getElementById('gtPdfFile');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
+  drop.addEventListener('drop', e => {
+    if (e.dataTransfer.files.length > 0) {
+      fileIn.files = e.dataTransfer.files;
+      onGtFile(e.dataTransfer.files);
+    }
+  });
+
+  function onGtFile(files) {
+    if (!files || !files.length) return;
+    const f = files[0];
+    if (!f.name.toLowerCase().endsWith('.pdf')) { alert('Please upload a .pdf file.'); clearGtFile(); return; }
+    if (gtPdfBlob) URL.revokeObjectURL(gtPdfBlob);
+    gtPdfBlob = URL.createObjectURL(f);
+    document.getElementById('gtPdfFrame').src = gtPdfBlob;
+    document.getElementById('gtFileName').textContent = f.name;
+    document.getElementById('gtFileSize').textContent = (f.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('gtFileBar').style.display = 'flex';
+    drop.style.display = 'none';
+  }
+
+  function clearGtFile() {
+    if (gtPdfBlob) { URL.revokeObjectURL(gtPdfBlob); gtPdfBlob = null; }
+    fileIn.value = '';
+    document.getElementById('gtPdfFrame').src = '';
+    document.getElementById('gtFileBar').style.display = 'none';
+    drop.style.display = 'block';
+  }
 
   async function loadKinds() {
     const resp = await fetch('/api/pdf-tagging/kinds');
@@ -160,74 +466,132 @@
       kindSel.appendChild(opt);
     });
     if (!kindSel.value && kindSel.options.length) kindSel.selectedIndex = 0;
+    activeKind = kindSel.value;
     showRules();
   }
 
   function showRules() {
-    const current = kinds.find(k => k.value === kindSel.value);
-    infoBox.textContent = current ? current.rules : '';
-    btns.forEach(b => b.disabled = !current || !current.implemented);
+    activeKind = kindSel.value;
+    const current = kinds.find(k => k.value === activeKind);
+    document.getElementById('gtKindInfo').textContent = current ? current.rules : '';
+    const disabled = !current || !current.implemented;
+    document.getElementById('btnGtPreview').disabled = disabled;
+    document.getElementById('btnGtDownload').disabled = disabled;
   }
 
   catSel.addEventListener('change', () => fillKinds(null));
   kindSel.addEventListener('change', showRules);
   loadKinds();
 
+  const gtTracker = {
+    box: document.getElementById('gtLoadingState'),
+    fill: document.getElementById('gtProgressBarFill'),
+    pct: document.getElementById('gtProgressPercent'),
+    el: document.getElementById('gtProgressElapsed'),
+    title: document.getElementById('gtLoadingTitle'),
+    sub: document.getElementById('gtLoadingSubtitle'),
+    steps: [document.getElementById('gtStep1'), document.getElementById('gtStep2'), document.getElementById('gtStep3')],
+    timer: null, pTimer: null, hideTimer: null, startTime: 0, cur: 0,
+    start() {
+      if (this.hideTimer) clearTimeout(this.hideTimer);
+      clearInterval(this.timer); clearInterval(this.pTimer);
+      this.startTime = Date.now(); this.cur = 10;
+      this.box.style.display = 'block';
+      this.fill.style.background = '';
+      this.setPct(10);
+      this.title.textContent = 'Processing Document...';
+      this.sub.textContent = 'Reading PDF lines & repairing text...';
+      this.steps.forEach((s, i) => s.className = i === 0 ? 'step-item active' : 'step-item pending');
+      this.timer = setInterval(() => {
+        this.el.textContent = `Elapsed: ${((Date.now() - this.startTime) / 1000).toFixed(1)}s`;
+      }, 100);
+      this.pTimer = setInterval(() => {
+        if (this.cur < 90) {
+          this.cur += 2;
+          this.setPct(this.cur);
+          if (this.cur >= 40 && this.cur < 75) {
+            this.steps[0].className = 'step-item done';
+            this.steps[1].className = 'step-item active';
+            this.sub.textContent = 'Validating parser rules...';
+          } else if (this.cur >= 75) {
+            this.steps[1].className = 'step-item done';
+            this.steps[2].className = 'step-item active';
+            this.sub.textContent = 'Compiling XML output...';
+          }
+        }
+      }, 250);
+    },
+    setPct(v) { this.fill.style.width = `${v}%`; this.pct.textContent = `${v}%`; },
+    complete() {
+      clearInterval(this.timer); clearInterval(this.pTimer);
+      this.steps.forEach(s => s.className = 'step-item done');
+      this.setPct(100);
+      this.title.textContent = 'Conversion Complete!';
+      this.sub.textContent = 'Rendering XML & side-by-side preview...';
+      const sec = ((Date.now() - this.startTime) / 1000).toFixed(2);
+      this.el.textContent = `Elapsed: ${sec}s`;
+      this.hideTimer = setTimeout(() => { this.box.style.display = 'none'; }, 550);
+      return sec;
+    },
+    error(m) {
+      clearInterval(this.timer); clearInterval(this.pTimer);
+      this.title.textContent = 'Conversion Failed';
+      this.sub.textContent = m;
+      this.fill.style.background = '#ef4444';
+    }
+  };
+
   window.runTagging = async function (mode) {
-    const fileInput = document.getElementById('gtPdfFile');
     const errBox = document.getElementById('gtErrorBox');
     const valErrBox = document.getElementById('gtValErrorsBox');
     const valWarnBox = document.getElementById('gtValWarningsBox');
-    const resArea = document.getElementById('gtResultsArea');
+    const resSec = document.getElementById('gtResultsSection');
 
     errBox.style.display = 'none';
     valErrBox.style.display = 'none';
     valWarnBox.style.display = 'none';
-    resArea.innerHTML = '';
+    if (mode !== 'download') resSec.style.display = 'none';
 
-    if (!fileInput.files || fileInput.files.length === 0) {
+    if (!fileIn.files || !fileIn.files.length) {
       errBox.textContent = 'Please choose a PDF file to upload.';
       errBox.style.display = 'block';
       return;
     }
 
-    const form = document.getElementById('gtForm');
-    const fd = new FormData(form);
-    if (!document.getElementById('gtShowLines').checked) {
-      fd.set('showLines', 'false');
-    }
+    const fd = new FormData(document.getElementById('gtForm'));
+    if (!document.getElementById('gtShowLines').checked) fd.set('showLines', 'false');
 
-    btns.forEach(b => b.disabled = true);
+    document.getElementById('btnGtPreview').disabled = true;
+    document.getElementById('btnGtDownload').disabled = true;
+    gtTracker.start();
+
     try {
       const endpoint = mode === 'download' ? '/api/pdf-tagging/download' : '/api/pdf-tagging/preview';
       const resp = await fetch(endpoint, { method: 'POST', body: fd });
 
       if (mode === 'download' && resp.ok) {
+        gtTracker.complete();
         const blob = await resp.blob();
         const disp = resp.headers.get('content-disposition') || '';
         const match = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i.exec(disp);
         const dlName = match ? match[1].replace(/['"]/g, '') : 'tagged_output.xml';
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = dlName;
-        a.click();
+        a.href = url; a.download = dlName; a.click();
         URL.revokeObjectURL(url);
         return;
       }
 
       const data = await resp.json();
       if (!resp.ok || !data.success) {
-        if (data.error) {
-          errBox.textContent = data.error;
-          errBox.style.display = 'block';
-        }
-        if (data.validationErrors && data.validationErrors.length > 0) {
+        gtTracker.error(data.error || 'Validation or conversion failed.');
+        if (data.error) { errBox.textContent = data.error; errBox.style.display = 'block'; }
+        if (data.validationErrors?.length) {
           valErrBox.innerHTML = '<strong>Validation failed - nothing was converted.</strong><ul style="margin:6px 0 0 18px;">'
             + data.validationErrors.map(e => `<li>${esc(e)}</li>`).join('') + '</ul>';
           valErrBox.style.display = 'block';
         }
-        if (data.validationWarnings && data.validationWarnings.length > 0) {
+        if (data.validationWarnings?.length) {
           valWarnBox.innerHTML = '<strong>Validation notes</strong><ul style="margin:6px 0 0 18px;">'
             + data.validationWarnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
           valWarnBox.style.display = 'block';
@@ -235,40 +599,56 @@
         return;
       }
 
-      if (data.validationErrors && data.validationErrors.length > 0) {
+      const elapsedSec = gtTracker.complete();
+      if (data.validationErrors?.length) {
         valErrBox.innerHTML = '<strong>Validation failed - nothing was converted.</strong><ul style="margin:6px 0 0 18px;">'
           + data.validationErrors.map(e => `<li>${esc(e)}</li>`).join('') + '</ul>';
         valErrBox.style.display = 'block';
       }
-      if (data.validationWarnings && data.validationWarnings.length > 0) {
+      if (data.validationWarnings?.length) {
         valWarnBox.innerHTML = '<strong>Validation notes</strong><ul style="margin:6px 0 0 18px;">'
           + data.validationWarnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
         valWarnBox.style.display = 'block';
       }
 
-      let html = '';
-      if (data.lines && data.lines.length > 0) {
-        html += `<div class="gt-card"><div class="gt-card-title">Text Lines Read From PDF (${data.lines.length})</div><textarea class="gt-xml-box" readonly>${esc(data.lines.join('\n'))}</textarea></div>`;
-      }
-      if (data.notes && data.notes.length > 0) {
-        html += data.notes.map(n => `<div class="info-box">${esc(n)}</div>`).join('');
-      }
-      if (data.documents && data.documents.length > 0) {
-        data.documents.forEach(d => {
+      resSec.style.display = 'block';
+      document.getElementById('resGtKind').textContent = activeKind.toUpperCase();
+      document.getElementById('resGtCount').textContent = data.documents ? data.documents.length : 0;
+      document.getElementById('resGtElapsed').textContent = `${elapsedSec}s`;
+
+      const notesBox = document.getElementById('gtNotesBox');
+      notesBox.innerHTML = (data.notes || []).map(n => `<div class="info-box">${esc(n)}</div>`).join('');
+
+      const docsContainer = document.getElementById('gtDocsContainer');
+      if (data.documents && data.documents.length) {
+        docsContainer.innerHTML = data.documents.map(d => {
           const warns = (d.warnings || []).map(w => `<div class="gt-alert-warn" style="margin-bottom:8px;">${esc(w)}</div>`).join('');
-          html += `
-            <div class="gt-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-                <div><strong>${esc(d.number)}</strong> <span style="color:var(--ts);">— ${esc(d.title)}</span> <code style="margin-left:8px;font-size:11px;">${esc(d.fileName)}</code></div>
-                <button type="button" class="btn btn-xs btn-accent" onclick="copyText(this)"><i class="ti ti-copy"></i> Copy XML</button>
-              </div>
+          return `
+            <div style="margin-bottom:14px;">
               ${warns}
-              <textarea class="gt-xml-box" readonly>${esc(d.xml)}</textarea>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#202020;color:#fff;border-radius:6px 6px 0 0;font-size:12px;">
+                <span><strong>${esc(d.number)}</strong> — ${esc(d.title)} <code style="margin-left:8px;opacity:.8;">${esc(d.fileName)}</code></span>
+                <button type="button" class="btn btn-xs" onclick="copyGtXml(this)" style="background:#333;color:#fff;border-color:#555;"><i class="ti ti-copy"></i> Copy XML</button>
+              </div>
+              <textarea class="sc-xml-area" readonly spellcheck="false">${esc(d.xml)}</textarea>
             </div>`;
-        });
+        }).join('');
+        document.getElementById('gtSplitXml').value = data.documents[0].xml || '';
+      } else {
+        docsContainer.innerHTML = '<div style="color:var(--tm);font-size:12px;">No documents generated.</div>';
+        document.getElementById('gtSplitXml').value = '';
       }
-      resArea.innerHTML = html;
+
+      const tabLinesBtn = document.getElementById('tabBtnGtLines');
+      if (data.lines && data.lines.length) {
+        tabLinesBtn.style.display = 'block';
+        document.getElementById('gtLinesBadge').textContent = data.lines.length;
+        document.getElementById('gtLinesArea').value = data.lines.join('\n');
+      } else {
+        tabLinesBtn.style.display = 'none';
+      }
     } catch (e) {
+      gtTracker.error('Request failed: ' + e.message);
       errBox.textContent = 'Request failed: ' + e.message;
       errBox.style.display = 'block';
     } finally {
@@ -276,8 +656,15 @@
     }
   };
 
-  window.copyText = function (btn) {
-    const ta = btn.closest('.gt-card').querySelector('textarea');
+  window.switchGtTab = function (id, el) {
+    document.querySelectorAll('.sc-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.sc-pane').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById(id).classList.add('active');
+  };
+
+  window.copyGtXml = function (btn) {
+    const ta = btn.parentElement.nextElementSibling;
     navigator.clipboard.writeText(ta.value).then(() => {
       btn.textContent = 'Copied!';
       setTimeout(() => btn.innerHTML = '<i class="ti ti-copy"></i> Copy XML', 1500);
@@ -287,6 +674,5 @@
   function esc(str) {
     return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
-})();
 </script>
 }

@@ -33,7 +33,7 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         public static IReadOnlyList<DocumentKindInfo> All { get; } = new List<DocumentKindInfo>
         {
             new(DocumentKind.PrincipalAct, DocumentCategory.Acts, "Principal Act",
-                "Principal Act parser - not created yet."),
+                "Principal Act (Laws of Malaysia Act PDF to XML). Extracts front matter, preamble, amendment list, parts/subparts, sections, notes, and schedules. Output: MY_FS_ACT_{year}_{number}."),
 
             new(DocumentKind.PuA, DocumentCategory.Acts, "PU(A)",
                 "Subsidiary legislation printed as \"P.U. (A) nnn.\" (Malay version, then English version, per instrument). " +

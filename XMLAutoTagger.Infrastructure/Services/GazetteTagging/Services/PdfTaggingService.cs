@@ -1,20 +1,29 @@
+using System.Xml.Linq;
 using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers;
+using XMLAutoTagger.Infrastructure.Services.Legislation.Models;
+using XMLAutoTagger.Infrastructure.Services.Legislation.Services;
 
 namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
 {
     /// <summary>
     /// Reads the PDF once and hands the lines to the parser of the kind the user selected:
     /// first the parser's validation rules, then - only if they pass - its extraction rules.
-    /// This class knows no document format; the parsers (Parsers/*.cs) hold all rules.
+    /// PrincipalAct delegates to <see cref="ILegislationConversionService"/>.
     /// </summary>
     public class PdfTaggingService : IPdfTaggingService
     {
         private readonly DocumentParserFactory _parsers;
         private readonly ITextRepairService _repair;
-        public PdfTaggingService(DocumentParserFactory parsers, ITextRepairService repair)
+        private readonly ILegislationConversionService _legislationService;
+
+        public PdfTaggingService(
+            DocumentParserFactory parsers,
+            ITextRepairService repair,
+            ILegislationConversionService legislationService)
         {
             _parsers = parsers;
             _repair = repair;
+            _legislationService = legislationService;
         }
 
         public PdfTaggingResult GenerateTaggedXml(Stream pdfStream, DocumentKind kind, DocLanguage language = DocLanguage.English)
@@ -40,7 +49,11 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                 return result;
             }
 
-            var lines = PdfLineReader.ExtractLines(pdfStream, _repair);
+            using var ms = new MemoryStream();
+            pdfStream.CopyTo(ms);
+            ms.Position = 0;
+
+            var lines = PdfLineReader.ExtractLines(ms, _repair);
             _repair.FlushSuspectLog();
 
             result.ExtractedLines.AddRange(lines.Select(l => $"p{l.PageNumber} | {l.Text}" + (l.InMargin ? "   [margin]" : "")));
@@ -58,7 +71,40 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
             if (!validation.IsValid) return result;
 
             // 2. extraction rules of the selected type
-            parser.Parse(lines, result, language);
+            if (kind == DocumentKind.PrincipalAct)
+            {
+                try
+                {
+                    ms.Position = 0;
+                    var meta = new LegislationMetadata
+                    {
+                        Language = language == DocLanguage.Malay ? "MALAY" : "ENGLISH"
+                    };
+                    var conv = _legislationService.ConvertAsync(ms, meta).GetAwaiter().GetResult();
+                    result.ValidationWarnings.AddRange(conv.Warnings);
+
+                    var xmlText = conv.Xml.Declaration != null
+                        ? $"{conv.Xml.Declaration}\n{conv.Xml.ToString(SaveOptions.None)}"
+                        : conv.Xml.ToString(SaveOptions.None);
+                    var docTitle = conv.Xml.Root?.Element("LEGISLATION")?.Element("TITLE")?.Value ?? meta.DocumentId;
+
+                    result.Documents.Add(new TaggedDocument
+                    {
+                        FileName = $"{meta.DocumentId}.xml",
+                        Number = $"ACT {meta.Number}",
+                        Title = docTitle,
+                        Xml = xmlText
+                    });
+                }
+                catch (Exception ex)
+                {
+                    result.ValidationErrors.Add($"Principal Act conversion failed: {ex.Message}");
+                }
+            }
+            else
+            {
+                parser.Parse(lines, result, language);
+            }
 
             if (result.Documents.Count == 0 && result.ValidationErrors.Count == 0)
                 result.Notes.Add($"No {language} {label} document was found in this PDF.");

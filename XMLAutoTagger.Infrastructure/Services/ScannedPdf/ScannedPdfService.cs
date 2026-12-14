@@ -67,14 +67,16 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
             string modelType = "tesseract",
             string language = "auto",
             bool dualColumn = false,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            IProgress<ScannedPdfProgressDto>? progress = null)
         {
             var sw = Stopwatch.StartNew();
+            ReportProgress(progress, 5, 1, "Validating PDF structure and initializing pipeline...");
 
             // Instant digital stream path: reuses PU(A)/PU(B) GazetteTagging, GeometricTableExtractor, and ArticleExtractionService
             if (modelType.Equals("instant", StringComparison.OrdinalIgnoreCase))
             {
-                return await ProcessInstantAsync(pdfStream, originalFileName, scanType, language, sw, ct);
+                return await ProcessInstantAsync(pdfStream, originalFileName, scanType, language, sw, ct, progress);
             }
 
             // Fast reuse path: explicit Only Text (without dual-column) when explicitly English
@@ -121,6 +123,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
 
             try
             {
+                ReportProgress(progress, 25, 2, mode == "paddle" ? "Probing language & running PaddleOCR..." : "Probing language & running Tesseract Native C++ OCR...");
                 if (mode == "tesseract")
                 {
                     bool isAutoLang = effectiveLanguage.Equals("auto", StringComparison.OrdinalIgnoreCase);
@@ -189,6 +192,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 startInfo.ArgumentList.Add(tempOcrJson ?? "none");
                 startInfo.ArgumentList.Add(effectiveLanguage);
 
+                ReportProgress(progress, 60, 3, "Running Auto-Identify parser checks & layout analysis...");
                 using var process = new Process { StartInfo = startInfo };
                 process.Start();
 
@@ -251,9 +255,28 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 }
 
                 var warnings = new List<string>();
+                var parserChecks = new List<ParserCheckDto>();
+                if (root.TryGetProperty("parserChecks", out var checksElem))
+                {
+                    foreach (var c in checksElem.EnumerateArray())
+                    {
+                        bool matched = c.GetProperty("matched").GetBoolean();
+                        parserChecks.Add(new ParserCheckDto
+                        {
+                            Code = c.GetProperty("code").GetString() ?? "",
+                            Name = c.GetProperty("name").GetString() ?? "",
+                            Status = matched ? "matched" : "rejected",
+                            Matched = matched,
+                            Detail = c.GetProperty("detail").GetString() ?? ""
+                        });
+                    }
+                }
+                ReportProgress(progress, 85, 4, "Compiling UTF-8 XML & packaging output...", parserChecks);
 
-                // Reuse PuaParser / PubParser when Tables mode detects a PU(A) or PU(B) gazette document
-                if (detectedType.Equals(ScannedPdfTypes.Tables, StringComparison.OrdinalIgnoreCase) &&
+                // Reuse PuaParser / PubParser when PU(A), PU(B), or Tables mode detects a gazette document
+                if ((detectedType.Equals(ScannedPdfTypes.Tables, StringComparison.OrdinalIgnoreCase)
+                     || detectedType.Equals(ScannedPdfTypes.PuA, StringComparison.OrdinalIgnoreCase)
+                     || detectedType.Equals(ScannedPdfTypes.PuB, StringComparison.OrdinalIgnoreCase)) &&
                     root.TryGetProperty("pageLines", out var pageLinesElem))
                 {
                     var pdfLines = new List<PdfLineStructure>();
@@ -349,7 +372,8 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                     TotalFormsExtracted = totalForms,
                     Images = images,
                     PageSummaries = pageStats,
-                    Warnings = warnings
+                    Warnings = warnings,
+                    ParserChecks = parserChecks
                 };
             }
             catch (Exception ex)
@@ -378,8 +402,10 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
             string scanType,
             string language,
             Stopwatch sw,
-            CancellationToken ct)
+            CancellationToken ct,
+            IProgress<ScannedPdfProgressDto>? progress = null)
         {
+            ReportProgress(progress, 12, 1, "Reading digital PDF stream...");
             using var ms = new MemoryStream();
             await pdfStream.CopyToAsync(ms, ct);
             ms.Position = 0;
@@ -393,6 +419,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
             using (var pdf = PdfDocument.Open(ms, new ParsingOptions { ClipPaths = true }))
             {
                 pageCount = pdf.NumberOfPages;
+                ReportProgress(progress, 28, 2, $"Inspecting {pageCount} pages & detecting language...");
                 foreach (var page in pdf.GetPages())
                 {
                     totalLetters += page.Letters.Count;
@@ -405,6 +432,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                         hasImages = true;
                     }
                 }
+                ReportProgress(progress, 42, 2, $"Extracting vector tables across {pageCount} pages...");
                 tableResult = new GeometricTableExtractor().Extract(pdf, ct);
             }
 
@@ -423,30 +451,134 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
             }
 
             string sampleText = sampleTextSb.ToString();
-            bool isPuA = Regex.IsMatch(sampleText, @"P\.?\s*U\.?\s*\(A\)", RegexOptions.IgnoreCase);
-            bool isPuB = !isPuA && Regex.IsMatch(sampleText, @"P\.?\s*U\.?\s*\(B\)", RegexOptions.IgnoreCase);
-            bool looksLikeForm = Regex.IsMatch(sampleText, @"\b(BORANG|FORM)\b", RegexOptions.IgnoreCase) &&
-                                 (Regex.IsMatch(sampleText, @"_{3,}|:\s") || Regex.IsMatch(sampleText, @"\[[ xX]?\]|☐"));
+            bool isAct = Regex.IsMatch(sampleText, @"\b(LAWS\s+OF\s+MALAYSIA|UNDANG-UNDANG\s+MALAYSIA|ARRANGEMENT\s+OF\s+SECTIONS)\b", RegexOptions.IgnoreCase);
+            bool isPuA = !isAct && Regex.IsMatch(sampleText, @"P\.?\s*U\.?\s*\(A\)", RegexOptions.IgnoreCase);
+            bool isPuB = !isAct && !isPuA && Regex.IsMatch(sampleText, @"P\.?\s*U\.?\s*\(B\)", RegexOptions.IgnoreCase);
+            bool looksLikeForm = Regex.IsMatch(sampleText, @"\b(BORANG|FORM|No\.\s*\d+)\b", RegexOptions.IgnoreCase) &&
+                                 (Regex.IsMatch(sampleText, @"_{3,}|\.{4,}|:\s") || Regex.IsMatch(sampleText, @"\[[ xX]?\]|☐"));
 
+            var parserChecks = new List<ParserCheckDto>();
             string detectedType = scanType.ToLowerInvariant();
             if (detectedType == ScannedPdfTypes.Auto)
             {
-                if (isPuA || isPuB || tableResult.Tables.Count > 0)
-                    detectedType = ScannedPdfTypes.Tables;
-                else if (looksLikeForm)
-                    detectedType = ScannedPdfTypes.Forms;
-                else if (hasImages)
-                    detectedType = ScannedPdfTypes.Images;
+                parserChecks.Add(new ParserCheckDto
+                {
+                    Code = ScannedPdfTypes.PrincipalAct,
+                    Name = "1. Principal Act",
+                    Status = isAct ? "matched" : "rejected",
+                    Matched = isAct,
+                    Detail = isAct ? "Matched Laws of Malaysia / Arrangement of Sections" : "No Principal Act cover found"
+                });
+                ReportProgress(progress, 52, 3, "Checked Principal Act...", parserChecks);
+                if (isAct)
+                {
+                    detectedType = ScannedPdfTypes.PrincipalAct;
+                }
                 else
-                    detectedType = ScannedPdfTypes.OnlyText;
+                {
+                    parserChecks.Add(new ParserCheckDto
+                    {
+                        Code = ScannedPdfTypes.PuA,
+                        Name = "2. PU(A)",
+                        Status = isPuA ? "matched" : "rejected",
+                        Matched = isPuA,
+                        Detail = isPuA ? "Matched P.U. (A) gazette heading" : "No P.U. (A) heading found"
+                    });
+                    ReportProgress(progress, 58, 3, "Checked PU(A)...", parserChecks);
+                    if (isPuA)
+                    {
+                        detectedType = ScannedPdfTypes.PuA;
+                    }
+                    else
+                    {
+                        parserChecks.Add(new ParserCheckDto
+                        {
+                            Code = ScannedPdfTypes.PuB,
+                            Name = "3. PU(B)",
+                            Status = isPuB ? "matched" : "rejected",
+                            Matched = isPuB,
+                            Detail = isPuB ? "Matched P.U. (B) gazette heading" : "No P.U. (B) heading found"
+                        });
+                        ReportProgress(progress, 64, 3, "Checked PU(B)...", parserChecks);
+                        if (isPuB)
+                        {
+                            detectedType = ScannedPdfTypes.PuB;
+                        }
+                        else
+                        {
+                            parserChecks.Add(new ParserCheckDto
+                            {
+                                Code = ScannedPdfTypes.Forms,
+                                Name = "4. Forms",
+                                Status = looksLikeForm ? "matched" : "rejected",
+                                Matched = looksLikeForm,
+                                Detail = looksLikeForm ? "Matched Form header + blanks/checkboxes" : "No Form markers found"
+                            });
+                            ReportProgress(progress, 70, 3, "Checked Forms...", parserChecks);
+                            if (looksLikeForm)
+                            {
+                                detectedType = ScannedPdfTypes.Forms;
+                            }
+                            else
+                            {
+                                parserChecks.Add(new ParserCheckDto
+                                {
+                                    Code = ScannedPdfTypes.Images,
+                                    Name = "5. Image with Article",
+                                    Status = hasImages ? "matched" : "rejected",
+                                    Matched = hasImages,
+                                    Detail = hasImages ? "Embedded images/charts detected in PDF" : "No embedded images found"
+                                });
+                                ReportProgress(progress, 75, 3, "Checked Image with Article...", parserChecks);
+                                if (hasImages)
+                                {
+                                    detectedType = ScannedPdfTypes.Images;
+                                }
+                                else
+                                {
+                                    parserChecks.Add(new ParserCheckDto
+                                    {
+                                        Code = ScannedPdfTypes.OnlyText,
+                                        Name = "6. Article (Only Text)",
+                                        Status = "matched",
+                                        Matched = true,
+                                        Detail = "Matched Article digital text stream"
+                                    });
+                                    ReportProgress(progress, 78, 3, "Selected Article (Only Text)...", parserChecks);
+                                    detectedType = ScannedPdfTypes.OnlyText;
+                                }
+                            }
+                        }
+                    }
+                }
             }
+            else
+            {
+                parserChecks.Add(new ParserCheckDto
+                {
+                    Code = detectedType,
+                    Name = detectedType.ToUpperInvariant(),
+                    Status = "matched",
+                    Matched = true,
+                    Detail = "Explicitly selected by user"
+                });
+            }
+
+            ReportProgress(progress, 84, 4, $"Compiling XML for {detectedType.ToUpperInvariant()}...", parserChecks);
 
             var warnings = new List<string>(tableResult.Warnings);
             var pageSummaries = new List<string>();
 
-            if (detectedType == ScannedPdfTypes.Tables)
+            if (detectedType is ScannedPdfTypes.PrincipalAct or ScannedPdfTypes.PuA or ScannedPdfTypes.PuB or ScannedPdfTypes.Tables)
             {
-                DocumentKind? targetKind = isPuA ? DocumentKind.PuA : (isPuB ? DocumentKind.PuB : null);
+                DocumentKind? targetKind = detectedType switch
+                {
+                    ScannedPdfTypes.PrincipalAct => DocumentKind.PrincipalAct,
+                    ScannedPdfTypes.PuA => DocumentKind.PuA,
+                    ScannedPdfTypes.PuB => DocumentKind.PuB,
+                    _ => isAct ? DocumentKind.PrincipalAct : (isPuA ? DocumentKind.PuA : (isPuB ? DocumentKind.PuB : null))
+                };
+
                 if (targetKind.HasValue)
                 {
                     ms.Position = 0;
@@ -465,16 +597,16 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                         var docXml = tagRes.Documents[0].Xml;
                         if (tableResult.Tables.Count > 0)
                         {
-                            var tablesXml = TableXmlExporter.Export(tableResult.Tables);
+                            var tablesHtml = ToHtmlTables(tableResult.Tables);
                             if (docXml.Contains("</SCHEDULE>"))
                             {
-                                docXml = docXml.Replace("</SCHEDULE>", $"{tablesXml}\n</SCHEDULE>");
+                                docXml = docXml.Replace("</SCHEDULE>", $"{tablesHtml}\n</SCHEDULE>");
                             }
                             else
                             {
                                 var lastClose = docXml.LastIndexOf("</", StringComparison.Ordinal);
                                 if (lastClose > 0)
-                                    docXml = docXml.Insert(lastClose, $"{tablesXml}\n");
+                                    docXml = docXml.Insert(lastClose, $"{tablesHtml}\n");
                             }
                         }
 
@@ -483,13 +615,13 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                         await File.WriteAllTextAsync(xmlOutPath, docXml, ct);
 
                         sw.Stop();
-                        warnings.Add($"Matched {targetKind.Value} gazette structure via Instant PdfTagging + GeometricTableExtractor.");
+                        warnings.Add($"Matched {targetKind.Value} via Instant PdfTagging + GeometricTableExtractor.");
                         return new ScannedPdfResultDto
                         {
                             Success = true,
                             Message = $"Instant digital extraction completed ({targetKind.Value}).",
                             RequestedType = scanType,
-                            DetectedType = ScannedPdfTypes.Tables,
+                            DetectedType = detectedType,
                             Engine = $"Instant Digital Stream ({targetKind.Value} Parser)",
                             PageCount = pageCount,
                             ElapsedMilliseconds = sw.Elapsed.TotalMilliseconds,
@@ -498,7 +630,8 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                             XmlContent = docXml,
                             TotalTablesExtracted = tableResult.Tables.Count,
                             PageSummaries = new List<string> { $"{pageCount} digital pages parsed via {targetKind.Value}; {tableResult.Tables.Count} geometric tables extracted." },
-                            Warnings = warnings
+                            Warnings = warnings,
+                            ParserChecks = parserChecks
                         };
                     }
                     else
@@ -510,12 +643,12 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 // Generic digital tables fallback (non-PU(A)/PU(B) or validation failed)
                 if (tableResult.Tables.Count > 0)
                 {
-                    var tablesXml = TableXmlExporter.Export(tableResult.Tables);
+                    var tablesHtml = ToHtmlTables(tableResult.Tables);
                     var baseName = Path.GetFileNameWithoutExtension(originalFileName);
                     var rootTag = Regex.Replace(baseName, @"[^A-Za-z0-9_]", "_");
                     if (string.IsNullOrEmpty(rootTag) || char.IsDigit(rootTag[0])) rootTag = $"doc_{rootTag}";
 
-                    var xmlContent = $"<{rootTag}>\n  <TYPE>DIGITAL_TABLES</TYPE>\n{tablesXml}\n</{rootTag}>";
+                    var xmlContent = $"<{rootTag}>\n  <TYPE>DIGITAL_TABLES</TYPE>\n{tablesHtml}\n</{rootTag}>";
                     var xmlFileName = $"{baseName}_tables.xml";
                     var xmlOutPath = Path.Combine(_outputDirectory, "casesxml", xmlFileName);
                     await File.WriteAllTextAsync(xmlOutPath, xmlContent, ct);
@@ -526,7 +659,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                         Success = true,
                         Message = "Instant digital tables extracted successfully.",
                         RequestedType = scanType,
-                        DetectedType = ScannedPdfTypes.Tables,
+                        DetectedType = detectedType,
                         Engine = "Instant Digital Stream (GeometricTableExtractor)",
                         PageCount = pageCount,
                         ElapsedMilliseconds = sw.Elapsed.TotalMilliseconds,
@@ -535,9 +668,40 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                         XmlContent = xmlContent,
                         TotalTablesExtracted = tableResult.Tables.Count,
                         PageSummaries = new List<string> { $"{pageCount} digital pages; {tableResult.Tables.Count} geometric tables extracted." },
-                        Warnings = warnings
+                        Warnings = warnings,
+                        ParserChecks = parserChecks
                     };
                 }
+            }
+
+            if (detectedType == ScannedPdfTypes.Forms)
+            {
+                ms.Position = 0;
+                var formXml = BuildDigitalFormXml(ms, originalFileName, tableResult.Tables, out int totalForms);
+                var baseName = Path.GetFileNameWithoutExtension(originalFileName);
+                var xmlFileName = $"{baseName}_forms.xml";
+                var xmlOutPath = Path.Combine(_outputDirectory, "casesxml", xmlFileName);
+                await File.WriteAllTextAsync(xmlOutPath, formXml, ct);
+
+                sw.Stop();
+                return new ScannedPdfResultDto
+                {
+                    Success = true,
+                    Message = "Instant digital forms extracted successfully.",
+                    RequestedType = scanType,
+                    DetectedType = ScannedPdfTypes.Forms,
+                    Engine = "Instant Digital Stream (Form + Table Extractor)",
+                    PageCount = pageCount,
+                    ElapsedMilliseconds = sw.Elapsed.TotalMilliseconds,
+                    XmlFileName = xmlFileName,
+                    XmlFilePath = xmlOutPath,
+                    XmlContent = formXml,
+                    TotalFormsExtracted = totalForms,
+                    TotalTablesExtracted = tableResult.Tables.Count,
+                    PageSummaries = new List<string> { $"{pageCount} pages; {totalForms} forms, {tableResult.Tables.Count} tables extracted." },
+                    Warnings = warnings,
+                    ParserChecks = parserChecks
+                };
             }
 
             // Digital Only Text / Images / Forms -> reuse ArticleExtractionService in instant mode
@@ -561,8 +725,115 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 TotalImagesExtracted = articleRes.TotalImagesExtracted,
                 Images = articleRes.Images,
                 PageSummaries = articleRes.PageSummaries,
-                Warnings = warnings
+                Warnings = warnings,
+                ParserChecks = parserChecks
             };
+        }
+
+        private static void ReportProgress(
+            IProgress<ScannedPdfProgressDto>? progress,
+            int percent,
+            int activeStep,
+            string subtitle,
+            List<ParserCheckDto>? checks = null)
+        {
+            if (progress == null) return;
+            progress.Report(new ScannedPdfProgressDto
+            {
+                Percent = percent,
+                ActiveStep = activeStep,
+                Subtitle = subtitle,
+                ParserChecks = checks != null
+                    ? checks.Select(c => new ParserCheckDto
+                    {
+                        Code = c.Code,
+                        Name = c.Name,
+                        Status = c.Status,
+                        Matched = c.Matched,
+                        Detail = c.Detail
+                    }).ToList()
+                    : new List<ParserCheckDto>()
+            });
+        }
+
+        private static string ToHtmlTables(IReadOnlyList<ExtractedTable> tables)
+        {
+            var sb = new StringBuilder();
+            foreach (var table in tables)
+            {
+                sb.AppendLine("<table>");
+                sb.AppendLine("  <tbody>");
+                foreach (var row in table.Rows)
+                {
+                    sb.AppendLine("    <tr>");
+                    foreach (var cell in row.Cells.OrderBy(c => c.Column))
+                    {
+                        string tag = row.IsHeader ? "th" : "td";
+                        string attrs = "";
+                        if (cell.Colspan > 1) attrs += $" colspan=\"{cell.Colspan}\"";
+                        if (cell.Rowspan > 1) attrs += $" rowspan=\"{cell.Rowspan}\"";
+                        string val = System.Security.SecurityElement.Escape(cell.Text?.Trim() ?? "") ?? "";
+                        sb.AppendLine($"      <{tag}{attrs}>{val}</{tag}>");
+                    }
+                    sb.AppendLine("    </tr>");
+                }
+                sb.AppendLine("  </tbody>");
+                sb.AppendLine("</table>");
+            }
+            return sb.ToString();
+        }
+
+        private static string BuildDigitalFormXml(MemoryStream ms, string originalFileName, IReadOnlyList<ExtractedTable> tables, out int totalForms)
+        {
+            totalForms = 0;
+            var baseName = Path.GetFileNameWithoutExtension(originalFileName);
+            var rootTag = Regex.Replace(baseName, @"[^A-Za-z0-9_]", "_");
+            if (string.IsNullOrEmpty(rootTag) || char.IsDigit(rootTag[0])) rootTag = $"doc_{rootTag}";
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"<{rootTag}>");
+            sb.AppendLine("  <TYPE>DIGITAL_FORMS</TYPE>");
+
+            using var pdf = PdfDocument.Open(ms);
+            foreach (var page in pdf.GetPages())
+            {
+                var lines = (page.Text ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+
+                bool isForm = lines.Take(8).Any(l => Regex.IsMatch(l, @"\b(BORANG|FORM|No\.\s*\d+)\b", RegexOptions.IgnoreCase));
+                if (isForm) totalForms++;
+
+                sb.AppendLine($"  <PAGE number=\"{page.Number}\">");
+                sb.AppendLine("    <FORM>");
+                foreach (var t in tables.Where(tb => tb.FirstPage == page.Number))
+                {
+                    sb.AppendLine(ToHtmlTables(new[] { t }));
+                }
+                foreach (var l in lines)
+                {
+                    var esc = System.Security.SecurityElement.Escape(l) ?? "";
+                    var blankM = Regex.Match(l, @"^([A-Za-z0-9\s/().,'-]{2,45})\s*(?:_{3,}|\.{4,})(.*)$");
+                    if (blankM.Success)
+                    {
+                        var lbl = System.Security.SecurityElement.Escape(blankM.Groups[1].Value.Trim()) ?? "";
+                        var val = System.Security.SecurityElement.Escape(blankM.Groups[2].Value.Trim()) ?? "";
+                        sb.AppendLine($"      <FIELD label=\"{lbl}\">{val}</FIELD>");
+                    }
+                    else if (Regex.IsMatch(l, @"\b(BORANG|FORM|No\.\s*\d+)\b", RegexOptions.IgnoreCase))
+                    {
+                        sb.AppendLine($"      <FORMNO>{esc}</FORMNO>");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"      <p>{esc}</p>");
+                    }
+                }
+                sb.AppendLine("    </FORM>");
+                sb.AppendLine("  </PAGE>");
+            }
+
+            sb.AppendLine($"</{rootTag}>");
+            return sb.ToString();
         }
 
         private static string DetectLanguageFromText(string text)

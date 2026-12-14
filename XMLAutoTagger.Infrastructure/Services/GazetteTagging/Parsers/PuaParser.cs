@@ -24,7 +24,11 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["ORDER"] = "ORD",
-                ["PERINTAH"] = "ORD"
+                ["PERINTAH"] = "ORD",
+                ["RULES"] = "RUL",
+                ["KAEDAH-KAEDAH"] = "RUL",
+                ["REGULATIONS"] = "REG",
+                ["PERATURAN-PERATURAN"] = "REG"
             };
     }
 }

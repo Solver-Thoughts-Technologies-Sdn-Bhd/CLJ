@@ -14,6 +14,7 @@ namespace XMLAutoTagger.Application.Common.Interfaces
             string modelType = "tesseract",
             string language = "auto",
             bool dualColumn = false,
-            CancellationToken ct = default);
+            CancellationToken ct = default,
+            IProgress<ScannedPdfProgressDto>? progress = null);
     }
 }

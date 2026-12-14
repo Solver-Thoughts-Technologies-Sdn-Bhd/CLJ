@@ -7,6 +7,13 @@
     ViewData["ActivePage"] = "OcrScanned";
 }
 
+@section TopbarActions {
+    @if (!Model.CanEdit)
+    {
+        <span class="badge b-s" style="padding:5px 10px;font-size:11.5px;gap:5px"><i class="ti ti-eye"></i> View only</span>
+    }
+}
+
 <style>
   .sc-card {
     background: var(--sf);
@@ -244,6 +251,27 @@
   .step-item.active .step-title { color: var(--ta); }
   .step-item.done .step-title { color: var(--tp); }
   .step-desc { font-size: 11px; color: var(--ts); margin-top: 1px; }
+  .sc-probe-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .sc-probe-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid var(--bd);
+    background: var(--sf);
+    color: var(--ts);
+  }
+  .sc-probe-pill.checking { border-color: var(--ta); color: var(--ta); background: var(--bga); }
+  .sc-probe-pill.matched { border-color: #10b981; color: #065f46; background: #ecfdf5; }
+  .sc-probe-pill.rejected { opacity: 0.65; }
 </style>
 
 <div class="sc-card">
@@ -257,35 +285,49 @@
             <input type="radio" name="scanType" value="auto" checked />
             <div>
               <div style="font-size:12.5px;font-weight:600;">Auto-Identify <span class="badge b-a">Recommended</span></div>
-              <div style="font-size:11px;color:var(--ts);">Automatically detects Only Text, Tables (PU(A)/PU(B)), Forms, or Images.</div>
+              <div style="font-size:11px;color:var(--ts);">Checks Principal Act → PU(A) → PU(B) → Forms → Image with Article → Article.</div>
             </div>
           </label>
-          <label class="sc-radio-card" onclick="pickScanType('only_text', this)">
-            <input type="radio" name="scanType" value="only_text" />
+          <label class="sc-radio-card" onclick="pickScanType('principal_act', this)">
+            <input type="radio" name="scanType" value="principal_act" />
             <div>
-              <div style="font-size:12.5px;font-weight:600;">Only Text <span class="badge b-s">Article</span></div>
-              <div style="font-size:11px;color:var(--ts);">Extracts OCR text into XML without saving full-page scan images.</div>
+              <div style="font-size:12.5px;font-weight:600;">Principal Act <span class="badge b-p">Act PDF</span></div>
+              <div style="font-size:11px;color:var(--ts);">Reuses /PdfTagging Principal Act pipeline (Laws of Malaysia Act XML).</div>
             </div>
           </label>
-          <label class="sc-radio-card" onclick="pickScanType('tables', this)">
-            <input type="radio" name="scanType" value="tables" />
+          <label class="sc-radio-card" onclick="pickScanType('pu_a', this)">
+            <input type="radio" name="scanType" value="pu_a" />
             <div>
-              <div style="font-size:12.5px;font-weight:600;">Tables <span class="badge b-p">PU(A) / PU(B)</span></div>
-              <div style="font-size:11px;color:var(--ts);">Detects table cell grids + reuses PU(A)/PU(B) gazette tagging.</div>
+              <div style="font-size:12.5px;font-weight:600;">PU(A) <span class="badge b-p">Gazette + Tables</span></div>
+              <div style="font-size:11px;color:var(--ts);">Reuses /PdfTagging PU(A) parser + extracts schedule/form HTML tables.</div>
+            </div>
+          </label>
+          <label class="sc-radio-card" onclick="pickScanType('pu_b', this)">
+            <input type="radio" name="scanType" value="pu_b" />
+            <div>
+              <div style="font-size:12.5px;font-weight:600;">PU(B) <span class="badge b-p">Gazette + Tables</span></div>
+              <div style="font-size:11px;color:var(--ts);">Reuses /PdfTagging PU(B) parser + extracts schedule/form HTML tables.</div>
             </div>
           </label>
           <label class="sc-radio-card" onclick="pickScanType('forms', this)">
             <input type="radio" name="scanType" value="forms" />
             <div>
-              <div style="font-size:12.5px;font-weight:600;">Forms <span class="badge b-w">Borang / Form</span></div>
-              <div style="font-size:11px;color:var(--ts);">Extracts form headers, fields, blanks, and checkboxes into &lt;FORM&gt; XML.</div>
+              <div style="font-size:12.5px;font-weight:600;">Forms <span class="badge b-w">Borang / Form + Tables</span></div>
+              <div style="font-size:11px;color:var(--ts);">Extracts form headers, dotted/underscore blanks, checkboxes, and embedded tables.</div>
             </div>
           </label>
           <label class="sc-radio-card" onclick="pickScanType('images', this)">
             <input type="radio" name="scanType" value="images" />
             <div>
-              <div style="font-size:12.5px;font-weight:600;">Images <span class="badge b-a">Article Figures</span></div>
-              <div style="font-size:11px;color:var(--ts);">Crops embedded chart/diagram regions from scans and OCRs surrounding text.</div>
+              <div style="font-size:12.5px;font-weight:600;">Image with Article <span class="badge b-a">Article Figures</span></div>
+              <div style="font-size:11px;color:var(--ts);">Crops embedded chart/diagram regions and extracts surrounding text.</div>
+            </div>
+          </label>
+          <label class="sc-radio-card" onclick="pickScanType('only_text', this)">
+            <input type="radio" name="scanType" value="only_text" />
+            <div>
+              <div style="font-size:12.5px;font-weight:600;">Article (Only Text) <span class="badge b-s">Article</span></div>
+              <div style="font-size:11px;color:var(--ts);">Extracts text into Article XML without saving full-page scan images.</div>
             </div>
           </label>
         </div>
@@ -348,9 +390,13 @@
     </div>
 
     <div style="display:flex;align-items:center;gap:12px;">
-      <button type="submit" class="btn btn-accent" id="btnScSubmit" style="padding:8px 20px;font-size:13px;">
+      <button type="submit" class="btn btn-accent" id="btnScSubmit" style="padding:8px 20px;font-size:13px;" @(Model.CanEdit ? "" : "disabled title=\"View-only permission\"")>
         <i class="ti ti-player-play"></i> Run Scanned PDF OCR
       </button>
+      @if (!Model.CanEdit)
+      {
+        <span style="font-size:12px;color:var(--tr);">You have view-only access to Scanned PDF OCR.</span>
+      }
       <span id="scStatusMsg" style="font-size:12px;color:var(--ts);"></span>
     </div>
   </form>
@@ -422,6 +468,13 @@
           </div>
         </div>
       </div>
+
+      <div id="scLiveProbeWrap" style="display:none;margin-top:16px;padding-top:14px;border-top:1px dashed var(--bd);">
+        <div style="font-size:11.5px;font-weight:600;color:var(--ts);margin-bottom:6px;">
+          <i class="ti ti-list-check"></i> Auto-Identify Parser Check (one by one):
+        </div>
+        <div class="sc-probe-row" id="scLiveProbeRow"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -441,6 +494,13 @@
       </div>
       <button type="button" class="btn btn-sm btn-accent" onclick="downloadScXml()"><i class="ti ti-download"></i> Download XML</button>
     </div>
+  </div>
+
+  <div id="scParserTraceBox" class="sc-card" style="display:none;padding:12px 18px;">
+    <div style="font-size:11.5px;font-weight:600;color:var(--ts);margin-bottom:6px;">
+      <i class="ti ti-list-check"></i> Auto-Identify Parser Match Trace
+    </div>
+    <div class="sc-probe-row" id="scParserTraceRow" style="margin-top:0;"></div>
   </div>
 
   <div id="scWarnBox" class="warn-box" style="display:none;flex-direction:column;gap:4px;"></div>
@@ -541,72 +601,93 @@
         document.getElementById('scStep4')
       ];
       this.timer = null;
-      this.progressTimer = null;
       this.hideTimer = null;
-      this.scheduleTimeline = [];
       this.startTime = 0;
       this.currentPercent = 0;
     }
 
     start(modelType, scanType) {
       if (this.hideTimer) { clearTimeout(this.hideTimer); this.hideTimer = null; }
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
       this.startTime = Date.now();
       this.currentPercent = 0;
       this.box.style.display = 'block';
-      this.updatePercent(5);
+      this.updatePercent(2);
 
       const s2 = document.getElementById('scStep2Desc');
       const s3 = document.getElementById('scStep3Desc');
       if (modelType === 'instant') {
-        s2.textContent = 'Extracting digital Unicode text stream & detecting language (< 0.1s)...';
+        s2.textContent = 'Extracting digital Unicode text stream & detecting language...';
       } else if (modelType === 'paddle') {
         s2.textContent = 'Probing Page 1 language & running PaddleOCR DBNet+SVTR neural engine...';
       } else {
         s2.textContent = 'Probing Page 1 language & running Tesseract Native C++ OCR...';
       }
       s3.textContent = (scanType === 'auto')
-        ? 'Auto-Identifying Tables (PU(A)/PU(B)), Forms, Images, or Only Text...'
+        ? 'Checking Principal Act → PU(A) → PU(B) → Forms → Image with Article → Article...'
         : `Running ${scanType.toUpperCase()} extraction & asset isolation...`;
+
+      const liveWrap = document.getElementById('scLiveProbeWrap');
+      const liveRow = document.getElementById('scLiveProbeRow');
+      if (scanType === 'auto') {
+        liveWrap.style.display = 'block';
+        const probes = [
+          '1. Principal Act',
+          '2. PU(A)',
+          '3. PU(B)',
+          '4. Forms',
+          '5. Image with Article',
+          '6. Article'
+        ];
+        liveRow.innerHTML = probes.map((p, idx) =>
+          `<span class="sc-probe-pill" id="scLiveProbe_${idx}"><i class="ti ti-loader-2 spin" style="display:none;"></i> ${p}</span>`
+        ).join('');
+      } else {
+        liveWrap.style.display = 'none';
+      }
 
       this.stepElements.forEach(el => { if (el) el.className = 'step-item pending'; });
       this.setStepStatus(0, 'active');
       this.title.textContent = 'Processing Document...';
-      this.subtitle.textContent = 'Uploading and validating PDF structure...';
+      this.subtitle.textContent = 'Uploading PDF to server...';
 
       this.timer = setInterval(() => {
         const elapsed = ((Date.now() - this.startTime) / 1000).toFixed(1);
         this.elapsedText.textContent = `Elapsed: ${elapsed}s`;
       }, 100);
+    }
 
-      const expectedTotalMs = (modelType === 'paddle') ? 35000 : (modelType === 'tesseract' ? 4500 : 1600);
-      const t1 = Math.min(expectedTotalMs * 0.15, 600);
-      const t2 = Math.min(expectedTotalMs * 0.55, Math.max(expectedTotalMs - 900, 1000));
-      const t3 = Math.min(expectedTotalMs * 0.80, Math.max(expectedTotalMs - 400, 1400));
+    applyServerProgress(snap) {
+      if (!snap) return;
+      this.updatePercent(snap.percent || 0);
+      if (snap.subtitle) this.subtitle.textContent = snap.subtitle;
 
-      this.scheduleTimeline = [
-        setTimeout(() => {
-          this.setStepStatus(0, 'done');
-          this.setStepStatus(1, 'active');
-          this.updatePercent(35);
-          this.subtitle.textContent = s2.textContent;
-        }, t1),
-        setTimeout(() => {
-          this.setStepStatus(1, 'done');
-          this.setStepStatus(2, 'active');
-          this.updatePercent(70);
-          this.subtitle.textContent = s3.textContent;
-        }, t2),
-        setTimeout(() => {
-          this.setStepStatus(2, 'done');
-          this.setStepStatus(3, 'active');
-          this.updatePercent(88);
-          this.subtitle.textContent = 'Compiling UTF-8 XML & packaging output assets...';
-        }, t3)
-      ];
+      const activeIdx = Math.max(0, (snap.activeStep || 1) - 1);
+      for (let i = 0; i < this.stepElements.length; i++) {
+        if (i < activeIdx) this.setStepStatus(i, 'done');
+        else if (i === activeIdx) this.setStepStatus(i, 'active');
+        else this.setStepStatus(i, 'pending');
+      }
 
-      this.progressTimer = setInterval(() => {
-        if (this.currentPercent < 92) this.updatePercent(this.currentPercent + 1);
-      }, Math.max(expectedTotalMs / 100, 50));
+      if (snap.parserChecks && snap.parserChecks.length) {
+        const codes = ['principal_act', 'pu_a', 'pu_b', 'forms', 'images', 'only_text'];
+        codes.forEach((code, idx) => {
+          const el = document.getElementById(`scLiveProbe_${idx}`);
+          if (!el) return;
+          const icon = el.querySelector('i');
+          const match = snap.parserChecks.find(c => c.code === code);
+          if (match) {
+            el.className = `sc-probe-pill ${match.matched ? 'matched' : 'rejected'}`;
+            if (icon) {
+              icon.className = match.matched ? 'ti ti-circle-check-filled' : 'ti ti-circle-x';
+              icon.style.display = 'inline-block';
+            }
+          } else {
+            el.className = 'sc-probe-pill';
+            if (icon) icon.style.display = 'none';
+          }
+        });
+      }
     }
 
     updatePercent(val) {
@@ -619,24 +700,19 @@
       if (this.stepElements[idx]) this.stepElements[idx].className = `step-item ${status}`;
     }
 
-    complete() {
-      this.scheduleTimeline.forEach(clearTimeout);
-      clearInterval(this.progressTimer);
+    complete(parserChecks) {
       clearInterval(this.timer);
       this.stepElements.forEach((_, i) => this.setStepStatus(i, 'done'));
-      this.updatePercent(100);
+      this.applyServerProgress({ percent: 100, activeStep: 4, subtitle: 'Rendering XML, images, and side-by-side preview...', parserChecks });
       this.title.textContent = 'Extraction Complete!';
-      this.subtitle.textContent = 'Rendering XML, images, and side-by-side preview...';
       const totalElapsed = ((Date.now() - this.startTime) / 1000).toFixed(2);
       this.elapsedText.textContent = `Elapsed: ${totalElapsed}s`;
       this.hideTimer = setTimeout(() => {
         this.box.style.display = 'none';
-      }, 500);
+      }, 650);
     }
 
     error(msg) {
-      this.scheduleTimeline.forEach(clearTimeout);
-      clearInterval(this.progressTimer);
       clearInterval(this.timer);
       this.title.textContent = 'Processing Failed';
       this.subtitle.textContent = msg;
@@ -663,12 +739,29 @@
 
     try {
       const fd = new FormData(this);
-      const resp = await fetch('/api/scanned-pdf/process', { method: 'POST', body: fd });
-      const data = await resp.json();
-      if (!resp.ok || !data.success) throw new Error(data.message || 'Processing failed.');
-      scTracker.complete();
-      scResult = data;
-      renderScResult(data);
+      const startResp = await fetch('/api/scanned-pdf/start', { method: 'POST', body: fd });
+      const startData = await startResp.json();
+      if (!startResp.ok || !startData.success || !startData.jobId) {
+        throw new Error(startData.message || 'Failed to start OCR job.');
+      }
+
+      while (true) {
+        await new Promise(r => setTimeout(r, 250));
+        const stResp = await fetch(`/api/scanned-pdf/status/${startData.jobId}`);
+        const snap = await stResp.json();
+        if (!stResp.ok) throw new Error(snap.message || 'Failed to read job status.');
+
+        scTracker.applyServerProgress(snap);
+        if (snap.completed) {
+          if (snap.failed || !snap.result || !snap.result.success) {
+            throw new Error(snap.errorMessage || snap.result?.message || 'Processing failed.');
+          }
+          scTracker.complete(snap.result.parserChecks);
+          scResult = snap.result;
+          renderScResult(snap.result);
+          break;
+        }
+      }
     } catch (err) {
       scTracker.error(err.message);
       msg.textContent = 'Error: ' + err.message;
@@ -698,6 +791,19 @@
       warnBox.innerHTML = data.warnings.map(w => `<div><i class="ti ti-info-circle"></i> ${esc(w)}</div>`).join('');
     } else {
       warnBox.style.display = 'none';
+    }
+
+    const traceBox = document.getElementById('scParserTraceBox');
+    const traceRow = document.getElementById('scParserTraceRow');
+    if (data.parserChecks && data.parserChecks.length) {
+      traceBox.style.display = 'block';
+      traceRow.innerHTML = data.parserChecks.map(c => {
+        const cls = c.matched ? 'matched' : 'rejected';
+        const icon = c.matched ? 'ti-circle-check-filled' : 'ti-circle-x';
+        return `<span class="sc-probe-pill ${cls}" title="${esc(c.detail || '')}"><i class="ti ${icon}"></i> ${esc(c.name)} — ${c.matched ? 'Matched' : 'No'}</span>`;
+      }).join('');
+    } else {
+      traceBox.style.display = 'none';
     }
 
     const gal = document.getElementById('scGallery');

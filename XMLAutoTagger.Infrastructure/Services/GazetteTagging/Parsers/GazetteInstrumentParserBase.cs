@@ -46,13 +46,17 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
         private static readonly Regex ActHeading = new(@"^[A-Z][A-Z'&,\-]*(?:\s+[A-Z][A-Z'&,\-]*)+(?:\s+\d{4})?$");
         private static readonly Regex PreambleMarker = new(@"^(?<en>In\s+exercise\s+of\s+the\s+powers)|^(?<ms>Pada\s+menjalankan\s+kuasa)", RegexOptions.IgnoreCase);
         private static readonly Regex MadeLine = new(@"^(Made|Dibuat)\s+\d{1,2}\s+[A-Za-z]+\s+\d{4}$", RegexOptions.IgnoreCase);
-        private static readonly Regex ScheduleHeading = new(@"^((FIRST |SECOND |THIRD )?SCHEDULE|JADUAL( PERTAMA| KEDUA| KETIGA)?)$");
+        private static readonly Regex ScheduleHeading = new(@"^((FIRST |SECOND |THIRD )?SCHEDULE|JADUAL( PERTAMA| KEDUA| KETIGA)?|(?:APPENDIX|LAMPIRAN)(?:\s+[A-Z0-9]+)?)$", RegexOptions.IgnoreCase);
+        private static readonly Regex TocStart = new(@"^(SUSUNAN\s+(?:ATURAN|PERATURAN|KAEDAH)|ARRANGEMENT\s+OF\s+(?:ORDERS|RULES|REGULATIONS))\b", RegexOptions.IgnoreCase);
+        private static readonly Regex OrderHeading = new(@"^(?:Aturan|Order)\s+\d+[A-Z]?\b", RegexOptions.IgnoreCase);
         private static readonly Regex SectionStart = new(@"^(?<no>\d+)(?<sfx>[A-Z]?)\s?\.\s+(?<rest>\S.*)$");
         private static readonly Regex SectionNumberOnly = new(@"^(?<no>\d+)(?<sfx>[A-Z]?)\s?\.$");
+        private static readonly Regex WrappedRuleCitation = new(@"^(?:k|r)\.\s*\d+[A-Z]?\)", RegexOptions.IgnoreCase);
         private static readonly Regex ItemMarker = new(@"^\((?<m>[a-z]{1,4})\)\s+(?<rest>.*)$", RegexOptions.Singleline);
         private static readonly Regex OwnBlock = new(@"^(where|iaitu|[A-Z]\s*[–—-]\s*[A-Z]\s*=\s*[A-Z])$", RegexOptions.IgnoreCase);
         private static readonly Regex VariableDef = new(@"^[A-Z]\s+(?:is|ialah)\s");
-        private static readonly Regex Citation = new(@"(?:may\s+be\s+cited\s+as\s+the|bolehlah\s+dinamakan)\s+(?<t>.+?)\.?$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        private static readonly Regex DefinitionPara = new(@"^(?<term>[""\u201C][^""\u201D]+[""\u201D])\s+(?<rest>(?:ertinya|bermaksud|termasuk|mempunyai\s+erti|means|includes|has\s+the\s+(?:same\s+)?meaning)\b.*)$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        private static readonly Regex Citation = new(@"(?:may\s+be\s+cited\s+as\s+the|boleh\s*lah\s+dinamakan)\s+(?<t>.+?)\.?$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
         private enum Stage { Outside, Title, Body, Schedule, Signature }
 
@@ -81,6 +85,8 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
             public List<PdfLineStructure> Block = new();
             public int LastSectionNo;
             public bool ExpectNumber;
+            public bool InToc;
+            public string PendingOrderPrefix = "";
             public List<string> Warnings = new();
         }
 
@@ -98,8 +104,8 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
             string other = Regex.Escape(kindLetter == "A" ? "B" : "A");
 
             //_heading = new Regex(@"^P\.U\.\s*\(" + k + @"\)\s*(?<n>\d+)\.$", RegexOptions.IgnoreCase);
-            _heading = new Regex(@"^P\s*\.\s*U\s*\.\s*\(" + k + @"\)\s*(?<n>\d{1,4})\.$", RegexOptions.IgnoreCase);
-            _otherKindHeading = new Regex(@"^P\.U\.\s*\(" + other + @"\)\s*\d+\.$", RegexOptions.IgnoreCase);
+            _heading = new Regex(@"^(?:\d{3,5}\s+)?P\s*\.\s*U\s*\.\s*\(" + k + @"\)\s*(?<n>\d{1,4})\.?(?:\s+\d{3,5})?$", RegexOptions.IgnoreCase);
+            _otherKindHeading = new Regex(@"^(?:\d{3,5}\s+)?P\.U\.\s*\(" + other + @"\)\s*\d+\.?(?:\s+\d{3,5})?$", RegexOptions.IgnoreCase);
             _rangeHeading = new Regex(@"^P\.U\.\s*\(" + k + @"\)\s*\d+\s*-\s*\d+\.$", RegexOptions.IgnoreCase);
             _coverNoise = new Regex(
                 @"^(M\s?A\s?L\s?A\s?Y\s?S\s?I\s?A|Warta Kerajaan|(?:[A-Z] ){5,}[A-Z]|DITERBITKAN DENGAN KUASA|(?:HIS MAJESTY.S )?GOVERNMENT GAZETTE|PUBLISHED BY AUTHORITY|PERUNDANGAN \(" + k + @"\)|Jil\. \d+|No\. \d+|\d{1,2}hb .+ TAMBAHAN No\. \d+)$",
@@ -189,8 +195,11 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
                 if (hm.Success) { lastNumber = hm.Groups["n"].Value; continue; }
                 if (_rangeHeading.IsMatch(text)) continue;
 
-                // ---- noise: page numbers and the gazette cover ----
+                // ---- noise: page numbers, inline running headers, and the gazette cover ----
                 if (PageNumber.IsMatch(text) || _coverNoise.IsMatch(text)) continue;
+                text = StripInlineRunningHeader(text);
+                if (text.Length == 0) continue;
+                line.Text = text;
 
                 switch (stage)
                 {
@@ -213,10 +222,18 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
                         if (pm.Success)
                         {
                             cur!.Language = pm.Groups["ms"].Success ? DocLanguage.Malay : DocLanguage.English;
+                            cur.InToc = false;
                             stage = Stage.Body;
                             AddLine(cur, line);
                         }
-                        else cur!.TitleLines.Add(text);
+                        else if (TocStart.IsMatch(text))
+                        {
+                            cur!.InToc = true;
+                        }
+                        else if (!cur!.InToc)
+                        {
+                            cur!.TitleLines.Add(text);
+                        }
                         break;
                     }
 
@@ -280,15 +297,31 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
         // =====================================================================
         private void HandleBodyLine(InstrumentVersion v, PdfLineStructure line)
         {
-            string text = line.Text;
+            string text = Regex.Replace(line.Text, @"\bAtuRAn\b", "Aturan", RegexOptions.IgnoreCase);
+            line.Text = text;
+
+            // Order / Aturan headings (e.g. "Aturan 1A", "Order 2") reset rule numbering to 1
+            if (OrderHeading.IsMatch(text))
+            {
+                FlushBlock(v);
+                v.LastSectionNo = 0;
+                v.PendingOrderPrefix = text.Trim();
+                return;
+            }
 
             // "2. The Minister ..." = start of a section; the lines before it are its heading
             var sm = SectionStart.Match(text);
             if (!sm.Success) sm = SectionNumberOnly.Match(text);
-            if (sm.Success && int.TryParse(sm.Groups["no"].Value, out int no)
+            if (sm.Success && !WrappedRuleCitation.IsMatch(sm.Groups["rest"].Value.Trim())
+                && int.TryParse(sm.Groups["no"].Value, out int no)
                 && (no == v.LastSectionNo + 1 || (sm.Groups["sfx"].Value.Length > 0 && no == v.LastSectionNo)))
             {
                 string heading = PopHeading(v.Block);
+                if (!string.IsNullOrEmpty(v.PendingOrderPrefix))
+                {
+                    heading = string.IsNullOrEmpty(heading) ? v.PendingOrderPrefix : $"{v.PendingOrderPrefix} — {heading}";
+                    v.PendingOrderPrefix = "";
+                }
                 FlushBlock(v);
 
                 v.LastSectionNo = no;
@@ -402,24 +435,36 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
             }
             if (title.Length == 0)
             {
-                // fallback: the mixed-case lines of the title block (may contain kerning gaps such as "Presc ribed")
-                title = Normalize(string.Join(" ", v.TitleLines.SkipWhile(IsUpperLine))).ToUpperInvariant();
+                // fallback: instrument title lines (prefer lines after Act lines or matching instrument keywords)
+                var instLines = v.TitleLines.SkipWhile(l => IsUpperLine(l) || Regex.IsMatch(l, @"^(?:Act|Akta|Ordinan|Ordinance)\s+", RegexOptions.IgnoreCase)).ToList();
+                if (instLines.Count == 0) instLines = v.TitleLines.SkipWhile(IsUpperLine).ToList();
+                title = Normalize(string.Join(" ", instLines)).ToUpperInvariant();
                 v.Warnings.Add("Title was taken from the title block because no citation clause was found - check it for split words.");
             }
 
-            // ---- principal act ----
-            string actTitle = Normalize(string.Join(" ", v.TitleLines.TakeWhile(IsUpperLine)));
-            string actNo = "";
-            var an = Regex.Match(preambleText, @"\[(?:Act|Akta)\s+(?<n>\d+)\]", RegexOptions.IgnoreCase);
-            if (an.Success) actNo = (ms ? "AKTA " : "ACT ") + an.Groups["n"].Value;
-            else v.Warnings.Add("Principal act number ([Act 672]) not found in the preamble.");
+            // ---- principal act(s) ----
+            var actTitleLines = v.TitleLines.TakeWhile(l =>
+                IsUpperLine(l) && !Regex.IsMatch(l, @"\b(KAEDAH-KAEDAH|RULES|PERATURAN-PERATURAN|REGULATIONS|PERINTAH|ORDER)\b", RegexOptions.IgnoreCase)
+                || Regex.IsMatch(l, @"^(?:Act|Akta|Ordinan|Ordinance)\s+", RegexOptions.IgnoreCase)).ToList();
+            if (actTitleLines.Count == 0) actTitleLines = v.TitleLines.TakeWhile(IsUpperLine).ToList();
+            string actTitle = Normalize(string.Join("; ", actTitleLines)).ToUpperInvariant();
+
+            var actMatches = Regex.Matches(preambleText, @"\[(?:Act|Akta)\s+(?<n>\d+)\]", RegexOptions.IgnoreCase)
+                .Select(m => (ms ? "AKTA " : "ACT ") + m.Groups["n"].Value)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            string actNo = actMatches.Count > 0 ? string.Join("; ", actMatches) : "";
+            if (actNo.Length == 0) v.Warnings.Add("Principal act number ([Act 672]) not found in the preamble.");
             if (actTitle.Length == 0) v.Warnings.Add("Principal act title not found in the title block.");
 
             // ---- SUBJECT comes from the registry (it is not in the PDF) ----
             string subject = "";
-            var info = actTitle.Length > 0 ? _registry.Find(actTitle) : null;
-            if (info != null && info.Subject.Length > 0) subject = info.Subject;
-            else v.Warnings.Add($"No SUBJECT for '{actTitle}' - add it to Data/principal-acts.json (field \"subject\").");
+            foreach (var candidateAct in actTitleLines)
+            {
+                var info = _registry.Find(Normalize(candidateAct));
+                if (info != null && info.Subject.Length > 0) { subject = info.Subject; break; }
+            }
+            if (subject.Length == 0 && actTitle.Length > 0) v.Warnings.Add($"No SUBJECT for '{actTitle}' - add it to Data/principal-acts.json (field \"subject\").");
 
             // ---- TYPE ----
             string type = "";
@@ -558,7 +603,17 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
                     }
                     else
                     {
-                        Line(3, $"<p>{Paragraph(s.Paragraphs[i])}</p>");
+                        var dm = DefinitionPara.Match(s.Paragraphs[i]);
+                        if (dm.Success)
+                        {
+                            Line(3, "<DEFINITION>");
+                            Line(4, $"<p><TERM>{Inline(dm.Groups["term"].Value)}</TERM> {Inline(dm.Groups["rest"].Value)}</p>");
+                            Line(3, "</DEFINITION>");
+                        }
+                        else
+                        {
+                            Line(3, $"<p>{Paragraph(s.Paragraphs[i])}</p>");
+                        }
                         i++;
                     }
                 }
@@ -586,11 +641,17 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
             return sb.ToString();
         }
 
+        private string StripInlineRunningHeader(string text)
+        {
+            string cleaned = Regex.Replace(text, $@"(?:^\d{{3,5}}\s+P\s*\.\s*U\s*\.\s*\({Regex.Escape(KindLetter)}\)\s*\d+\.?|P\s*\.\s*U\s*\.\s*\({Regex.Escape(KindLetter)}\)\s*\d+\.?\s+\d{{3,5}}|\b\d{{3,5}}\s+P\s*\.\s*U\s*\.\s*\({Regex.Escape(KindLetter)}\)\s*\d+\.?$|\bP\s*\.\s*U\s*\.\s*\({Regex.Escape(KindLetter)}\)\s*\d+\.?\s+\d{{3,5}}$)", "", RegexOptions.IgnoreCase).Trim();
+            return cleaned;
+        }
+
         /// <summary>The citation clause gets its title in bold: "This order may be cited as the &lt;b&gt;Title&lt;/b&gt;."</summary>
         private static string Paragraph(string text)
         {
             var m = Regex.Match(text,
-                @"^(?<pre>.*?(?:may\s+be\s+cited\s+as\s+the|bolehlah\s+dinamakan)\s+)(?<t>.+?)(?<post>\.)$",
+                @"^(?<pre>.*?(?:may\s+be\s+cited\s+as\s+the|boleh\s*lah\s+dinamakan)\s+)(?<t>.+?)(?<post>\.)$",
                 RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
             if (m.Success)

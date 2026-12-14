@@ -1,3 +1,5 @@
+@inject XMLAutoTagger.Application.Common.Interfaces.IPermissionService PermissionService
+@inject XMLAutoTagger.Application.Common.Interfaces.ICurrentUserService CurrentUserService
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -202,46 +204,78 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
     @{
       var activePage = ViewData["ActivePage"]?.ToString();
       var isUserMgmt = activePage == "Departments" || activePage == "Roles" || activePage == "Users" || activePage == "ScreenAccess";
+      var perms = await PermissionService.GetCurrentUserPermissionsAsync();
+      bool CanView(string code) => perms.TryGetValue(code, out var lvl) && !string.Equals(lvl, "none", StringComparison.OrdinalIgnoreCase);
+      bool showMain = CanView("article_extractor") || CanView("dashboard") || CanView("intake_queue") || CanView("tag_review") || CanView("qc_results") || CanView("publication");
+      bool showLegal = CanView("legal_dashboard") || CanView("legal_search") || CanView("legal_judges") || CanView("legal_calendar") || CanView("legal_converter") || CanView("legislation") || CanView("pdf_tagging");
+      bool showOcr = CanView("ocr_scanned");
+      bool showComm = CanView("email_settings") || CanView("sms_settings") || CanView("whatsapp_settings") || CanView("settings");
+      bool showAdmin = CanView("tagging_rules") || CanView("audit_log") || CanView("user_management") || CanView("settings") || showComm;
     }
     <div class="sb-nav" style="flex:1;overflow-y:auto;overflow-x:hidden">
-      <div class="nav-sec">Main</div>
-      <a class="nav-item @(activePage == "ArticleExtractor" ? "active" : "")" href="/ArticleExtractor"><span class="nav-icon"><i class="ti ti-file-text"></i></span>Article & OCR Extractor</a>
-      <a class="nav-item @(activePage == "Dashboard" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</a>
-      <a class="nav-item @(activePage == "Intake" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-upload"></i></span>Intake queue<span class="nav-badge nb-w">12</span></a>
-      <a class="nav-item @(activePage == "TagReview" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-tags"></i></span>Tag review<span class="nav-badge nb-d">7</span></a>
-      <a class="nav-item @(activePage == "QCResults" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>QC results</a>
-      <a class="nav-item @(activePage == "Publication" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-world-upload"></i></span>Publication<span class="nav-badge nb-s">41</span></a>
-      <div class="nav-sec">Legal</div>
-      <a class="nav-item @(activePage == "LegalDashboard" ? "active" : "")" href="/Legal/Dashboard"><span class="nav-icon"><i class="ti ti-chart-bar"></i></span>Legal Dashboard</a>
-      <a class="nav-item @(activePage == "LegalSearch" ? "active" : "")" href="/Legal/Search"><span class="nav-icon"><i class="ti ti-search"></i></span>Case Search</a>
-      <a class="nav-item @(activePage == "LegalJudges" ? "active" : "")" href="/Legal/Judges"><span class="nav-icon"><i class="ti ti-gavel"></i></span>Browse by Judge</a>
-      <a class="nav-item @(activePage == "LegalCalendar" ? "active" : "")" href="/Legal/Calendar"><span class="nav-icon"><i class="ti ti-calendar"></i></span>My Calendar</a>
-      <a class="nav-item @(activePage == "LegalConverter" ? "active" : "")" href="/Legal/Converter"><span class="nav-icon"><i class="ti ti-scale"></i></span>Legal PDF Converter</a>
-      <a class="nav-item @(activePage == "Legislation" ? "active" : "")" href="/Legislation"><span class="nav-icon"><i class="ti ti-book-2"></i></span>Legislation</a>
-      <a class="nav-item @(activePage == "PdfTagging" ? "active" : "")" href="/PdfTagging"><span class="nav-icon"><i class="ti ti-file-code"></i></span>Gazette &amp; Act Tagger</a>
-      <div class="nav-sec">OCR</div>
-      <a class="nav-item @(activePage == "OcrScanned" ? "active" : "")" href="/Ocr/Scanned"><span class="nav-icon"><i class="ti ti-scan"></i></span>Scanned PDF</a>
-      <div class="nav-sec">Admin</div>
-      <a class="nav-item @(activePage == "TaggingRules" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-adjustments"></i></span>Tagging rules</a>
-      <a class="nav-item @(activePage == "Audit" ? "active" : "")" href="/Audit"><span class="nav-icon"><i class="ti ti-history"></i></span>Audit log</a>
-      <div class="nav-item @(isUserMgmt ? "active" : "")">
-        <span class="nav-icon"><i class="ti ti-users"></i></span>User management
-      </div>
-      <div class="nav-sub">
-        <a class="nav-item @(activePage == "Departments" ? "active" : "")" href="/Departments"><span class="nav-icon"><i class="ti ti-building"></i></span>Departments</a>
-        <a class="nav-item @(activePage == "Roles" ? "active" : "")" href="/Roles"><span class="nav-icon"><i class="ti ti-shield"></i></span>Roles</a>
-        <a class="nav-item @(activePage == "Users" ? "active" : "")" href="/Users"><span class="nav-icon"><i class="ti ti-user"></i></span>Users</a>
-        <a class="nav-item @(activePage == "ScreenAccess" ? "active" : "")" href="/ScreenAccess"><span class="nav-icon"><i class="ti ti-lock"></i></span>Screen access</a>
-      </div>
-      <a class="nav-item @(activePage == "Settings" ? "active" : "")" href="/Settings"><span class="nav-icon"><i class="ti ti-settings"></i></span>Settings</a>
-      <a class="nav-item @(activePage == "Communication" ? "active" : "")" href="/Settings/Communication"><span class="nav-icon"><i class="ti ti-mail-fast"></i></span>Communication</a>
-      <a class="nav-item @(activePage == "CommunicationEvents" ? "active" : "")" href="/CommunicationEvents"><span class="nav-icon"><i class="ti ti-bell-ringing"></i></span>Communication events</a>
+      @if (showMain)
+      {
+        <div class="nav-sec">Main</div>
+        @if (CanView("article_extractor")) { <a class="nav-item @(activePage == "ArticleExtractor" ? "active" : "")" href="/ArticleExtractor"><span class="nav-icon"><i class="ti ti-file-text"></i></span>Article &amp; OCR Extractor</a> }
+        @if (CanView("dashboard")) { <a class="nav-item @(activePage == "Dashboard" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</a> }
+        @if (CanView("intake_queue")) { <a class="nav-item @(activePage == "Intake" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-upload"></i></span>Intake queue<span class="nav-badge nb-w">12</span></a> }
+        @if (CanView("tag_review")) { <a class="nav-item @(activePage == "TagReview" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-tags"></i></span>Tag review<span class="nav-badge nb-d">7</span></a> }
+        @if (CanView("qc_results")) { <a class="nav-item @(activePage == "QCResults" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>QC results</a> }
+        @if (CanView("publication")) { <a class="nav-item @(activePage == "Publication" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-world-upload"></i></span>Publication<span class="nav-badge nb-s">41</span></a> }
+      }
+      @if (showLegal)
+      {
+        <div class="nav-sec">Legal</div>
+        @if (CanView("legal_dashboard")) { <a class="nav-item @(activePage == "LegalDashboard" ? "active" : "")" href="/Legal/Dashboard"><span class="nav-icon"><i class="ti ti-chart-bar"></i></span>Legal Dashboard</a> }
+        @if (CanView("legal_search")) { <a class="nav-item @(activePage == "LegalSearch" ? "active" : "")" href="/Legal/Search"><span class="nav-icon"><i class="ti ti-search"></i></span>Case Search</a> }
+        @if (CanView("legal_judges")) { <a class="nav-item @(activePage == "LegalJudges" ? "active" : "")" href="/Legal/Judges"><span class="nav-icon"><i class="ti ti-gavel"></i></span>Browse by Judge</a> }
+        @if (CanView("legal_calendar")) { <a class="nav-item @(activePage == "LegalCalendar" ? "active" : "")" href="/Legal/Calendar"><span class="nav-icon"><i class="ti ti-calendar"></i></span>My Calendar</a> }
+        @if (CanView("legal_converter")) { <a class="nav-item @(activePage == "LegalConverter" ? "active" : "")" href="/Legal/Converter"><span class="nav-icon"><i class="ti ti-scale"></i></span>Legal PDF Converter</a> }
+        @if (CanView("legislation")) { <a class="nav-item @(activePage == "Legislation" ? "active" : "")" href="/Legislation"><span class="nav-icon"><i class="ti ti-book-2"></i></span>Legislation</a> }
+        @if (CanView("pdf_tagging")) { <a class="nav-item @(activePage == "PdfTagging" ? "active" : "")" href="/PdfTagging"><span class="nav-icon"><i class="ti ti-file-code"></i></span>Gazette &amp; Act Tagger</a> }
+      }
+      @if (showOcr)
+      {
+        <div class="nav-sec">OCR</div>
+        <a class="nav-item @(activePage == "OcrScanned" ? "active" : "")" href="/Ocr/Scanned"><span class="nav-icon"><i class="ti ti-scan"></i></span>Scanned PDF</a>
+      }
+      @if (showAdmin)
+      {
+        <div class="nav-sec">Admin</div>
+        @if (CanView("tagging_rules")) { <a class="nav-item @(activePage == "TaggingRules" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-adjustments"></i></span>Tagging rules</a> }
+        @if (CanView("audit_log")) { <a class="nav-item @(activePage == "Audit" ? "active" : "")" href="/Audit"><span class="nav-icon"><i class="ti ti-history"></i></span>Audit log</a> }
+        @if (CanView("user_management"))
+        {
+          <div class="nav-item @(isUserMgmt ? "active" : "")">
+            <span class="nav-icon"><i class="ti ti-users"></i></span>User management
+          </div>
+          <div class="nav-sub">
+            <a class="nav-item @(activePage == "Departments" ? "active" : "")" href="/Departments"><span class="nav-icon"><i class="ti ti-building"></i></span>Departments</a>
+            <a class="nav-item @(activePage == "Roles" ? "active" : "")" href="/Roles"><span class="nav-icon"><i class="ti ti-shield"></i></span>Roles</a>
+            <a class="nav-item @(activePage == "Users" ? "active" : "")" href="/Users"><span class="nav-icon"><i class="ti ti-user"></i></span>Users</a>
+            <a class="nav-item @(activePage == "ScreenAccess" ? "active" : "")" href="/ScreenAccess"><span class="nav-icon"><i class="ti ti-lock"></i></span>Screen access</a>
+          </div>
+        }
+        @if (CanView("settings")) { <a class="nav-item @(activePage == "Settings" ? "active" : "")" href="/Settings"><span class="nav-icon"><i class="ti ti-settings"></i></span>Settings</a> }
+        @if (showComm)
+        {
+          <a class="nav-item @(activePage == "Communication" ? "active" : "")" href="/Settings/Communication"><span class="nav-icon"><i class="ti ti-mail-fast"></i></span>Communication</a>
+          <a class="nav-item @(activePage == "CommunicationEvents" ? "active" : "")" href="/CommunicationEvents"><span class="nav-icon"><i class="ti ti-bell-ringing"></i></span>Communication events</a>
+        }
+      }
+      @if (!showMain && !showLegal && !showOcr && !showAdmin)
+      {
+        <div style="padding:14px;font-size:11.5px;color:var(--tm);">
+          Sign in to view your role-based menu items.
+          <div style="margin-top:8px;"><a href="/login" class="btn btn-sm btn-accent" style="width:100%;justify-content:center;text-decoration:none;">Sign in</a></div>
+        </div>
+      }
     </div>
     @{
-      var userName = Context.Request.Cookies["user_name"] ?? "System Administrator";
-      var userRole = Context.Request.Cookies["user_role"] ?? "Administrator";
-      var userInitials = Context.Request.Cookies["user_initials"] ?? "SA";
-      var isAuthenticated = !string.IsNullOrEmpty(Context.Request.Cookies["jwt_token"]);
+      var isAuthenticated = CurrentUserService.IsAuthenticated || !string.IsNullOrEmpty(Context.Request.Cookies["jwt_token"]);
+      var userName = isAuthenticated ? (CurrentUserService.Username ?? Context.Request.Cookies["user_name"] ?? "User") : "Guest";
+      var userRole = isAuthenticated ? (CurrentUserService.RoleName ?? Context.Request.Cookies["user_role"] ?? "Member") : "Not signed in";
+      var userInitials = isAuthenticated ? (Context.Request.Cookies["user_initials"] ?? "U") : "G";
     }
     <div class="sb-footer">
       <div style="display:flex;align-items:center;gap:8px">
@@ -279,10 +313,20 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
             <span style="font-size:10px;color:var(--tm)">@userRole</span>
           </div>
         </a>
-        <a href="/logout" class="btn btn-sm btn-danger" style="margin-left:4px;gap:5px;padding:4px 9px;text-decoration:none;font-weight:500" title="Logout from LegalXML">
-          <i class="ti ti-logout" style="font-size:13px"></i>
-          <span>Logout</span>
-        </a>
+        @if (isAuthenticated)
+        {
+          <a href="/logout" class="btn btn-sm btn-danger" style="margin-left:4px;gap:5px;padding:4px 9px;text-decoration:none;font-weight:500" title="Logout from LegalXML">
+            <i class="ti ti-logout" style="font-size:13px"></i>
+            <span>Logout</span>
+          </a>
+        }
+        else
+        {
+          <a href="/login" class="btn btn-sm btn-accent" style="margin-left:4px;gap:5px;padding:4px 9px;text-decoration:none;font-weight:500" title="Sign in to LegalXML">
+            <i class="ti ti-login" style="font-size:13px"></i>
+            <span>Sign in</span>
+          </a>
+        }
       </div>
     </div>
 

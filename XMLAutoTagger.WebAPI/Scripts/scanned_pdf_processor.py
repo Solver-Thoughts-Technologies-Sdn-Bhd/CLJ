@@ -307,24 +307,28 @@ def extract_form_xml(pages_data, root_tag):
                 fields.append((kv_m.group(1).strip(), kv_m.group(2).strip()))
                 continue
 
-            blank_m = re.match(r"^([A-Za-z0-9\s/().,'-]{2,45})\s*_{3,}(.*)$", l)
+            blank_m = re.match(r"^([A-Za-z0-9\s/().,'-]{2,45})\s*(?:_{3,}|\.{4,})(.*)$", l)
             if blank_m:
                 fields.append((blank_m.group(1).strip(), blank_m.group(2).strip()))
                 continue
 
             body_lines.append(l)
 
-        is_form_header = any(re.search(r"\b(BORANG|FORM)\b", l, re.IGNORECASE) for l in lines[:8])
+        is_form_header = any(re.search(r"\b(BORANG|FORM|No\.\s*\d+)\b", l, re.IGNORECASE) for l in lines[:8])
         if is_form_header or fields or checkboxes:
             form_count += 1
 
         xml.append(f'  <PAGE number="{pnum}">')
         xml.append("    <FORM>")
         for l in body_lines[:3]:
-            if re.search(r"\b(BORANG|FORM)\b", l, re.IGNORECASE):
+            if re.search(r"\b(BORANG|FORM|No\.\s*\d+)\b", l, re.IGNORECASE):
                 xml.append(f"      <FORMNO>{clean_xml_text(l)}</FORMNO>")
             else:
                 xml.append(f"      <HEAD>{clean_xml_text(l)}</HEAD>")
+        if pdf is not None:
+            bgr, _ = render_page_bgr(pdf[p["PageNumber"] - 1], target_w=p["Width"], target_h=p["Height"])
+            for t in detect_table_grids(bgr):
+                xml.append(table_to_html(t, p["Words"]))
         for lbl, val in fields:
             xml.append(f'      <FIELD label="{clean_xml_text(lbl)}">{clean_xml_text(val)}</FIELD>')
         for chk, lbl in checkboxes:
@@ -340,24 +344,44 @@ def extract_form_xml(pages_data, root_tag):
 
 
 def auto_detect_type(pdf, pages_data):
+    checks = []
     if not pages_data:
-        return "only_text"
+        return "only_text", checks
+
+    sample_joined = "\n".join("\n".join(p["Lines"]) for p in pages_data[:3])
     p1 = pages_data[0]
-    joined = "\n".join(p1["Lines"])
-
-    if re.search(r"P\.?\s*U\.?\s*\((A|B)\)", joined, re.IGNORECASE):
-        return "tables"
-    if re.search(r"\b(BORANG|FORM)\b", joined, re.IGNORECASE) and (
-        re.search(r"_{3,}|:\s", joined) or re.search(r"\[[ xX]?\]|☐", joined)
-    ):
-        return "forms"
-
     bgr, _ = render_page_bgr(pdf[0], target_w=p1["Width"], target_h=p1["Height"])
-    if detect_table_grids(bgr):
-        return "tables"
-    if detect_figure_boxes(bgr, p1["Words"]):
-        return "images"
-    return "only_text"
+
+    is_act = bool(re.search(r"\b(LAWS\s+OF\s+MALAYSIA|UNDANG-UNDANG\s+MALAYSIA|ARRANGEMENT\s+OF\s+SECTIONS)\b", sample_joined, re.IGNORECASE))
+    checks.append({"code": "principal_act", "name": "Principal Act", "matched": is_act, "detail": "Matched Laws of Malaysia / Arrangement of Sections" if is_act else "No Principal Act cover found"})
+    if is_act:
+        return "principal_act", checks
+
+    is_pua = bool(re.search(r"P\.?\s*U\.?\s*\(A\)", sample_joined, re.IGNORECASE))
+    checks.append({"code": "pu_a", "name": "PU(A)", "matched": is_pua, "detail": "Matched P.U. (A) gazette heading" if is_pua else "No P.U. (A) heading found"})
+    if is_pua:
+        return "pu_a", checks
+
+    is_pub = bool(re.search(r"P\.?\s*U\.?\s*\(B\)", sample_joined, re.IGNORECASE))
+    checks.append({"code": "pu_b", "name": "PU(B)", "matched": is_pub, "detail": "Matched P.U. (B) gazette heading" if is_pub else "No P.U. (B) heading found"})
+    if is_pub:
+        return "pu_b", checks
+
+    is_form = bool(
+        re.search(r"\b(BORANG|FORM|No\.\s*\d+)\b", sample_joined, re.IGNORECASE)
+        and re.search(r"_{3,}|\.{4,}|:\s|\[[ xX]?\]|☐", sample_joined)
+    )
+    checks.append({"code": "forms", "name": "Forms", "matched": is_form, "detail": "Matched Form header + blanks/checkboxes" if is_form else "No Form markers found"})
+    if is_form:
+        return "forms", checks
+
+    has_figs = bool(detect_figure_boxes(bgr, p1["Words"]))
+    checks.append({"code": "images", "name": "Image with Article", "matched": has_figs, "detail": "Detected embedded figure/chart regions" if has_figs else "No figure regions detected"})
+    if has_figs:
+        return "images", checks
+
+    checks.append({"code": "only_text", "name": "Article (Only Text)", "matched": True, "detail": "Fallback to Article OCR text extraction"})
+    return "only_text", checks
 
 
 def main():
@@ -394,7 +418,11 @@ def main():
             pages_data = json.load(f)
         engine_name = "Tesseract Native C++ Engine"
 
-    detected_type = auto_detect_type(pdf, pages_data) if scan_type == "auto" else scan_type
+    if scan_type == "auto":
+        detected_type, parser_checks = auto_detect_type(pdf, pages_data)
+    else:
+        detected_type = scan_type
+        parser_checks = [{"code": scan_type, "name": scan_type.upper(), "matched": True, "detail": "Explicitly selected by user"}]
 
     images_out = []
     tables_html_per_page = {}
@@ -403,7 +431,7 @@ def main():
     page_stats = []
     xml_content = ""
 
-    if detected_type == "tables":
+    if detected_type in ("tables", "pu_a", "pu_b"):
         xml_lines = [f"<{root_tag}>", "  <TYPE>SCANNED_TABLES</TYPE>"]
         for idx, p in enumerate(pages_data):
             pnum = p["PageNumber"]
@@ -427,7 +455,7 @@ def main():
         xml_content = "\n".join(xml_lines)
 
     elif detected_type == "forms":
-        xml_content, total_forms, page_stats = extract_form_xml(pages_data, root_tag)
+        xml_content, total_forms, page_stats = extract_form_xml(pages_data, root_tag, pdf=pdf)
 
     elif detected_type == "images":
         xml_lines = [f"<{root_tag}>", "  <TYPE>SCANNED_WITH_IMAGES</TYPE>"]
@@ -514,6 +542,7 @@ def main():
         "pageStats": page_stats,
         "tablesByPage": tables_html_per_page,
         "pageLines": [p["Lines"] for p in pages_data],
+        "parserChecks": parser_checks,
     }
 
     print(json.dumps(out_payload, ensure_ascii=False))
