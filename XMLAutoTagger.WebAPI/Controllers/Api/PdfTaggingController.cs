@@ -5,8 +5,12 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using XMLAutoTagger.Application.Common.Interfaces;
+using XMLAutoTagger.Application.Features.LegislationRecords;
+using XMLAutoTagger.Application.Features.LegislationRecords.Commands;
 using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers;
 using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services;
 
@@ -20,11 +24,19 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
 
         private readonly IPdfTaggingService _taggingService;
         private readonly DocumentParserFactory _parsers;
+        private readonly IMediator _mediator;
+        private readonly ICurrentUserService _currentUser;
 
-        public PdfTaggingController(IPdfTaggingService taggingService, DocumentParserFactory parsers)
+        public PdfTaggingController(
+            IPdfTaggingService taggingService,
+            DocumentParserFactory parsers,
+            IMediator mediator,
+            ICurrentUserService currentUser)
         {
             _taggingService = taggingService;
             _parsers = parsers;
+            _mediator = mediator;
+            _currentUser = currentUser;
         }
 
         public sealed record KindOptionDto(string Value, string Category, string Label, string Rules, bool Implemented);
@@ -47,7 +59,10 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
             [FromForm] DocumentKind? kind,
             [FromForm] string? only = null,
             [FromForm] bool showLines = false,
-            [FromForm] string? language = "en")
+            [FromForm] string? language = "en",
+            [FromForm] bool saveToDb = true,
+            [FromForm] string? versionLabel = null,
+            [FromForm] Guid? actSubjectsId = null)
         {
             var error = ValidateRequest(pdfFile, category, kind);
             if (error != null)
@@ -57,7 +72,39 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
 
             try
             {
-                var result = await ConvertAsync(pdfFile!, kind!.Value, only, language);
+                byte[] pdfBytes;
+                using (var ms = new MemoryStream())
+                {
+                    await pdfFile!.CopyToAsync(ms);
+                    pdfBytes = ms.ToArray();
+                }
+
+                var result = await ConvertBytesAsync(pdfBytes, kind!.Value, only, language);
+
+                SavePrincipalActResult? savedRecord = null;
+                if (saveToDb && kind.Value == DocumentKind.PrincipalAct && result.Documents.Count > 0)
+                {
+                    try
+                    {
+                        var langName = string.Equals(language, "ms", StringComparison.OrdinalIgnoreCase) ? "MALAY" : "ENGLISH";
+                        savedRecord = await _mediator.Send(new SavePrincipalActFromXmlCommand(new SavePrincipalActFromXmlRequest
+                        {
+                            XmlContent = result.Documents[0].Xml,
+                            OriginalFileName = pdfFile.FileName,
+                            PdfBytes = pdfBytes,
+                            Language = langName,
+                            VersionLabel = versionLabel,
+                            ActSubjectsId = actSubjectsId,
+                            UserId = _currentUser.UserId ?? Guid.Empty,
+                            IsScanned = false
+                        }));
+                    }
+                    catch (Exception dbEx)
+                    {
+                        result.ValidationWarnings.Add("XML generated, but saving to Legislation DB failed: " + dbEx.Message);
+                    }
+                }
+
                 return Ok(new
                 {
                     success = true,
@@ -66,7 +113,8 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                     notes = result.Notes,
                     validationErrors = result.ValidationErrors,
                     validationWarnings = result.ValidationWarnings,
-                    lines = showLines ? result.ExtractedLines : new List<string>()
+                    lines = showLines ? result.ExtractedLines : new List<string>(),
+                    savedRecord
                 });
             }
             catch (Exception ex)
@@ -161,8 +209,12 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
         {
             using var memory = new MemoryStream();
             await file.CopyToAsync(memory);
-            memory.Position = 0;
+            return await ConvertBytesAsync(memory.ToArray(), kind, only, language);
+        }
 
+        private Task<PdfTaggingResult> ConvertBytesAsync(byte[] pdfBytes, DocumentKind kind, string? only, string? language)
+        {
+            using var memory = new MemoryStream(pdfBytes);
             var lang = string.Equals(language, "ms", StringComparison.OrdinalIgnoreCase)
                 ? DocLanguage.Malay
                 : DocLanguage.English;
@@ -177,10 +229,10 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                 filtered.ValidationErrors.AddRange(result.ValidationErrors);
                 filtered.ValidationWarnings.AddRange(result.ValidationWarnings);
                 filtered.ExtractedLines.AddRange(result.ExtractedLines);
-                return filtered;
+                return Task.FromResult(filtered);
             }
 
-            return result;
+            return Task.FromResult(result);
         }
     }
 }

@@ -32,6 +32,9 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 // Ensure communication_events table exists with 200 char constraints
                 await EnsureCommunicationEventsTableAsync();
 
+                // Ensure Legislation V2 tables, indexes, and lookup seeds exist
+                await EnsureLegislationSchemaV2Async();
+
                 // Ensure all Main, Legal, and OCR menu screens are registered with default role permissions
                 await EnsureModuleScreensSeededAsync();
 
@@ -67,10 +70,33 @@ namespace XMLAutoTagger.Infrastructure.Persistence
             await _context.Database.ExecuteSqlRawAsync(sql);
         }
 
+        private async Task EnsureLegislationSchemaV2Async()
+        {
+            var baseDir = AppContext.BaseDirectory;
+            var sqlPath = Path.Combine(baseDir, "Persistence", "Sql", "Legislation_Tables_V2.sql");
+            if (!File.Exists(sqlPath))
+            {
+                // Fallback for design-time / dev runs
+                var devPath = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "XMLAutoTagger.Infrastructure", "Persistence", "Sql", "Legislation_Tables_V2.sql"));
+                if (File.Exists(devPath)) sqlPath = devPath;
+            }
+
+            if (!File.Exists(sqlPath))
+            {
+                _logger.LogWarning("Legislation_Tables_V2.sql not found at {SqlPath}; skipping schema sync.", sqlPath);
+                return;
+            }
+
+            var sql = await File.ReadAllTextAsync(sqlPath);
+            await _context.Database.ExecuteSqlRawAsync(sql);
+            _logger.LogInformation("Legislation V2 schema and lookup seeds verified.");
+        }
+
         private async Task EnsureModuleScreensSeededAsync()
         {
             var desiredScreens = new[]
             {
+                new { Code = "dashboard", Name = "Dashboard", Group = "Main", Icon = "ti-layout-dashboard", Route = "/Dashboard", Sort = 2 },
                 new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "Main", Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = 5 },
                 new { Code = "legal_dashboard", Name = "Legal Dashboard", Group = "Legal", Icon = "ti-chart-bar", Route = "/Legal/Dashboard", Sort = 51 },
                 new { Code = "legal_search", Name = "Case Search", Group = "Legal", Icon = "ti-search", Route = "/Legal/Search", Sort = 52 },
@@ -79,7 +105,8 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legal_converter", Name = "Legal PDF Converter", Group = "Legal", Icon = "ti-scale", Route = "/Legal/Converter", Sort = 55 },
                 new { Code = "legislation", Name = "Legislation", Group = "Legal", Icon = "ti-book-2", Route = "/Legislation", Sort = 56 },
                 new { Code = "pdf_tagging", Name = "Gazette & Act Tagger", Group = "Legal", Icon = "ti-file-code", Route = "/PdfTagging", Sort = 57 },
-                new { Code = "ocr_scanned", Name = "Scanned PDF", Group = "OCR", Icon = "ti-scan", Route = "/Ocr/Scanned", Sort = 58 },
+                new { Code = "legislation_records", Name = "Principal Act Records", Group = "Legal", Icon = "ti-database", Route = "/Legislation/Records", Sort = 58 },
+                new { Code = "ocr_scanned", Name = "Scanned PDF", Group = "OCR", Icon = "ti-scan", Route = "/Ocr/Scanned", Sort = 59 },
             };
 
             var existingCodes = await _context.Screens

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using XMLAutoTagger.Application.Common.Interfaces;
 using XMLAutoTagger.Domain.Common;
 using XMLAutoTagger.Domain.Entities;
+using XMLAutoTagger.Domain.Entities.Legislation;
 using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence.Audit;
 using XMLAutoTagger.Infrastructure.Persistence.Extensions;
@@ -39,6 +40,21 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         public DbSet<CommunicationEventItem> CommunicationEvents => Set<CommunicationEventItem>();
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+        // Legislation V2
+        public DbSet<Jurisdiction> Jurisdictions => Set<Jurisdiction>();
+        public DbSet<FileCategory> FileCategories => Set<FileCategory>();
+        public DbSet<FileType> FileTypes => Set<FileType>();
+        public DbSet<ExtractionStatus> ExtractionStatuses => Set<ExtractionStatus>();
+        public DbSet<ActSubject> ActSubjects => Set<ActSubject>();
+        public DbSet<LegislationRecord> LegislationRecords => Set<LegislationRecord>();
+        public DbSet<LegislationPreamble> LegislationPreambles => Set<LegislationPreamble>();
+        public DbSet<LegislationPart> LegislationParts => Set<LegislationPart>();
+        public DbSet<LegislationSection> LegislationSections => Set<LegislationSection>();
+        public DbSet<LegislationSectionPara> LegislationSectionParas => Set<LegislationSectionPara>();
+        public DbSet<LegislationDocumentFile> LegislationDocumentFiles => Set<LegislationDocumentFile>();
+        public DbSet<ScannedPdfDocument> ScannedPdfDocuments => Set<ScannedPdfDocument>();
+        public DbSet<ScannedPdfPage> ScannedPdfPages => Set<ScannedPdfPage>();
+
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var currentUserId = _currentUserService.UserId;
@@ -53,13 +69,13 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                     case EntityState.Added:
                         entry.Entity.CreatedAt = DateTime.UtcNow;
                         entry.Entity.UpdatedAt = DateTime.UtcNow;
-                        entry.Entity.CreatedBy = currentUserId;
-                        entry.Entity.UpdatedBy = currentUserId;
+                        entry.Entity.CreatedBy = currentUserId ?? entry.Entity.CreatedBy;
+                        entry.Entity.UpdatedBy = currentUserId ?? entry.Entity.UpdatedBy;
                         break;
 
                     case EntityState.Modified:
                         entry.Entity.UpdatedAt = DateTime.UtcNow;
-                        entry.Entity.UpdatedBy = currentUserId;
+                        entry.Entity.UpdatedBy = currentUserId ?? entry.Entity.UpdatedBy;
                         entry.Property(e => e.CreatedAt).IsModified = false;
                         entry.Property(e => e.CreatedBy).IsModified = false;
                         break;

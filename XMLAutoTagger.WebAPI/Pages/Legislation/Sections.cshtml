@@ -1,0 +1,108 @@
+@page "/Legislation/Sections"
+@model XMLAutoTagger.WebAPI.Pages.Legislation.SectionsModel
+@{
+    ViewData["Title"] = "My Sections";
+    ViewData["PageHeading"] = "My Parsed Sections";
+    ViewData["PageSubtitle"] = "All <SECTION> rows extracted from your Principal Acts";
+    ViewData["ActivePage"] = "Dashboard";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-search"></i> Filter Sections</div>
+    <div style="display:flex;gap:8px;">
+      <a href="/Dashboard" class="btn btn-xs"><i class="ti ti-arrow-left"></i> Back to Dashboard</a>
+      <a href="/Legislation/Records?mineOnly=true" class="btn btn-xs">My Principal Acts</a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div style="display:flex;gap:10px;align-items:center;">
+      <input id="secQuery" class="inp" type="text" placeholder="Search by section no, section title, or Act number/title..." style="flex:1;" />
+      <button type="button" class="btn btn-sm btn-accent" onclick="loadSections()"><i class="ti ti-search"></i> Search</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-list-numbers"></i> Sections List</div>
+    <span id="secCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:90px;">Sec No</th>
+          <th>Section Title (&lt;ST&gt;)</th>
+          <th>Principal Act</th>
+          <th>Part</th>
+          <th style="width:85px;">Paras</th>
+          <th style="width:120px;text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="secBody">
+        <tr>
+          <td colspan="6" style="text-align:center;color:var(--tm);padding:28px;">
+            <i class="ti ti-loader-2 sec-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
+            Loading your sections...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  @@keyframes secSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .sec-spin { display: inline-block; animation: secSpin 0.8s linear infinite; }
+</style>
+
+@section Scripts {
+<script>
+  async function loadSections() {
+    const body = document.getElementById('secBody');
+    const countEl = document.getElementById('secCount');
+    countEl.textContent = 'Loading...';
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:28px;"><i class="ti ti-loader-2 sec-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>Loading your sections...</td></tr>';
+
+    const q = document.getElementById('secQuery').value.trim();
+    const qs = q ? ('?q=' + encodeURIComponent(q)) : '';
+    const res = await fetch('/api/legislation-records/my-sections' + qs);
+    if (!res.ok) {
+      countEl.textContent = 'Error';
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--tr);padding:24px;">Failed to load sections.</td></tr>';
+      return;
+    }
+
+    const rows = await res.json();
+    countEl.textContent = `${rows.length} section(s)`;
+    if (rows.length === 0) {
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">No sections found.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map(s => `
+      <tr>
+        <td><strong>${esc(s.sectionNo || '-')}</strong></td>
+        <td>${esc(s.sectionTitle || '(Untitled)')}</td>
+        <td>
+          <a href="/Legislation/RecordDetail/${s.legislationId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(s.actNumber || 'Act')}</a>
+          <div style="font-size:11px;color:var(--tm);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.actTitle || '')}</div>
+        </td>
+        <td style="font-size:12px;color:var(--tm);">${esc(s.partLabel || '—')}</td>
+        <td><span class="badge">${s.paragraphCount}</span></td>
+        <td style="text-align:right;">
+          <a href="/Legislation/RecordDetail/${s.legislationId}?tab=sections&sectionId=${s.legislationSectionId}" class="btn btn-xs btn-accent">Edit Section</a>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  document.getElementById('secQuery').addEventListener('keydown', e => { if (e.key === 'Enter') loadSections(); });
+  loadSections();
+</script>
+}

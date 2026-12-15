@@ -108,10 +108,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
 
 /* FORM */
 .form-row{margin-bottom:14px}
-.form-label{font-size:11px;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;display:flex;align-items:center;gap:5px}
+.form-label,.lbl{font-size:11px;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;display:flex;align-items:center;gap:5px}
 .form-label .req{color:var(--tr);font-size:10px}
-.form-input,.form-select,.form-textarea{width:100%;padding:7px 10px;border-radius:var(--r);border:.5px solid var(--bds);background:var(--s2);font-size:12px;color:var(--tp);font-family:var(--font);outline:none;transition:border-color .15s}
-.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--ta);background:#fff}
+.form-input,.form-select,.form-textarea,.inp{width:100%;padding:7px 10px;border-radius:var(--r);border:.5px solid var(--bds);background:var(--s2);font-size:12px;color:var(--tp);font-family:var(--font);outline:none;transition:border-color .15s}
+.form-input:focus,.form-select:focus,.form-textarea:focus,.inp:focus{border-color:var(--ta);background:#fff}
 .form-textarea{min-height:72px;resize:vertical}
 .form-hint{font-size:10.5px;color:var(--tm);margin-top:4px}
 .form-section{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--tm);padding:10px 0 8px;border-bottom:.5px solid var(--bd);margin-bottom:14px;display:flex;align-items:center;gap:6px}
@@ -206,9 +206,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
       var isUserMgmt = activePage == "Departments" || activePage == "Roles" || activePage == "Users" || activePage == "ScreenAccess";
       var perms = await PermissionService.GetCurrentUserPermissionsAsync();
       bool CanView(string code) => perms.TryGetValue(code, out var lvl) && !string.Equals(lvl, "none", StringComparison.OrdinalIgnoreCase);
-      bool showMain = CanView("article_extractor") || CanView("dashboard") || CanView("intake_queue") || CanView("tag_review") || CanView("qc_results") || CanView("publication");
-      bool showLegal = CanView("legal_dashboard") || CanView("legal_search") || CanView("legal_judges") || CanView("legal_calendar") || CanView("legal_converter") || CanView("legislation") || CanView("pdf_tagging");
-      bool showOcr = CanView("ocr_scanned");
+      bool showMain = CanView("intake_queue") || CanView("tag_review") || CanView("qc_results") || CanView("publication");
+      bool showLegal = CanView("legal_dashboard") || CanView("legal_search") || CanView("legal_judges") || CanView("legal_calendar") || CanView("legal_converter");
+      bool showLegislation = CanView("dashboard") || CanView("legislation") || CanView("pdf_tagging") || CanView("legislation_records");
+      bool showOcr = CanView("article_extractor") || CanView("ocr_scanned");
       bool showComm = CanView("email_settings") || CanView("sms_settings") || CanView("whatsapp_settings") || CanView("settings");
       bool showAdmin = CanView("tagging_rules") || CanView("audit_log") || CanView("user_management") || CanView("settings") || showComm;
     }
@@ -216,8 +217,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
       @if (showMain)
       {
         <div class="nav-sec">Main</div>
-        @if (CanView("article_extractor")) { <a class="nav-item @(activePage == "ArticleExtractor" ? "active" : "")" href="/ArticleExtractor"><span class="nav-icon"><i class="ti ti-file-text"></i></span>Article &amp; OCR Extractor</a> }
-        @if (CanView("dashboard")) { <a class="nav-item @(activePage == "Dashboard" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</a> }
         @if (CanView("intake_queue")) { <a class="nav-item @(activePage == "Intake" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-upload"></i></span>Intake queue<span class="nav-badge nb-w">12</span></a> }
         @if (CanView("tag_review")) { <a class="nav-item @(activePage == "TagReview" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-tags"></i></span>Tag review<span class="nav-badge nb-d">7</span></a> }
         @if (CanView("qc_results")) { <a class="nav-item @(activePage == "QCResults" ? "active" : "")" href="#"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>QC results</a> }
@@ -231,13 +230,20 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
         @if (CanView("legal_judges")) { <a class="nav-item @(activePage == "LegalJudges" ? "active" : "")" href="/Legal/Judges"><span class="nav-icon"><i class="ti ti-gavel"></i></span>Browse by Judge</a> }
         @if (CanView("legal_calendar")) { <a class="nav-item @(activePage == "LegalCalendar" ? "active" : "")" href="/Legal/Calendar"><span class="nav-icon"><i class="ti ti-calendar"></i></span>My Calendar</a> }
         @if (CanView("legal_converter")) { <a class="nav-item @(activePage == "LegalConverter" ? "active" : "")" href="/Legal/Converter"><span class="nav-icon"><i class="ti ti-scale"></i></span>Legal PDF Converter</a> }
+      }
+      @if (showLegislation)
+      {
+        <div class="nav-sec">Legislation</div>
+        @if (CanView("dashboard")) { <a class="nav-item @(activePage == "Dashboard" ? "active" : "")" href="/Dashboard"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</a> }
         @if (CanView("legislation")) { <a class="nav-item @(activePage == "Legislation" ? "active" : "")" href="/Legislation"><span class="nav-icon"><i class="ti ti-book-2"></i></span>Legislation</a> }
         @if (CanView("pdf_tagging")) { <a class="nav-item @(activePage == "PdfTagging" ? "active" : "")" href="/PdfTagging"><span class="nav-icon"><i class="ti ti-file-code"></i></span>Gazette &amp; Act Tagger</a> }
+        @if (CanView("legislation_records")) { <a class="nav-item @(activePage == "LegislationRecords" ? "active" : "")" href="/Legislation/Records"><span class="nav-icon"><i class="ti ti-database"></i></span>Principal Act Records</a> }
       }
       @if (showOcr)
       {
         <div class="nav-sec">OCR</div>
-        <a class="nav-item @(activePage == "OcrScanned" ? "active" : "")" href="/Ocr/Scanned"><span class="nav-icon"><i class="ti ti-scan"></i></span>Scanned PDF</a>
+        @if (CanView("article_extractor")) { <a class="nav-item @(activePage == "ArticleExtractor" ? "active" : "")" href="/ArticleExtractor"><span class="nav-icon"><i class="ti ti-file-text"></i></span>Article &amp; OCR Extractor</a> }
+        @if (CanView("ocr_scanned")) { <a class="nav-item @(activePage == "OcrScanned" ? "active" : "")" href="/Ocr/Scanned"><span class="nav-icon"><i class="ti ti-scan"></i></span>Scanned PDF</a> }
       }
       @if (showAdmin)
       {

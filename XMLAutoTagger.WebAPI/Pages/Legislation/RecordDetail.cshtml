@@ -1,0 +1,361 @@
+@page "/Legislation/RecordDetail/{id:guid}"
+@model XMLAutoTagger.WebAPI.Pages.Legislation.RecordDetailModel
+@{
+    ViewData["Title"] = "Principal Act Forms";
+    ViewData["PageHeading"] = "Principal Act Editor & Forms";
+    ViewData["PageSubtitle"] = "Edit metadata, preamble, parts, sections, paragraphs, and download regenerated XML or original PDF";
+    ViewData["ActivePage"] = "LegislationRecords";
+}
+
+<div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a href="/Legislation/Records" class="btn btn-sm"><i class="ti ti-arrow-left"></i> Back to Records</a>
+    <span id="hdrBadge" class="badge">Loading...</span>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="/api/legislation-records/@Model.Id/pdf" class="btn btn-sm"><i class="ti ti-file-type-pdf"></i> Original PDF</a>
+    <a href="/api/legislation-records/@Model.Id/xml" class="btn btn-sm btn-accent"><i class="ti ti-code"></i> Regenerate &amp; Download XML</a>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr" style="gap:8px;justify-content:flex-start;">
+    <button type="button" class="btn btn-sm btn-accent tab-btn" data-tab="meta">1. Metadata Form</button>
+    <button type="button" class="btn btn-sm tab-btn" data-tab="preamble">2. Preamble</button>
+    <button type="button" class="btn btn-sm tab-btn" data-tab="sections">3. Parts &amp; Sections</button>
+    <button type="button" class="btn btn-sm tab-btn" data-tab="files">4. Uploaded PDF &amp; Scan</button>
+  </div>
+
+  <!-- Tab 1: Metadata -->
+  <div id="tab-meta" class="card-body tab-pane">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Number</label>
+        <input id="mNumber" class="inp" style="width:100%;" />
+      </div>
+      <div style="grid-column:span 2;">
+        <label class="lbl" style="font-size:11px;font-weight:600;">Title</label>
+        <input id="mTitle" class="inp" style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Language</label>
+        <select id="mLanguage" class="inp" style="width:100%;">
+          <option value="ENGLISH">ENGLISH</option>
+          <option value="MALAY">MALAY</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Legislation Type</label>
+        <input id="mType" class="inp" style="width:100%;" placeholder="ACT / ORD / RUL" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Category</label>
+        <input id="mCategory" class="inp" style="width:100%;" placeholder="CLJCOM" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Website List</label>
+        <input id="mWebsite" class="inp" style="width:100%;" placeholder="CLJLAW,CLJPRIME" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Subject (Lookup)</label>
+        <select id="mSubjectId" class="inp" style="width:100%;"></select>
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Extraction Status</label>
+        <select id="mStatus" class="inp" style="width:100%;"></select>
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Royal Assent</label>
+        <input id="mRoyalAssent" type="date" class="inp" style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">In Force From</label>
+        <input id="mInForceFrom" type="date" class="inp" style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Gazette Date</label>
+        <input id="mGazetteDate" type="date" class="inp" style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Version Label</label>
+        <input id="mVersionLabel" class="inp" style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Country</label>
+        <input id="mCountry" class="inp" style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Subject Text</label>
+        <input id="mSubjectText" class="inp" style="width:100%;" />
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
+      <button type="button" class="btn btn-sm btn-accent" onclick="saveMetadata()"><i class="ti ti-device-floppy"></i> Save Metadata</button>
+      <span id="metaMsg" style="font-size:12px;color:var(--tg);"></span>
+    </div>
+  </div>
+
+  <!-- Tab 2: Preamble -->
+  <div id="tab-preamble" class="card-body tab-pane" style="display:none;">
+    <div id="preambleList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
+    <div style="border-top:1px solid var(--bd);padding-top:12px;">
+      <label class="lbl" style="font-size:11px;font-weight:600;">Add New Preamble Paragraph</label>
+      <textarea id="newPreambleText" class="inp" rows="3" style="width:100%;margin:6px 0;"></textarea>
+      <button type="button" class="btn btn-sm btn-accent" onclick="addPreamble()">Add Preamble Paragraph</button>
+    </div>
+  </div>
+
+  <!-- Tab 3: Parts & Sections -->
+  <div id="tab-sections" class="card-body tab-pane" style="display:none;">
+    <div style="display:grid;grid-template-columns:320px 1fr;gap:16px;">
+      <div style="border:1px solid var(--bd);border-radius:8px;max-height:520px;overflow-y:auto;padding:8px;">
+        <div style="font-size:11px;font-weight:700;color:var(--tm);margin-bottom:6px;">PARTS &amp; SECTIONS</div>
+        <div id="secTree"></div>
+      </div>
+      <div style="border:1px solid var(--bd);border-radius:8px;padding:14px;">
+        <div id="secEmpty" style="color:var(--tm);font-size:13px;">Select a section on the left to view or edit its number, title, and paragraphs.</div>
+        <div id="secEditor" style="display:none;">
+          <div style="display:grid;grid-template-columns:120px 1fr;gap:10px;margin-bottom:10px;">
+            <div>
+              <label class="lbl" style="font-size:11px;font-weight:600;">Section No (&lt;SNO&gt;)</label>
+              <input id="eSecNo" class="inp" style="width:100%;" />
+            </div>
+            <div>
+              <label class="lbl" style="font-size:11px;font-weight:600;">Section Title (&lt;ST&gt;)</label>
+              <input id="eSecTitle" class="inp" style="width:100%;" />
+            </div>
+          </div>
+          <label class="lbl" style="font-size:11px;font-weight:600;">Paragraphs (one paragraph per line)</label>
+          <textarea id="eSecParas" class="inp" rows="12" style="width:100%;margin:6px 0;font-family:inherit;line-height:1.5;"></textarea>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <button type="button" class="btn btn-sm btn-accent" onclick="saveSection()"><i class="ti ti-device-floppy"></i> Save Section</button>
+            <span id="secMsg" style="font-size:12px;color:var(--tg);"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 4: Files & Scan -->
+  <div id="tab-files" class="card-body tab-pane" style="display:none;">
+    <div id="fileInfo" style="font-size:13px;line-height:1.8;"></div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const legId = '@Model.Id';
+  let detail = null;
+  let lookups = null;
+  let activeSectionId = null;
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('btn-accent'));
+      btn.classList.add('btn-accent');
+      document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
+      document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
+    });
+  });
+
+  async function initDetail() {
+    const [lkRes, detRes] = await Promise.all([
+      fetch('/api/legislation-records/lookups'),
+      fetch(`/api/legislation-records/${legId}`)
+    ]);
+    lookups = await lkRes.json();
+    detail = await detRes.json();
+
+    document.getElementById('hdrBadge').textContent = `${detail.number || 'Act'} · v${detail.versionNumber} · ${detail.sections.length} sections`;
+
+    document.getElementById('mSubjectId').innerHTML = '<option value="">(None)</option>' +
+      lookups.actSubjects.map(s => `<option value="${s.actSubjectsId}">${s.actSubjectsName}</option>`).join('');
+    document.getElementById('mStatus').innerHTML = lookups.extractionStatuses
+      .map(s => `<option value="${s.statusCode}">${s.displayName}</option>`).join('');
+
+    document.getElementById('mNumber').value = detail.number || '';
+    document.getElementById('mTitle').value = detail.title || '';
+    document.getElementById('mLanguage').value = (detail.language || 'ENGLISH').toUpperCase();
+    document.getElementById('mType').value = detail.legislationType || '';
+    document.getElementById('mCategory').value = detail.legislationCategory || '';
+    document.getElementById('mWebsite').value = detail.websiteList || '';
+    document.getElementById('mSubjectId').value = detail.actSubjectsId || '';
+    document.getElementById('mStatus').value = detail.documentFile?.extractionStatusCode || 'EXTRACTED';
+    document.getElementById('mRoyalAssent').value = fmtDate(detail.royalAssent);
+    document.getElementById('mInForceFrom').value = fmtDate(detail.inForceFrom);
+    document.getElementById('mGazetteDate').value = fmtDate(detail.gazetteDate);
+    document.getElementById('mVersionLabel').value = detail.versionLabel || '';
+    document.getElementById('mCountry').value = detail.country || 'MALAYSIA';
+    document.getElementById('mSubjectText').value = detail.legislationSubject || '';
+
+    renderPreamble();
+    renderTree();
+    renderFileInfo();
+
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    const secId = params.get('sectionId');
+    if (tab) {
+      const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+      if (btn) btn.click();
+    }
+    if (secId) {
+      selectSection(secId);
+    }
+  }
+
+  function fmtDate(v) {
+    if (!v) return '';
+    return v.substring(0, 10);
+  }
+
+  async function saveMetadata() {
+    const payload = {
+      number: document.getElementById('mNumber').value,
+      title: document.getElementById('mTitle').value,
+      language: document.getElementById('mLanguage').value,
+      legislationType: document.getElementById('mType').value,
+      legislationCategory: document.getElementById('mCategory').value,
+      websiteList: document.getElementById('mWebsite').value,
+      actSubjectsId: document.getElementById('mSubjectId').value || null,
+      extractionStatusCode: document.getElementById('mStatus').value,
+      royalAssent: document.getElementById('mRoyalAssent').value || null,
+      inForceFrom: document.getElementById('mInForceFrom').value || null,
+      gazetteDate: document.getElementById('mGazetteDate').value || null,
+      versionLabel: document.getElementById('mVersionLabel').value,
+      country: document.getElementById('mCountry').value,
+      legislationSubject: document.getElementById('mSubjectText').value
+    };
+    const res = await fetch(`/api/legislation-records/${legId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    document.getElementById('metaMsg').textContent = res.ok ? 'Saved!' : 'Save failed.';
+  }
+
+  function renderPreamble() {
+    const el = document.getElementById('preambleList');
+    if (detail.preamble.length === 0) {
+      el.innerHTML = '<div style="color:var(--tm);font-size:12px;">No preamble paragraphs stored.</div>';
+      return;
+    }
+    el.innerHTML = detail.preamble.map(p => `
+      <div style="display:flex;gap:8px;align-items:flex-start;">
+        <span class="badge">#${p.paraOrder}</span>
+        <textarea id="pre-${p.legislationPreambleId}" class="inp" rows="2" style="flex:1;">${esc(p.content)}</textarea>
+        <button type="button" class="btn btn-xs btn-accent" onclick="savePreamble('${p.legislationPreambleId}', ${p.paraOrder})">Save</button>
+      </div>
+    `).join('');
+  }
+
+  async function savePreamble(pid, order) {
+    const content = document.getElementById('pre-' + pid).value;
+    await fetch(`/api/legislation-records/${legId}/preamble`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ legislationPreambleId: pid, paraOrder: order, content })
+    });
+    alert('Preamble updated.');
+  }
+
+  async function addPreamble() {
+    const content = document.getElementById('newPreambleText').value.trim();
+    if (!content) return;
+    await fetch(`/api/legislation-records/${legId}/preamble`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    document.getElementById('newPreambleText').value = '';
+    await initDetail();
+  }
+
+  function renderTree() {
+    const tree = document.getElementById('secTree');
+    let html = '';
+    for (const part of detail.parts) {
+      const pad = (part.partLevel - 1) * 12;
+      html += `<div style="margin-left:${pad}px;font-size:11px;font-weight:700;color:var(--t1);padding:4px 0;">
+        ${esc(part.partNumber || '')} ${esc(part.partTitle || part.partType)}
+      </div>`;
+      const secs = detail.sections.filter(s => s.legislationPartId === part.legislationPartId);
+      for (const s of secs) {
+        html += `<div style="margin-left:${pad + 10}px;padding:3px 6px;cursor:pointer;border-radius:4px;font-size:12px;"
+                      onclick="selectSection('${s.legislationSectionId}')">
+          <strong>${esc(s.sectionNo || '')}</strong> ${esc(s.sectionTitle || '')}
+        </div>`;
+      }
+    }
+    const orphanSecs = detail.sections.filter(s => !s.legislationPartId);
+    for (const s of orphanSecs) {
+      html += `<div style="padding:3px 6px;cursor:pointer;border-radius:4px;font-size:12px;"
+                    onclick="selectSection('${s.legislationSectionId}')">
+        <strong>${esc(s.sectionNo || '')}</strong> ${esc(s.sectionTitle || '')}
+      </div>`;
+    }
+    tree.innerHTML = html || '<div style="color:var(--tm);font-size:12px;">No sections found.</div>';
+  }
+
+  function selectSection(secId) {
+    activeSectionId = secId;
+    const sec = detail.sections.find(s => s.legislationSectionId === secId);
+    if (!sec) return;
+    document.getElementById('secEmpty').style.display = 'none';
+    document.getElementById('secEditor').style.display = 'block';
+    document.getElementById('eSecNo').value = sec.sectionNo || '';
+    document.getElementById('eSecTitle').value = sec.sectionTitle || '';
+    document.getElementById('eSecParas').value = sec.paragraphs.map(p => p.content).join('\n\n');
+    document.getElementById('secMsg').textContent = '';
+  }
+
+  async function saveSection() {
+    if (!activeSectionId) return;
+    const paras = document.getElementById('eSecParas').value
+      .split(/\n{2,}|\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    const res = await fetch(`/api/legislation-records/${legId}/sections/${activeSectionId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sectionNo: document.getElementById('eSecNo').value,
+        sectionTitle: document.getElementById('eSecTitle').value,
+        paragraphs: paras
+      })
+    });
+    document.getElementById('secMsg').textContent = res.ok ? 'Section saved!' : 'Save failed.';
+    if (res.ok) await initDetail();
+  }
+
+  function renderFileInfo() {
+    const f = detail.documentFile;
+    if (!f) {
+      document.getElementById('fileInfo').innerHTML = '<div style="color:var(--tm);">No uploaded PDF file recorded.</div>';
+      return;
+    }
+    let html = `
+      <div><strong>Original File Name:</strong> ${esc(f.originalFileName)}</div>
+      <div><strong>Storage Key:</strong> <code>${esc(f.storageKey)}</code></div>
+      <div><strong>Status:</strong> <span class="badge">${esc(f.extractionStatusName)} (${esc(f.extractionStatusCode)})</span></div>
+      <div><strong>Size:</strong> ${(f.byteCount || 0).toLocaleString()} bytes</div>
+      <div><strong>SHA-256 Digest:</strong> <code>${esc(f.sha256Hex || '')}</code></div>
+      <div><strong>Uploaded At:</strong> ${new Date(f.createdAt).toLocaleString()}</div>
+    `;
+    if (detail.scannedDocument) {
+      const sd = detail.scannedDocument;
+      html += `<hr style="margin:12px 0;" />
+        <div><strong>Scanned PDF Engine:</strong> ${esc(sd.ocrEngineName || '')} ${esc(sd.ocrEngineVersion || '')}</div>
+        <div><strong>Physical Pages:</strong> ${sd.physicalPageCount || 0} · <strong>Pages Stored:</strong> ${sd.pages.length}</div>`;
+    }
+    document.getElementById('fileInfo').innerHTML = html;
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  initDetail();
+</script>
+}

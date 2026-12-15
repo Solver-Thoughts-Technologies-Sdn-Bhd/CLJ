@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using XMLAutoTagger.Domain.Entities;
+using XMLAutoTagger.Domain.Entities.Legislation;
 
 namespace XMLAutoTagger.Domain.Interfaces
 {
@@ -19,6 +20,21 @@ namespace XMLAutoTagger.Domain.Interfaces
         DbSet<WhatsAppSetting> WhatsAppSettings { get; }
         DbSet<CommunicationEventItem> CommunicationEvents { get; }
         DbSet<AuditLog> AuditLogs { get; }
+
+        // Legislation V2
+        DbSet<Jurisdiction> Jurisdictions { get; }
+        DbSet<FileCategory> FileCategories { get; }
+        DbSet<FileType> FileTypes { get; }
+        DbSet<ExtractionStatus> ExtractionStatuses { get; }
+        DbSet<ActSubject> ActSubjects { get; }
+        DbSet<LegislationRecord> LegislationRecords { get; }
+        DbSet<LegislationPreamble> LegislationPreambles { get; }
+        DbSet<LegislationPart> LegislationParts { get; }
+        DbSet<LegislationSection> LegislationSections { get; }
+        DbSet<LegislationSectionPara> LegislationSectionParas { get; }
+        DbSet<LegislationDocumentFile> LegislationDocumentFiles { get; }
+        DbSet<ScannedPdfDocument> ScannedPdfDocuments { get; }
+        DbSet<ScannedPdfPage> ScannedPdfPages { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

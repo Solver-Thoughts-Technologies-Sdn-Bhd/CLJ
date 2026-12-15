@@ -1,0 +1,255 @@
+@page "/Legislation/Records"
+@model XMLAutoTagger.WebAPI.Pages.Legislation.RecordsModel
+@{
+    ViewData["Title"] = "Principal Act Records";
+    ViewData["PageHeading"] = "Principal Act Repository & Lookup Forms";
+    ViewData["PageSubtitle"] = "Search, inspect, edit, and re-export Principal Acts stored in PostgreSQL";
+    ViewData["ActivePage"] = "LegislationRecords";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-search"></i> Search Principal Acts (Full-Text Search)</div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn btn-xs" onclick="toggleLookups()"><i class="ti ti-list-details"></i> Lookup Tables</button>
+      <a href="/PdfTagging" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Tag New Principal Act</a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto auto;gap:10px;align-items:end;">
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Keyword (Title, Section Title, or Paragraph)</label>
+        <input id="fQuery" class="inp" type="text" placeholder="e.g. National Land Code, disposal, building..." style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Language</label>
+        <select id="fLang" class="inp" style="width:100%;">
+          <option value="">All Languages</option>
+          <option value="ENGLISH">English</option>
+          <option value="MALAY">Malay</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Status</label>
+        <select id="fStatus" class="inp" style="width:100%;">
+          <option value="">All Statuses</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Subject</label>
+        <select id="fSubject" class="inp" style="width:100%;">
+          <option value="">All Subjects</option>
+        </select>
+      </div>
+      <div style="padding-bottom:6px;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" id="fMineOnly" /> My Acts Only
+        </label>
+      </div>
+      <div>
+        <button type="button" class="btn btn-sm btn-accent" onclick="loadRecords()"><i class="ti ti-search"></i> Search</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lookup Tables Panel (collapsible) -->
+<div id="lookupsPanel" class="card" style="display:none;margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-database"></i> Lookup Tables (Jurisdictions, Categories, Types, Statuses, Subjects)</div>
+    <button type="button" class="btn btn-xs" onclick="toggleLookups()">Close</button>
+  </div>
+  <div class="card-body">
+    <div class="g2" style="gap:16px;margin-bottom:16px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Jurisdictions &amp; File Categories / Types</div>
+        <div id="lookupTree" style="font-size:12px;line-height:1.6;"></div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Add New Act Subject (<code>act_subjects</code>)</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input id="newSubCode" class="inp" placeholder="Code (e.g. TAX)" style="width:110px;" />
+          <input id="newSubName" class="inp" placeholder="Subject Name (e.g. Taxation &amp; Revenue)" style="flex:1;" />
+          <button type="button" class="btn btn-sm btn-accent" onclick="addSubject()">Add</button>
+        </div>
+        <div id="subjectList" style="font-size:12px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Results Table -->
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-books"></i> Stored Principal Acts</div>
+    <span id="recCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Number &amp; Title</th>
+          <th>Lang</th>
+          <th>Ver</th>
+          <th>Sections</th>
+          <th>Subject</th>
+          <th>Status</th>
+          <th>Uploaded By</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="recBody">
+        <tr>
+          <td colspan="8" style="text-align:center;color:var(--tm);padding:28px;">
+            <i class="ti ti-loader-2 rec-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
+            Loading Principal Acts...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  @@keyframes recSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .rec-spin { display: inline-block; animation: recSpin 0.8s linear infinite; }
+</style>
+
+@section Scripts {
+<script>
+  let lookupsCache = null;
+
+  async function initPage() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mineOnly') === 'true') {
+      document.getElementById('fMineOnly').checked = true;
+    }
+    const initStatus = params.get('status');
+    await loadLookups();
+    if (initStatus) {
+      document.getElementById('fStatus').value = initStatus;
+    }
+    await loadRecords();
+  }
+
+  async function loadLookups() {
+    const res = await fetch('/api/legislation-records/lookups');
+    lookupsCache = await res.json();
+
+    const stSel = document.getElementById('fStatus');
+    stSel.innerHTML = '<option value="">All Statuses</option>' +
+      lookupsCache.extractionStatuses.map(s => `<option value="${s.statusCode}">${s.displayName}</option>`).join('');
+
+    const subSel = document.getElementById('fSubject');
+    subSel.innerHTML = '<option value="">All Subjects</option>' +
+      lookupsCache.actSubjects.map(s => `<option value="${s.actSubjectsId}">${s.actSubjectsName}</option>`).join('');
+
+    // Render lookup tree
+    let treeHtml = '';
+    for (const j of lookupsCache.jurisdictions) {
+      treeHtml += `<div><strong>${j.jurisdictionCode}</strong> — ${j.jurisdictionName}</div>`;
+      const cats = lookupsCache.fileCategories.filter(c => c.jurisdictionId === j.jurisdictionId);
+      for (const c of cats) {
+        treeHtml += `<div style="margin-left:14px;">📁 <strong>${c.categoryCode}</strong> (${c.categoryName})</div>`;
+        const types = lookupsCache.fileTypes.filter(t => t.fileCategoryId === c.fileCategoryId);
+        for (const t of types) {
+          treeHtml += `<div style="margin-left:28px;color:var(--tm);">• ${t.typeCode} (${t.typeSuffix || ''}) — ${t.typeName}</div>`;
+        }
+      }
+    }
+    document.getElementById('lookupTree').innerHTML = treeHtml;
+    document.getElementById('subjectList').innerHTML = lookupsCache.actSubjects
+      .map(s => `<span class="badge" style="margin:2px;">${s.actSubjectsCode}: ${s.actSubjectsName}</span>`).join('');
+  }
+
+  function toggleLookups() {
+    const el = document.getElementById('lookupsPanel');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+
+  async function addSubject() {
+    const code = document.getElementById('newSubCode').value.trim();
+    const name = document.getElementById('newSubName').value.trim();
+    if (!code || !name) return alert('Enter both code and name.');
+    const res = await fetch('/api/legislation-records/lookups/subjects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, name, displayOrder: 99 })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      return alert(err.error || 'Failed to add subject.');
+    }
+    document.getElementById('newSubCode').value = '';
+    document.getElementById('newSubName').value = '';
+    await loadLookups();
+  }
+
+  async function loadRecords() {
+    const body = document.getElementById('recBody');
+    const countEl = document.getElementById('recCount');
+    countEl.textContent = 'Loading...';
+    body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--tm);padding:28px;"><i class="ti ti-loader-2 rec-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>Loading Principal Acts...</td></tr>';
+
+    const qs = new URLSearchParams();
+    const q = document.getElementById('fQuery').value.trim();
+    const lang = document.getElementById('fLang').value;
+    const status = document.getElementById('fStatus').value;
+    const subjectId = document.getElementById('fSubject').value;
+    const mineOnly = document.getElementById('fMineOnly').checked;
+    if (q) qs.set('q', q);
+    if (lang) qs.set('language', lang);
+    if (status) qs.set('status', status);
+    if (subjectId) qs.set('subjectId', subjectId);
+    if (mineOnly) qs.set('mineOnly', 'true');
+
+    const res = await fetch('/api/legislation-records?' + qs.toString());
+    if (!res.ok) {
+      countEl.textContent = 'Error';
+      body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--tr);padding:24px;">Failed to load records.</td></tr>';
+      return;
+    }
+    const rows = await res.json();
+    countEl.textContent = `${rows.length} record(s)`;
+
+    if (rows.length === 0) {
+      body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--tm);padding:24px;">No Principal Act records found.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map(r => `
+      <tr>
+        <td>
+          <a href="/Legislation/RecordDetail/${r.legislationId}" style="font-weight:700;color:var(--ta);text-decoration:none;">${esc(r.number || 'Act')}</a>
+          <div style="font-size:11px;color:var(--tm);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title || '')}</div>
+        </td>
+        <td><span class="badge">${esc(r.language || '')}</span></td>
+        <td>v${r.versionNumber}</td>
+        <td>${r.sectionCount}</td>
+        <td>${esc(r.subjectName || '—')}</td>
+        <td><span class="badge">${esc(r.statusName || 'Extracted')}</span></td>
+        <td style="font-size:12px;">${esc(r.createdByName || 'System')}</td>
+        <td style="white-space:nowrap;">
+          <a href="/Legislation/RecordDetail/${r.legislationId}" class="btn btn-xs btn-accent">Forms</a>
+          <a href="/api/legislation-records/${r.legislationId}/xml" class="btn btn-xs">XML</a>
+          <a href="/api/legislation-records/${r.legislationId}/pdf" class="btn btn-xs">PDF</a>
+          <button type="button" class="btn btn-xs" onclick="deleteRecord('${r.legislationId}')">Del</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm('Soft-delete this Principal Act record?')) return;
+    const res = await fetch(`/api/legislation-records/${id}`, { method: 'DELETE' });
+    if (res.ok) await loadRecords();
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  document.getElementById('fQuery').addEventListener('keydown', e => { if (e.key === 'Enter') loadRecords(); });
+  initPage();
+</script>
+}
