@@ -12,6 +12,8 @@ namespace XMLAutoTagger.Domain.Entities
         public string? IconName { get; set; }
         public string? RoutePath { get; set; }
         public string? Description { get; set; }
+        public Guid? ParentScreenId { get; set; }
+        public short GroupOrder { get; set; } = 100;
         public short SortOrder { get; set; } = 100;
         public bool IsActive { get; set; } = true;
     }

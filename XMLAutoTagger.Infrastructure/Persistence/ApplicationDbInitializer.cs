@@ -32,6 +32,9 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 // Ensure communication_events table exists with 200 char constraints
                 await EnsureCommunicationEventsTableAsync();
 
+                // Ensure dynamic menu columns exist on user_mgmt.screens before querying Screens
+                await EnsureDynamicMenuColumnsAsync();
+
                 // Ensure Legislation V2 tables, indexes, and lookup seeds exist
                 await EnsureLegislationSchemaV2Async();
 
@@ -70,6 +73,59 @@ namespace XMLAutoTagger.Infrastructure.Persistence
             await _context.Database.ExecuteSqlRawAsync(sql);
         }
 
+        private async Task EnsureDynamicMenuColumnsAsync()
+        {
+            const string sql = @"
+                ALTER TABLE user_mgmt.screens ADD COLUMN IF NOT EXISTS parent_screen_id UUID NULL;
+                ALTER TABLE user_mgmt.screens ADD COLUMN IF NOT EXISTS group_order SMALLINT NOT NULL DEFAULT 100;
+                CREATE TABLE IF NOT EXISTS user_mgmt.menu_groups (
+                    menu_group_id UUID PRIMARY KEY,
+                    group_code VARCHAR(80) NOT NULL UNIQUE,
+                    group_name VARCHAR(120) NOT NULL,
+                    group_order SMALLINT NOT NULL DEFAULT 100,
+                    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    created_by UUID,
+                    updated_by UUID
+                );
+            ";
+            await _context.Database.ExecuteSqlRawAsync(sql);
+
+            var existingGroups = await _context.MenuGroups.AsNoTracking()
+                .Select(g => g.GroupCode)
+                .ToListAsync();
+            var grpSet = new HashSet<string>(existingGroups, StringComparer.OrdinalIgnoreCase);
+
+            var defaultGroups = new[]
+            {
+                new { Code = "main", Name = "Main", Order = (short)10 },
+                new { Code = "legal", Name = "Legal", Order = (short)20 },
+                new { Code = "legislation", Name = "Legislation", Order = (short)30 },
+                new { Code = "ocr", Name = "OCR", Order = (short)40 },
+                new { Code = "admin", Name = "Admin", Order = (short)50 },
+            };
+
+            var now = DateTime.UtcNow;
+            bool added = false;
+            foreach (var g in defaultGroups)
+            {
+                if (grpSet.Contains(g.Code)) continue;
+                _context.MenuGroups.Add(new MenuGroup
+                {
+                    MenuGroupId = Guid.NewGuid(),
+                    GroupCode = g.Code,
+                    GroupName = g.Name,
+                    GroupOrder = g.Order,
+                    IsActive = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+                added = true;
+            }
+            if (added) await _context.SaveChangesAsync();
+        }
+
         private async Task EnsureLegislationSchemaV2Async()
         {
             var baseDir = AppContext.BaseDirectory;
@@ -96,31 +152,59 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         {
             var desiredScreens = new[]
             {
-                new { Code = "dashboard", Name = "Dashboard", Group = "Main", Icon = "ti-layout-dashboard", Route = "/Dashboard", Sort = 2 },
-                new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "Main", Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = 5 },
-                new { Code = "legal_dashboard", Name = "Legal Dashboard", Group = "Legal", Icon = "ti-chart-bar", Route = "/Legal/Dashboard", Sort = 51 },
-                new { Code = "legal_search", Name = "Case Search", Group = "Legal", Icon = "ti-search", Route = "/Legal/Search", Sort = 52 },
-                new { Code = "legal_judges", Name = "Browse by Judge", Group = "Legal", Icon = "ti-gavel", Route = "/Legal/Judges", Sort = 53 },
-                new { Code = "legal_calendar", Name = "My Calendar", Group = "Legal", Icon = "ti-calendar", Route = "/Legal/Calendar", Sort = 54 },
-                new { Code = "legal_converter", Name = "Legal PDF Converter", Group = "Legal", Icon = "ti-scale", Route = "/Legal/Converter", Sort = 55 },
-                new { Code = "legislation", Name = "Legislation", Group = "Legal", Icon = "ti-book-2", Route = "/Legislation", Sort = 56 },
-                new { Code = "pdf_tagging", Name = "Gazette & Act Tagger", Group = "Legal", Icon = "ti-file-code", Route = "/PdfTagging", Sort = 57 },
-                new { Code = "legislation_records", Name = "Principal Act Records", Group = "Legal", Icon = "ti-database", Route = "/Legislation/Records", Sort = 58 },
-                new { Code = "ocr_scanned", Name = "Scanned PDF", Group = "OCR", Icon = "ti-scan", Route = "/Ocr/Scanned", Sort = 59 },
+                // Main (10)
+                new { Code = "intake_queue", Name = "Intake queue", Group = "Main", GroupOrder = (short)10, Icon = "ti-upload", Route = "#", Sort = (short)10, Parent = (string?)null },
+                new { Code = "tag_review", Name = "Tag review", Group = "Main", GroupOrder = (short)10, Icon = "ti-tags", Route = "#", Sort = (short)20, Parent = (string?)null },
+                new { Code = "qc_results", Name = "QC results", Group = "Main", GroupOrder = (short)10, Icon = "ti-shield-check", Route = "#", Sort = (short)30, Parent = (string?)null },
+                new { Code = "publication", Name = "Publication", Group = "Main", GroupOrder = (short)10, Icon = "ti-world-upload", Route = "#", Sort = (short)40, Parent = (string?)null },
+
+                // Legal (20)
+                new { Code = "legal_dashboard", Name = "Legal Dashboard", Group = "Legal", GroupOrder = (short)20, Icon = "ti-chart-bar", Route = "/Legal/Dashboard", Sort = (short)10, Parent = (string?)null },
+                new { Code = "legal_search", Name = "Case Search", Group = "Legal", GroupOrder = (short)20, Icon = "ti-search", Route = "/Legal/Search", Sort = (short)20, Parent = (string?)null },
+                new { Code = "legal_judges", Name = "Browse by Judge", Group = "Legal", GroupOrder = (short)20, Icon = "ti-gavel", Route = "/Legal/Judges", Sort = (short)30, Parent = (string?)null },
+                new { Code = "legal_calendar", Name = "My Calendar", Group = "Legal", GroupOrder = (short)20, Icon = "ti-calendar", Route = "/Legal/Calendar", Sort = (short)40, Parent = (string?)null },
+                new { Code = "legal_converter", Name = "Legal PDF Converter", Group = "Legal", GroupOrder = (short)20, Icon = "ti-scale", Route = "/Legal/Converter", Sort = (short)50, Parent = (string?)null },
+
+                // Legislation (30)
+                new { Code = "dashboard", Name = "Dashboard", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-layout-dashboard", Route = "/Dashboard", Sort = (short)10, Parent = (string?)null },
+                new { Code = "legislation", Name = "Legislation", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-book-2", Route = "/Legislation", Sort = (short)20, Parent = (string?)null },
+                new { Code = "pdf_tagging", Name = "Gazette & Act Tagger", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-file-code", Route = "/PdfTagging", Sort = (short)30, Parent = (string?)null },
+                new { Code = "legislation_records", Name = "Principal Act Records", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-database", Route = "/Legislation/Records", Sort = (short)40, Parent = (string?)null },
+
+                // OCR (40)
+                new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "OCR", GroupOrder = (short)40, Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = (short)10, Parent = (string?)null },
+                new { Code = "ocr_scanned", Name = "Scanned PDF", Group = "OCR", GroupOrder = (short)40, Icon = "ti-scan", Route = "/Ocr/Scanned", Sort = (short)20, Parent = (string?)null },
+
+                // Admin (50)
+                new { Code = "tagging_rules", Name = "Tagging rules", Group = "Admin", GroupOrder = (short)50, Icon = "ti-adjustments", Route = "#", Sort = (short)10, Parent = (string?)null },
+                new { Code = "audit_log", Name = "Audit log", Group = "Admin", GroupOrder = (short)50, Icon = "ti-history", Route = "/Audit", Sort = (short)20, Parent = (string?)null },
+                new { Code = "user_management", Name = "User management", Group = "Admin", GroupOrder = (short)50, Icon = "ti-users", Route = "#", Sort = (short)30, Parent = (string?)null },
+                new { Code = "menu_management", Name = "Menu management", Group = "Admin", GroupOrder = (short)50, Icon = "ti-menu-2", Route = "/Admin/MenuManagement", Sort = (short)40, Parent = (string?)null },
+                new { Code = "settings", Name = "Settings", Group = "Admin", GroupOrder = (short)50, Icon = "ti-settings", Route = "/Settings", Sort = (short)50, Parent = (string?)null },
+                new { Code = "email_settings", Name = "Communication", Group = "Admin", GroupOrder = (short)50, Icon = "ti-mail-fast", Route = "/Settings/Communication", Sort = (short)60, Parent = (string?)null },
+                new { Code = "communication_events", Name = "Communication events", Group = "Admin", GroupOrder = (short)50, Icon = "ti-bell-ringing", Route = "/CommunicationEvents", Sort = (short)70, Parent = (string?)null },
             };
 
-            var existingCodes = await _context.Screens
-                .AsNoTracking()
-                .Select(s => s.ScreenCode)
-                .ToListAsync();
-            var existingSet = new HashSet<string>(existingCodes, StringComparer.OrdinalIgnoreCase);
+            var existingScreens = await _context.Screens.ToListAsync();
+            var byCode = existingScreens.ToDictionary(s => s.ScreenCode, StringComparer.OrdinalIgnoreCase);
 
             var now = DateTime.UtcNow;
             var addedScreens = new List<Screen>();
 
             foreach (var item in desiredScreens)
             {
-                if (existingSet.Contains(item.Code)) continue;
+                if (byCode.TryGetValue(item.Code, out var existing))
+                {
+                    existing.ScreenGroup = item.Group;
+                    existing.GroupOrder = item.GroupOrder;
+                    if (string.IsNullOrWhiteSpace(existing.RoutePath) || existing.RoutePath == "#")
+                        existing.RoutePath = item.Route;
+                    if (string.IsNullOrWhiteSpace(existing.IconName))
+                        existing.IconName = item.Icon;
+                    if (existing.SortOrder == 100 || existing.SortOrder == 0)
+                        existing.SortOrder = item.Sort;
+                    continue;
+                }
 
                 var screen = new Screen
                 {
@@ -128,18 +212,57 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                     ScreenCode = item.Code,
                     ScreenName = item.Name,
                     ScreenGroup = item.Group,
+                    GroupOrder = item.GroupOrder,
                     IconName = item.Icon,
                     RoutePath = item.Route,
-                    SortOrder = (short)item.Sort,
+                    SortOrder = item.Sort,
                     IsActive = true,
                     CreatedAt = now,
                     UpdatedAt = now
                 };
                 _context.Screens.Add(screen);
+                byCode[item.Code] = screen;
                 addedScreens.Add(screen);
             }
 
-            if (addedScreens.Count == 0) return;
+            // Seed User Management sub-items if not present yet
+            if (byCode.TryGetValue("user_management", out var umParent))
+            {
+                var subItems = new[]
+                {
+                    new { Code = "um_departments", Name = "Departments", Icon = "ti-building", Route = "/Departments", Sort = (short)1 },
+                    new { Code = "um_roles", Name = "Roles", Icon = "ti-shield", Route = "/Roles", Sort = (short)2 },
+                    new { Code = "um_users", Name = "Users", Icon = "ti-user", Route = "/Users", Sort = (short)3 },
+                    new { Code = "um_screen_access", Name = "Screen access", Icon = "ti-lock", Route = "/ScreenAccess", Sort = (short)4 },
+                };
+                foreach (var sub in subItems)
+                {
+                    if (byCode.ContainsKey(sub.Code)) continue;
+                    var sc = new Screen
+                    {
+                        ScreenId = Guid.NewGuid(),
+                        ScreenCode = sub.Code,
+                        ScreenName = sub.Name,
+                        ScreenGroup = "Admin",
+                        GroupOrder = 50,
+                        ParentScreenId = umParent.ScreenId,
+                        IconName = sub.Icon,
+                        RoutePath = sub.Route,
+                        SortOrder = sub.Sort,
+                        IsActive = true,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    };
+                    _context.Screens.Add(sc);
+                    addedScreens.Add(sc);
+                }
+            }
+
+            if (addedScreens.Count == 0)
+            {
+                await _context.SaveChangesAsync();
+                return;
+            }
 
             var roles = await _context.Roles.AsNoTracking().ToListAsync();
             foreach (var screen in addedScreens)

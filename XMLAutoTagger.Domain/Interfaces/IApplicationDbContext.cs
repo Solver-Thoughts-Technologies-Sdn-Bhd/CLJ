@@ -12,6 +12,7 @@ namespace XMLAutoTagger.Domain.Interfaces
         DbSet<Role> Roles { get; }
         DbSet<Department> Departments { get; }
         DbSet<Screen> Screens { get; }
+        DbSet<MenuGroup> MenuGroups { get; }
         DbSet<RoleScreenPermission> RoleScreenPermissions { get; }
         DbSet<UserScreenOverride> UserScreenOverrides { get; }
         DbSet<UserCredential> UserCredentials { get; }

@@ -17,6 +17,8 @@ namespace XMLAutoTagger.Infrastructure.Persistence.Configurations
             builder.Property(s => s.IconName).HasColumnName("icon_name").HasMaxLength(60);
             builder.Property(s => s.RoutePath).HasColumnName("route_path").HasMaxLength(255);
             builder.Property(s => s.Description).HasColumnName("description");
+            builder.Property(s => s.ParentScreenId).HasColumnName("parent_screen_id");
+            builder.Property(s => s.GroupOrder).HasColumnName("group_order");
             builder.Property(s => s.SortOrder).HasColumnName("sort_order");
             builder.Property(s => s.IsActive).HasColumnName("is_active");
 

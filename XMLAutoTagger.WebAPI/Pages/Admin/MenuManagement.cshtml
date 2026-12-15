@@ -1,0 +1,597 @@
+@page "/Admin/MenuManagement"
+@model XMLAutoTagger.WebAPI.Pages.Admin.MenuManagementModel
+@{
+    ViewData["Title"] = "Menu Management";
+    ViewData["PageHeading"] = "Dynamic Menu & Access Builder";
+    ViewData["PageSubtitle"] = "Create, organize, reorder menu groups & items and configure role/user access dynamically";
+    ViewData["ActivePage"] = "MenuManagement";
+}
+
+<style>
+  .mm-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+  .mm-group { border: .5px solid var(--bd); border-radius: 10px; background: var(--sf); margin-bottom: 12px; overflow: hidden; }
+  .mm-group-hdr { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--s2); border-bottom: .5px solid var(--bd); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tm); gap: 8px; }
+  .mm-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; border-bottom: .5px solid var(--bd); cursor: pointer; transition: background .12s; }
+  .mm-item:last-child { border-bottom: none; }
+  .mm-item:hover { background: var(--s2); }
+  .mm-item.selected { background: var(--bga); border-left: 3px solid var(--ta); padding-left: 11px; }
+  .mm-item.child { padding-left: 34px; background: rgba(0,0,0,0.012); }
+  .mm-item.child.selected { padding-left: 31px; }
+  .mm-icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 6px; max-height: 140px; overflow-y: auto; padding: 6px; border: .5px solid var(--bd); border-radius: var(--r); background: var(--s2); }
+  .mm-icon-btn { height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: .5px solid transparent; background: var(--sf); cursor: pointer; font-size: 16px; color: var(--ts); }
+  .mm-icon-btn:hover { border-color: var(--ta); color: var(--ta); }
+  .mm-icon-btn.active { background: var(--ta); color: #fff; border-color: var(--ta); }
+  @@media (max-width: 1100px) { .mm-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<!-- Filter & Action Toolbar -->
+<div class="card" style="margin-bottom:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1;">
+    <input id="mmSearch" class="inp" placeholder="Search menu name, code, or route..." style="max-width:250px;" />
+    <select id="mmFilterGroup" class="inp" style="max-width:170px;">
+      <option value="">All Groups</option>
+    </select>
+    <select id="mmFilterStatus" class="inp" style="max-width:140px;">
+      <option value="">All Statuses</option>
+      <option value="active">Active Only</option>
+      <option value="inactive">Hidden Only</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="/ScreenAccess" class="btn btn-sm"><i class="ti ti-lock"></i> User Access Overrides</a>
+    <button type="button" class="btn btn-sm" onclick="newMenuGroup()"><i class="ti ti-folder-plus"></i> New Group</button>
+    <button type="button" class="btn btn-sm btn-accent" onclick="newMenuItem()"><i class="ti ti-plus"></i> New Menu Item</button>
+  </div>
+</div>
+
+<div class="mm-grid">
+  <!-- Left Pane: Live Menu Tree (Groups + Items) -->
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-layout-sidebar"></i> Sidebar Groups &amp; Items</div>
+      <span id="mmCount" style="font-size:11.5px;color:var(--tm);">Loading...</span>
+    </div>
+    <div class="card-body" id="mmTree">
+      <div style="text-align:center;color:var(--tm);padding:24px;">Loading menu items...</div>
+    </div>
+  </div>
+
+  <!-- Right Pane: Group Form OR Menu Item Form -->
+  <div>
+    <!-- Group Editor Card -->
+    <div id="mmGroupCard" class="card" style="display:none;">
+      <div class="card-hdr">
+        <div class="card-title" id="mmGroupFormTitle"><i class="ti ti-folder-plus"></i> New Menu Group</div>
+        <button type="button" id="btnDeleteGroup" class="btn btn-xs btn-danger" style="display:none;" onclick="deleteGroup()"><i class="ti ti-trash"></i> Delete Group</button>
+      </div>
+      <div class="card-body">
+        <div class="g2" style="margin-bottom:12px;">
+          <div>
+            <label class="lbl">Group Name <span class="req">*</span></label>
+            <input id="gName" class="inp" placeholder="e.g. Reports or Gazette" />
+          </div>
+          <div>
+            <label class="lbl">Group Order</label>
+            <input id="gOrder" type="number" class="inp" value="60" />
+          </div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="gActive" checked /> Visible in Sidebar (Active)
+          </label>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button type="button" class="btn btn-accent" onclick="saveGroup()"><i class="ti ti-device-floppy"></i> Save Group</button>
+          <button type="button" class="btn" onclick="newMenuItem()">Back to Menu Item</button>
+          <span id="mmGroupStatusMsg" style="font-size:12px;color:var(--tg);"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu Item Editor Card -->
+    <div id="mmItemCard" class="card">
+      <div class="card-hdr">
+        <div class="card-title" id="mmFormTitle"><i class="ti ti-edit"></i> New Menu Item</div>
+        <button type="button" id="btnDeleteMenu" class="btn btn-xs btn-danger" style="display:none;" onclick="deleteMenu()"><i class="ti ti-trash"></i> Delete</button>
+      </div>
+      <div class="card-body">
+        <div class="g2" style="margin-bottom:12px;">
+          <div>
+            <label class="lbl">Menu Name <span class="req">*</span></label>
+            <input id="fName" class="inp" placeholder="e.g. Principal Act Records" />
+          </div>
+          <div>
+            <label class="lbl">Screen Code <span class="req">*</span></label>
+            <input id="fCode" class="inp" placeholder="e.g. legislation_records" />
+          </div>
+        </div>
+
+        <div class="g3" style="margin-bottom:12px;">
+          <div>
+            <label class="lbl">Menu Group <span class="req">*</span></label>
+            <select id="fGroup" class="inp" onchange="onGroupSelectChange()"></select>
+          </div>
+          <div>
+            <label class="lbl">Group Order</label>
+            <input id="fGroupOrder" type="number" class="inp" value="30" />
+          </div>
+          <div>
+            <label class="lbl">Item Sort Order</label>
+            <input id="fSortOrder" type="number" class="inp" value="10" />
+          </div>
+        </div>
+
+        <div class="g2" style="margin-bottom:12px;">
+          <div>
+            <label class="lbl">Route Path</label>
+            <input id="fRoute" class="inp" placeholder="/Dashboard or #" />
+          </div>
+          <div>
+            <label class="lbl">Parent Menu (Optional Submenu)</label>
+            <select id="fParent" class="inp">
+              <option value="">(Top-Level Menu Item)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label class="lbl">Icon (<span id="iconPreview"><i class="ti ti-circle"></i></span> <code id="iconCodeLabel" style="text-transform:none;">ti-circle</code>)</label>
+          <input id="fIcon" class="inp" value="ti-circle" placeholder="ti-file-code" oninput="syncIconPreview()" />
+          <div class="mm-icon-grid" id="mmIconGrid"></div>
+        </div>
+
+        <div class="g2" style="margin-bottom:14px;align-items:center;">
+          <div>
+            <label class="lbl">Description</label>
+            <input id="fDesc" class="inp" placeholder="Optional description" />
+          </div>
+          <div style="padding-top:16px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
+              <input type="checkbox" id="fActive" checked /> Visible in Sidebar (Active)
+            </label>
+          </div>
+        </div>
+
+        <!-- Inline Role Permissions -->
+        <div style="border-top:.5px solid var(--bd);padding-top:12px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="lbl" style="margin:0;">Role Access Permissions</span>
+            <a href="/ScreenAccess" style="font-size:11px;color:var(--ta);text-decoration:none;">Per-user overrides →</a>
+          </div>
+          <table class="tbl" id="mmRoleTable">
+            <thead><tr><th>Role</th><th style="width:140px;">Access Level</th></tr></thead>
+            <tbody id="mmRoleBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button type="button" class="btn btn-accent" onclick="saveMenu()"><i class="ti ti-device-floppy"></i> Save Menu &amp; Access</button>
+          <button type="button" class="btn" onclick="newMenuItem()">Reset</button>
+          <span id="mmStatusMsg" style="font-size:12px;color:var(--tg);"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const ICONS = [
+    'ti-layout-dashboard','ti-book-2','ti-file-code','ti-database','ti-file-text','ti-scan',
+    'ti-chart-bar','ti-search','ti-gavel','ti-calendar','ti-scale','ti-upload','ti-tags',
+    'ti-shield-check','ti-world-upload','ti-adjustments','ti-history','ti-users','ti-menu-2',
+    'ti-settings','ti-mail-fast','ti-bell-ringing','ti-building','ti-shield','ti-user',
+    'ti-lock','ti-folder','ti-list-numbers','ti-file-plus','ti-check','ti-circle','ti-star'
+  ];
+
+  let allMenus = [];
+  let allGroups = [];
+  let rolesList = [];
+  let selectedId = null;
+  let selectedGroupId = null;
+
+  async function initMenuMgmt() {
+    renderIconGrid();
+    await loadAllData();
+    newMenuItem();
+  }
+
+  function renderIconGrid() {
+    document.getElementById('mmIconGrid').innerHTML = ICONS.map(ic => `
+      <button type="button" class="mm-icon-btn" data-icon="${ic}" title="${ic}" onclick="pickIcon('${ic}')">
+        <i class="ti ${ic}"></i>
+      </button>
+    `).join('');
+  }
+
+  function pickIcon(ic) {
+    document.getElementById('fIcon').value = ic;
+    syncIconPreview();
+  }
+
+  function syncIconPreview() {
+    const ic = document.getElementById('fIcon').value.trim() || 'ti-circle';
+    document.getElementById('iconPreview').innerHTML = `<i class="ti ${esc(ic)}"></i>`;
+    document.getElementById('iconCodeLabel').textContent = ic;
+    document.querySelectorAll('.mm-icon-btn').forEach(b => b.classList.toggle('active', b.dataset.icon === ic));
+  }
+
+  async function loadAllData() {
+    const [mRes, gRes] = await Promise.all([fetch('/api/v1/menus'), fetch('/api/v1/menus/groups')]);
+    allMenus = await mRes.json();
+    allGroups = await gRes.json();
+
+    if (allMenus.length > 0 && rolesList.length === 0) {
+      rolesList = allMenus[0].roleAccess.map(r => ({ roleId: r.roleId, roleCode: r.roleCode, roleName: r.roleName }));
+    }
+
+    const filterGrpSel = document.getElementById('mmFilterGroup');
+    const prevFilterGrp = filterGrpSel.value;
+    filterGrpSel.innerHTML = '<option value="">All Groups</option>' +
+      allGroups.map(g => `<option value="${esc(g.groupName)}">${esc(g.groupName)}</option>`).join('');
+    filterGrpSel.value = prevFilterGrp;
+
+    const itemGrpSel = document.getElementById('fGroup');
+    const prevItemGrp = itemGrpSel.value;
+    itemGrpSel.innerHTML = allGroups.map(g => `<option value="${esc(g.groupName)}" data-order="${g.groupOrder}">${esc(g.groupName)}</option>`).join('');
+    if (prevItemGrp) itemGrpSel.value = prevItemGrp;
+
+    const parentSel = document.getElementById('fParent');
+    const prevParent = parentSel.value;
+    parentSel.innerHTML = '<option value="">(Top-Level Menu Item)</option>' +
+      allMenus.filter(m => !m.parentScreenId && m.screenId !== selectedId)
+        .map(m => `<option value="${m.screenId}">${esc(m.screenGroup)} → ${esc(m.screenName)}</option>`).join('');
+    parentSel.value = prevParent;
+
+    renderTree();
+  }
+
+  function onGroupSelectChange() {
+    const sel = document.getElementById('fGroup');
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.dataset.order) {
+      document.getElementById('fGroupOrder').value = opt.dataset.order;
+    }
+  }
+
+  function renderTree() {
+    const q = document.getElementById('mmSearch').value.trim().toLowerCase();
+    const grpFilter = document.getElementById('mmFilterGroup').value;
+    const stFilter = document.getElementById('mmFilterStatus').value;
+
+    const filtered = allMenus.filter(m => {
+      if (grpFilter && m.screenGroup !== grpFilter) return false;
+      if (stFilter === 'active' && !m.isActive) return false;
+      if (stFilter === 'inactive' && m.isActive) return false;
+      if (q && !(m.screenName.toLowerCase().includes(q) || m.screenCode.toLowerCase().includes(q) || (m.routePath || '').toLowerCase().includes(q)))
+        return false;
+      return true;
+    });
+
+    document.getElementById('mmCount').textContent = `${allGroups.length} group(s) · ${filtered.length} item(s)`;
+    const tree = document.getElementById('mmTree');
+
+    const visibleGroups = allGroups.filter(g => !grpFilter || g.groupName === grpFilter);
+    if (visibleGroups.length === 0) {
+      tree.innerHTML = '<div style="text-align:center;color:var(--tm);padding:24px;">No groups found.</div>';
+      return;
+    }
+
+    let html = '';
+    for (let gi = 0; gi < visibleGroups.length; gi++) {
+      const g = visibleGroups[gi];
+      const items = filtered.filter(m => m.screenGroup.toLowerCase() === g.groupName.toLowerCase());
+      if ((q || stFilter) && items.length === 0) continue;
+
+      const tops = items.filter(x => !x.parentScreenId);
+      const childrenByParent = new Map();
+      for (const x of items.filter(i => i.parentScreenId)) {
+        if (!childrenByParent.has(x.parentScreenId)) childrenByParent.set(x.parentScreenId, []);
+        childrenByParent.get(x.parentScreenId).push(x);
+      }
+
+      const hiddenBadge = g.isActive ? '' : '<span class="badge b-r" style="margin-left:6px;">Hidden</span>';
+      html += `<div class="mm-group">
+        <div class="mm-group-hdr">
+          <span>${esc(g.groupName)} <span style="font-weight:400;opacity:.7;">(#${g.groupOrder})</span>${hiddenBadge}</span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button type="button" class="btn btn-xs" ${gi === 0 ? 'disabled' : ''} onclick="moveGroup('${g.menuGroupId}', -1)" title="Move Group Up"><i class="ti ti-arrow-up"></i></button>
+            <button type="button" class="btn btn-xs" ${gi === visibleGroups.length - 1 ? 'disabled' : ''} onclick="moveGroup('${g.menuGroupId}', 1)" title="Move Group Down"><i class="ti ti-arrow-down"></i></button>
+            <button type="button" class="btn btn-xs" onclick="selectGroup('${g.menuGroupId}')" title="Edit Group"><i class="ti ti-pencil"></i></button>
+          </div>
+        </div>`;
+
+      if (items.length === 0) {
+        html += '<div style="padding:10px 14px;font-size:12px;color:var(--tm);">No menu items in this group yet.</div>';
+      } else {
+        for (let i = 0; i < tops.length; i++) {
+          html += renderItemRow(tops[i], false, i, tops);
+          const kids = childrenByParent.get(tops[i].screenId) || [];
+          for (let k = 0; k < kids.length; k++) html += renderItemRow(kids[k], true, k, kids);
+        }
+        for (const x of items.filter(c => c.parentScreenId && !tops.some(t => t.screenId === c.parentScreenId))) {
+          html += renderItemRow(x, true, 0, [x]);
+        }
+      }
+      html += '</div>';
+    }
+    tree.innerHTML = html;
+  }
+
+  function renderItemRow(m, isChild, idx, siblings) {
+    const sel = m.screenId === selectedId ? 'selected' : '';
+    const ch = isChild ? 'child' : '';
+    const statusBadge = m.isActive ? '' : '<span class="badge b-r">Hidden</span>';
+    return `<div class="mm-item ${ch} ${sel}" onclick="selectMenu('${m.screenId}')">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+        <i class="ti ${esc(m.iconName || 'ti-circle')}" style="font-size:15px;color:var(--ta);"></i>
+        <div style="min-width:0;">
+          <div style="font-size:12.5px;font-weight:600;color:var(--tp);">${esc(m.screenName)} ${statusBadge}</div>
+          <div style="font-size:10.5px;color:var(--tm);"><code>${esc(m.screenCode)}</code> · ${esc(m.routePath || '#')}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;" onclick="event.stopPropagation()">
+        <button type="button" class="btn btn-xs" ${idx === 0 ? 'disabled' : ''} onclick="moveItem('${m.screenId}', -1)" title="Move Up"><i class="ti ti-arrow-up"></i></button>
+        <button type="button" class="btn btn-xs" ${idx === siblings.length - 1 ? 'disabled' : ''} onclick="moveItem('${m.screenId}', 1)" title="Move Down"><i class="ti ti-arrow-down"></i></button>
+      </div>
+    </div>`;
+  }
+
+  async function moveGroup(groupId, dir) {
+    const sorted = [...allGroups].sort((a, b) => a.groupOrder - b.groupOrder);
+    const idx = sorted.findIndex(g => g.menuGroupId === groupId);
+    const swapIdx = idx + dir;
+    if (swapIdx < 0 || swapIdx >= sorted.length) return;
+
+    const tmp = sorted[idx];
+    sorted[idx] = sorted[swapIdx];
+    sorted[swapIdx] = tmp;
+
+    const payload = sorted.map((g, i) => ({ menuGroupId: g.menuGroupId, groupOrder: (i + 1) * 10 }));
+    const res = await fetch('/api/v1/menus/groups/reorder', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      await loadAllData();
+      setTimeout(() => window.location.reload(), 300);
+    }
+  }
+
+  async function moveItem(screenId, dir) {
+    const item = allMenus.find(m => m.screenId === screenId);
+    if (!item) return;
+    const siblings = allMenus
+      .filter(m => m.screenGroup === item.screenGroup && (m.parentScreenId || null) === (item.parentScreenId || null))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    const idx = siblings.findIndex(s => s.screenId === screenId);
+    const swapIdx = idx + dir;
+    if (swapIdx < 0 || swapIdx >= siblings.length) return;
+
+    const tmp = siblings[idx];
+    siblings[idx] = siblings[swapIdx];
+    siblings[swapIdx] = tmp;
+
+    const payload = siblings.map((s, i) => ({
+      screenId: s.screenId,
+      screenGroup: s.screenGroup,
+      groupOrder: s.groupOrder,
+      sortOrder: (i + 1) * 10,
+      parentScreenId: s.parentScreenId
+    }));
+
+    const res = await fetch('/api/v1/menus/reorder', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      await loadAllData();
+      document.getElementById('mmStatusMsg').textContent = 'Order saved!';
+      setTimeout(() => window.location.reload(), 300);
+    }
+  }
+
+  function showGroupForm() {
+    document.getElementById('mmGroupCard').style.display = 'block';
+    document.getElementById('mmItemCard').style.display = 'none';
+  }
+
+  function showItemForm() {
+    document.getElementById('mmGroupCard').style.display = 'none';
+    document.getElementById('mmItemCard').style.display = 'block';
+  }
+
+  function newMenuGroup() {
+    selectedGroupId = null;
+    showGroupForm();
+    document.getElementById('mmGroupFormTitle').innerHTML = '<i class="ti ti-folder-plus"></i> New Menu Group';
+    document.getElementById('btnDeleteGroup').style.display = 'none';
+    document.getElementById('gName').value = '';
+    document.getElementById('gOrder').value = (allGroups.length + 1) * 10;
+    document.getElementById('gActive').checked = true;
+    document.getElementById('mmGroupStatusMsg').textContent = '';
+  }
+
+  function selectGroup(groupId) {
+    const g = allGroups.find(x => x.menuGroupId === groupId);
+    if (!g) return;
+    selectedGroupId = groupId;
+    showGroupForm();
+    document.getElementById('mmGroupFormTitle').innerHTML = `<i class="ti ti-pencil"></i> Edit Group: ${esc(g.groupName)}`;
+    document.getElementById('btnDeleteGroup').style.display = 'inline-flex';
+    document.getElementById('gName').value = g.groupName;
+    document.getElementById('gOrder').value = g.groupOrder;
+    document.getElementById('gActive').checked = g.isActive;
+    document.getElementById('mmGroupStatusMsg').textContent = '';
+  }
+
+  async function saveGroup() {
+    const payload = {
+      groupName: document.getElementById('gName').value.trim(),
+      groupOrder: parseInt(document.getElementById('gOrder').value || '100', 10),
+      isActive: document.getElementById('gActive').checked
+    };
+    if (!payload.groupName) return alert('Group Name is required.');
+
+    const url = selectedGroupId ? `/api/v1/menus/groups/${selectedGroupId}` : '/api/v1/menus/groups';
+    const method = selectedGroupId ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Save group failed.');
+
+    await loadAllData();
+    document.getElementById('mmGroupStatusMsg').textContent = 'Group saved!';
+    setTimeout(() => window.location.reload(), 400);
+  }
+
+  async function deleteGroup() {
+    if (!selectedGroupId || !confirm('Delete this empty menu group?')) return;
+    const res = await fetch(`/api/v1/menus/groups/${selectedGroupId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Delete group failed.');
+    await loadAllData();
+    newMenuItem();
+  }
+
+  function selectMenu(id) {
+    const m = allMenus.find(x => x.screenId === id);
+    if (!m) return;
+    selectedId = id;
+    showItemForm();
+    document.getElementById('mmFormTitle').innerHTML = `<i class="ti ti-edit"></i> Edit: ${esc(m.screenName)}`;
+    document.getElementById('btnDeleteMenu').style.display = 'inline-flex';
+    document.getElementById('fName').value = m.screenName;
+    document.getElementById('fCode').value = m.screenCode;
+    document.getElementById('fGroup').value = m.screenGroup;
+    document.getElementById('fGroupOrder').value = m.groupOrder;
+    document.getElementById('fSortOrder').value = m.sortOrder;
+    document.getElementById('fRoute').value = m.routePath || '';
+    document.getElementById('fDesc').value = m.description || '';
+    document.getElementById('fActive').checked = m.isActive;
+    document.getElementById('fIcon').value = m.iconName || 'ti-circle';
+    syncIconPreview();
+
+    const parentSel = document.getElementById('fParent');
+    parentSel.innerHTML = '<option value="">(Top-Level Menu Item)</option>' +
+      allMenus.filter(x => !x.parentScreenId && x.screenId !== selectedId)
+        .map(x => `<option value="${x.screenId}">${esc(x.screenGroup)} → ${esc(x.screenName)}</option>`).join('');
+    parentSel.value = m.parentScreenId || '';
+
+    renderRoleAccess(m.roleAccess);
+    renderTree();
+    document.getElementById('mmStatusMsg').textContent = '';
+  }
+
+  function newMenuItem() {
+    selectedId = null;
+    showItemForm();
+    document.getElementById('mmFormTitle').innerHTML = '<i class="ti ti-plus"></i> New Menu Item';
+    document.getElementById('btnDeleteMenu').style.display = 'none';
+    document.getElementById('fName').value = '';
+    document.getElementById('fCode').value = '';
+    if (allGroups.length > 0) {
+      document.getElementById('fGroup').value = allGroups[0].groupName;
+      document.getElementById('fGroupOrder').value = allGroups[0].groupOrder;
+    }
+    document.getElementById('fSortOrder').value = 50;
+    document.getElementById('fRoute').value = '';
+    document.getElementById('fDesc').value = '';
+    document.getElementById('fActive').checked = true;
+    document.getElementById('fParent').value = '';
+    document.getElementById('fIcon').value = 'ti-circle';
+    syncIconPreview();
+
+    const defaults = rolesList.map(r => ({
+      roleId: r.roleId,
+      roleCode: r.roleCode,
+      roleName: r.roleName,
+      permLevel: r.roleCode === 'admin' ? 'admin' : 'view'
+    }));
+    renderRoleAccess(defaults);
+    renderTree();
+    document.getElementById('mmStatusMsg').textContent = '';
+  }
+
+  function renderRoleAccess(list) {
+    const levels = ['none', 'view', 'edit', 'approve', 'admin'];
+    document.getElementById('mmRoleBody').innerHTML = (list || []).map(r => `
+      <tr>
+        <td><strong>${esc(r.roleName)}</strong> <span style="font-size:11px;color:var(--tm);">(${esc(r.roleCode)})</span></td>
+        <td>
+          <select class="inp mm-role-perm" data-role-id="${r.roleId}">
+            ${levels.map(l => `<option value="${l}" ${l === (r.permLevel || 'none').toLowerCase() ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function saveMenu() {
+    const rolePerms = [...document.querySelectorAll('.mm-role-perm')].map(el => ({
+      roleId: el.dataset.roleId,
+      permLevel: el.value
+    }));
+
+    const payload = {
+      screenName: document.getElementById('fName').value.trim(),
+      screenCode: document.getElementById('fCode').value.trim(),
+      screenGroup: document.getElementById('fGroup').value.trim(),
+      groupOrder: parseInt(document.getElementById('fGroupOrder').value || '100', 10),
+      sortOrder: parseInt(document.getElementById('fSortOrder').value || '100', 10),
+      routePath: document.getElementById('fRoute').value.trim() || '#',
+      parentScreenId: document.getElementById('fParent').value || null,
+      iconName: document.getElementById('fIcon').value.trim() || 'ti-circle',
+      description: document.getElementById('fDesc').value.trim(),
+      isActive: document.getElementById('fActive').checked,
+      rolePermissions: rolePerms
+    };
+
+    if (!payload.screenName || !payload.screenCode) {
+      return alert('Menu Name and Screen Code are required.');
+    }
+
+    const url = selectedId ? `/api/v1/menus/${selectedId}` : '/api/v1/menus';
+    const method = selectedId ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Save failed.');
+
+    const savedId = selectedId || data.screenId;
+    await loadAllData();
+    selectMenu(savedId);
+    document.getElementById('mmStatusMsg').textContent = 'Saved! Reloading sidebar...';
+    setTimeout(() => window.location.reload(), 500);
+  }
+
+  async function deleteMenu() {
+    if (!selectedId || !confirm('Delete this menu item and its role/user permissions?')) return;
+    const res = await fetch(`/api/v1/menus/${selectedId}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const err = await res.json();
+      return alert(err.message || 'Delete failed.');
+    }
+    await loadAllData();
+    newMenuItem();
+    setTimeout(() => window.location.reload(), 400);
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  document.getElementById('mmSearch').addEventListener('input', renderTree);
+  document.getElementById('mmFilterGroup').addEventListener('change', renderTree);
+  document.getElementById('mmFilterStatus').addEventListener('change', renderTree);
+  initMenuMgmt();
+</script>
+}

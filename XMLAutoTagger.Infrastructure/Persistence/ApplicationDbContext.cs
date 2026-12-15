@@ -31,6 +31,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         public DbSet<Role> Roles => Set<Role>();
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<Screen> Screens => Set<Screen>();
+        public DbSet<MenuGroup> MenuGroups => Set<MenuGroup>();
         public DbSet<RoleScreenPermission> RoleScreenPermissions => Set<RoleScreenPermission>();
         public DbSet<UserScreenOverride> UserScreenOverrides => Set<UserScreenOverride>();
         public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
