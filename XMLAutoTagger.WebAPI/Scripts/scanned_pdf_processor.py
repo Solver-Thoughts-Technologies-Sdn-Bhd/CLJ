@@ -54,6 +54,8 @@ def render_page_bgr(page, target_w=None, target_h=None, scale=1.5):
 def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en", dual_col=False):
     from paddleocr import PaddleOCR
 
+    lang_norm = (lang or "en").lower()
+    is_multi = lang_norm == "multi"
     paddle_lang = {
         "ar": "ar",
         "zh": "ch",
@@ -61,32 +63,28 @@ def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en", dual_col=False):
         "ms": "en",
         "en": "en",
         "multi": "ch",
-    }.get((lang or "en").lower(), "en")
+    }.get(lang_norm, "en")
 
-    ocr = PaddleOCR(
-        lang=paddle_lang,
-        use_doc_orientation_classify=False,
-        use_doc_unwarping=False,
-        use_textline_orientation=False,
-        enable_mkldnn=False,
-        cpu_threads=4,
-    )
+    def make_ocr(code):
+        return PaddleOCR(
+            lang=code,
+            use_doc_orientation_classify=False,
+            use_doc_unwarping=False,
+            use_textline_orientation=False,
+            enable_mkldnn=False,
+            cpu_threads=4,
+        )
+
+    ocr = make_ocr(paddle_lang)
+    ocr_ar = make_ocr("ar") if is_multi else None
 
     temp_dir = Path("D:/temp")
     temp_dir.mkdir(parents=True, exist_ok=True)
     pages_data = []
 
-    def ocr_pil_slice(pil_slice, suffix, x_offset=0):
+    def parse_paddle_results(results, x_offset=0):
         slice_lines = []
         slice_words = []
-        tmp_img = temp_dir / f"scan_paddle_{suffix}_{os.getpid()}.jpg"
-        pil_slice.save(str(tmp_img), "JPEG")
-        results = ocr.predict(input=str(tmp_img))
-        try:
-            tmp_img.unlink()
-        except Exception:
-            pass
-
         for res in results:
             data = getattr(res, "json", None)
             if callable(data):
@@ -112,6 +110,31 @@ def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en", dual_col=False):
                         "X1": min(xs), "Y1": min(ys),
                         "X2": max(xs), "Y2": max(ys),
                     })
+        return slice_lines, slice_words
+
+    def ocr_pil_slice(pil_slice, suffix, x_offset=0):
+        tmp_img = temp_dir / f"scan_paddle_{suffix}_{os.getpid()}.jpg"
+        pil_slice.save(str(tmp_img), "JPEG")
+        try:
+            results = ocr.predict(input=str(tmp_img))
+            slice_lines, slice_words = parse_paddle_results(results, x_offset)
+            if ocr_ar is not None:
+                ar_results = ocr_ar.predict(input=str(tmp_img))
+                ar_lines, ar_words = parse_paddle_results(ar_results, x_offset)
+                # Keep Arabic-script lines detected by the dedicated Arabic model
+                existing_boxes = [(w["Y1"], w["Y2"]) for w in slice_words]
+                for i_ar, ln in enumerate(ar_lines):
+                    if re.search(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]", ln):
+                        slice_lines.append(ln)
+                        if i_ar < len(ar_words):
+                            w_ar = ar_words[i_ar]
+                            if not any(abs(w_ar["Y1"] - y1) <= 8 for y1, _ in existing_boxes):
+                                slice_words.append(w_ar)
+        finally:
+            try:
+                tmp_img.unlink()
+            except Exception:
+                pass
         return slice_lines, slice_words
 
     for p_idx in range(len(pdf)):
@@ -217,6 +240,65 @@ def words_in_box(words, box, pad=4):
     return " ".join(w["Text"] for w in matched).strip()
 
 
+def detect_borderless_tables(words, page_w):
+    """Fallback detector for borderless scanned tables aligned into >= 2 vertical columns."""
+    if not words or page_w <= 0:
+        return []
+
+    sorted_w = sorted(words, key=lambda w: (w["Y1"], w["X1"]))
+    rows = []
+    cur = [sorted_w[0]]
+    for w in sorted_w[1:]:
+        if abs(w["Y1"] - cur[-1]["Y1"]) <= 10:
+            cur.append(w)
+        else:
+            cur.sort(key=lambda x: x["X1"])
+            rows.append(cur)
+            cur = [w]
+    if cur:
+        cur.sort(key=lambda x: x["X1"])
+        rows.append(cur)
+
+    col_gap = max(24.0, page_w * 0.035)
+    row_cells_list = []
+    for r in rows:
+        cells = [[r[0]]]
+        for w in r[1:]:
+            if w["X1"] - cells[-1][-1]["X2"] >= col_gap:
+                cells.append([w])
+            else:
+                cells[-1].append(w)
+        row_cells_list.append(cells)
+
+    tables_html = []
+    i = 0
+    while i < len(row_cells_list):
+        if len(row_cells_list[i]) >= 2:
+            j = i
+            col_counts = []
+            while j < len(row_cells_list) and len(row_cells_list[j]) >= 2:
+                col_counts.append(len(row_cells_list[j]))
+                j += 1
+            if (j - i) >= 3:
+                max_cols = max(col_counts)
+                lines = ['<table border="1" cellspacing="0" cellpadding="4">']
+                for r_idx in range(i, j):
+                    tag = "th" if r_idx == i else "td"
+                    lines.append("  <tr>")
+                    cells = row_cells_list[r_idx]
+                    for c_idx in range(max_cols):
+                        txt = " ".join(w["Text"] for w in cells[c_idx]) if c_idx < len(cells) else ""
+                        lines.append(f"    <{tag}>{clean_xml_text(txt)}</{tag}>")
+                    lines.append("  </tr>")
+                lines.append("</table>")
+                tables_html.append("\n".join(lines))
+            i = j
+        else:
+            i += 1
+
+    return tables_html
+
+
 def table_to_html(table, words):
     lines = ['<table border="1" cellspacing="0" cellpadding="4">']
     for r_idx, row in enumerate(table["rows"]):
@@ -289,6 +371,32 @@ def find_column_gutter(words, page_w):
     return (best_b + 0.5) / bins * page_w
 
 
+def looks_like_dual_column(words, page_w):
+    """Returns True when words form two distinct Left & Right columns around a center gutter."""
+    if not words or page_w <= 0 or len(words) < 12:
+        return False
+    mid = find_column_gutter(words, page_w)
+    margin = page_w * 0.03
+    left_words = [w for w in words if w["X2"] < mid - margin * 0.3]
+    right_words = [w for w in words if w["X1"] > mid + margin * 0.3]
+    crossing = [w for w in words if w["X1"] < mid - 4 and w["X2"] > mid + 4]
+    if len(left_words) < 6 or len(right_words) < 6:
+        return False
+    if len(crossing) / max(1, len(words)) > 0.12:
+        return False
+    return True
+
+
+def should_split_dual_column(page_data, dual_col_mode):
+    if not page_data.get("Words"):
+        return False
+    if dual_col_mode == "true":
+        return True
+    if dual_col_mode == "false":
+        return False
+    return looks_like_dual_column(page_data["Words"], page_data["Width"])
+
+
 def split_dual_column_lines(words, page_w):
     """Splits words into Left column then Right column for bilingual scanned pages."""
     mid = find_column_gutter(words, page_w)
@@ -316,7 +424,7 @@ def split_dual_column_lines(words, page_w):
     return group_lines(left_words), group_lines(right_words)
 
 
-def extract_form_xml(pages_data, root_tag, pdf=None):
+def extract_form_xml(pages_data, root_tag, pdf=None, dual_col_mode="false"):
     xml = [f"<{root_tag}>", '  <TYPE>SCANNED_FORM</TYPE>']
     form_count = 0
     table_count = 0
@@ -324,9 +432,14 @@ def extract_form_xml(pages_data, root_tag, pdf=None):
 
     for p in pages_data:
         pnum = p["PageNumber"]
-        lines = p["Lines"]
+        if should_split_dual_column(p, dual_col_mode):
+            l_lines, r_lines = split_dual_column_lines(p["Words"], p["Width"])
+            lines = l_lines + r_lines
+        else:
+            lines = p["Lines"]
         fields = []
         checkboxes = []
+        signatures = []
         body_lines = []
 
         for l in lines:
@@ -335,6 +448,11 @@ def extract_form_xml(pages_data, root_tag, pdf=None):
             if cb_m:
                 checked = "true" if any(ch in cb_m.group(1) for ch in ("x", "X", "✓", "✔", "☑", "■")) else "false"
                 checkboxes.append((checked, cb_m.group(2).strip()))
+                continue
+
+            # Signature / official stamp blocks
+            if re.search(r"(\b(Tandatangan|Signature|Cop\s*Rasmi|Official\s*Stamp|Disahkan\s*oleh|Witness)\b|التوقيع|签名|签章)", l, re.IGNORECASE):
+                signatures.append(l)
                 continue
 
             # Key : Value or Key ： Value (supports Latin, Malay, Arabic, Chinese)
@@ -360,8 +478,12 @@ def extract_form_xml(pages_data, root_tag, pdf=None):
             for t in detect_table_grids(bgr):
                 page_tables.append(table_to_html(t, p["Words"]))
                 table_count += 1
+        if not page_tables and p.get("Words"):
+            for html_tbl in detect_borderless_tables(p["Words"], p["Width"]):
+                page_tables.append(html_tbl)
+                table_count += 1
 
-        if is_form_header or fields or checkboxes or page_tables:
+        if is_form_header or fields or checkboxes or signatures or page_tables:
             form_count += 1
 
         xml.append(f'  <PAGE number="{pnum}">')
@@ -377,6 +499,8 @@ def extract_form_xml(pages_data, root_tag, pdf=None):
             xml.append(f'      <FIELD label="{clean_xml_text(lbl)}">{clean_xml_text(val)}</FIELD>')
         for chk, lbl in checkboxes:
             xml.append(f'      <CHECKBOX checked="{chk}">{clean_xml_text(lbl)}</CHECKBOX>')
+        for sig in signatures:
+            xml.append(f"      <SIGNATURE>{clean_xml_text(sig)}</SIGNATURE>")
         for l in body_lines[3:]:
             xml.append(f"      <p>{clean_xml_text(l)}</p>")
         xml.append("    </FORM>")
@@ -437,7 +561,9 @@ def main():
     output_dir = Path(sys.argv[2]).resolve()
     scan_type = sys.argv[3].lower()
     mode = sys.argv[4].lower()
-    dual_col = sys.argv[5].lower() == "true"
+    dual_col_arg = sys.argv[5].lower()
+    dual_col_mode = dual_col_arg if dual_col_arg in ("true", "false", "auto") else "false"
+    dual_col = dual_col_mode == "true"
     ocr_json_path = sys.argv[6] if len(sys.argv) > 6 and sys.argv[6].lower() != "none" else ""
     language = sys.argv[7].lower() if len(sys.argv) > 7 else "en"
 
@@ -486,12 +612,16 @@ def main():
                 html_tbl = table_to_html(t, p["Words"])
                 page_tables.append(html_tbl)
                 total_tables += 1
+            if not page_tables and p.get("Words"):
+                for html_tbl in detect_borderless_tables(p["Words"], p["Width"]):
+                    page_tables.append(html_tbl)
+                    total_tables += 1
             tables_html_per_page[str(pnum)] = page_tables
 
             xml_lines.append(f'  <PAGE number="{pnum}">')
             for html_tbl in page_tables:
                 xml_lines.append(html_tbl)
-            if dual_col and p["Words"]:
+            if should_split_dual_column(p, dual_col_mode):
                 left_lines, right_lines = split_dual_column_lines(p["Words"], p["Width"])
                 xml_lines.append("    <LEFT_SECTION>")
                 for l in left_lines:
@@ -510,7 +640,7 @@ def main():
         xml_content = "\n".join(xml_lines)
 
     elif detected_type == "forms":
-        xml_content, total_forms, total_tables, page_stats = extract_form_xml(pages_data, root_tag, pdf=pdf)
+        xml_content, total_forms, total_tables, page_stats = extract_form_xml(pages_data, root_tag, pdf=pdf, dual_col_mode=dual_col_mode)
 
     elif detected_type == "images":
         xml_lines = [f"<{root_tag}>", "  <TYPE>SCANNED_WITH_IMAGES</TYPE>"]
@@ -535,7 +665,7 @@ def main():
                 })
                 xml_lines.append(f'    <p align="center"><img src="cases/{fname}" width="650" border="0" /></p>')
 
-            if dual_col and p["Words"]:
+            if should_split_dual_column(p, dual_col_mode):
                 left_lines, right_lines = split_dual_column_lines(p["Words"], p["Width"])
                 xml_lines.append("    <LEFT_SECTION>")
                 for l in left_lines:
@@ -561,7 +691,7 @@ def main():
         for p in pages_data:
             pnum = p["PageNumber"]
             xml_lines.append(f'  <PAGE number="{pnum}">')
-            if dual_col and p["Words"]:
+            if should_split_dual_column(p, dual_col_mode):
                 left_lines, right_lines = split_dual_column_lines(p["Words"], p["Width"])
                 xml_lines.append("    <LEFT_SECTION>")
                 for l in left_lines:

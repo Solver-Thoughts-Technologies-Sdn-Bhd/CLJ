@@ -361,12 +361,24 @@
         </div>
 
         <input type="hidden" name="language" value="auto" />
-        <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:8px 10px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:8px 10px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;margin-bottom:10px;">
           <i class="ti ti-language" style="color:var(--a);font-size:16px;"></i>
           <div>
             <strong>Auto Language Finder</strong>
             <div style="font-size:11px;color:var(--ts);">Automatically detects English, Bahasa Malaysia, Arabic (العربية), and Chinese (中文).</div>
           </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;padding:8px 10px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;">
+          <div>
+            <strong><i class="ti ti-columns-2" style="color:var(--a);"></i> Column Layout</strong>
+            <div style="font-size:11px;color:var(--ts);">Splits bilingual Left &amp; Right sections automatically or on demand.</div>
+          </div>
+          <select name="columnMode" class="form-select" style="width:auto;min-width:170px;font-size:12px;">
+            <option value="auto" selected>Auto-Detect Columns</option>
+            <option value="dual">Force Left &amp; Right Split</option>
+            <option value="single">Single Column</option>
+          </select>
         </div>
       </div>
     </div>

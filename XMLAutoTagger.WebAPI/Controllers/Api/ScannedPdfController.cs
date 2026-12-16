@@ -37,8 +37,11 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
             [FromForm] string scanType = ScannedPdfTypes.Auto,
             [FromForm] string modelType = "instant",
             [FromForm] string language = "auto",
-            [FromForm] bool dualColumn = false)
+            [FromForm] bool dualColumn = false,
+            [FromForm] string columnMode = "auto")
         {
+            if (columnMode.Equals("dual", StringComparison.OrdinalIgnoreCase))
+                dualColumn = true;
             if (!await _permissionService.CanCurrentUserEditScreenAsync("ocr_scanned"))
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "Access denied: You do not have edit permission for Scanned PDF OCR." });

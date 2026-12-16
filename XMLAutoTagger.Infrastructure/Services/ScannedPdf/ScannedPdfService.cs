@@ -127,7 +127,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 if (mode == "tesseract")
                 {
                     bool isAutoLang = effectiveLanguage.Equals("auto", StringComparison.OrdinalIgnoreCase);
-                    string tessLang = isAutoLang ? "eng+msa+ara+chi_sim" : ResolveTesseractLanguages(effectiveLanguage);
+                    string tessLang = isAutoLang ? "eng+msa+ara+chi_sim+chi_tra" : ResolveTesseractLanguages(effectiveLanguage);
                     var pagesData = new List<OcrPageData>();
                     using (var docReader = DocLib.Instance.GetDocReader(tempPdfPath, new PageDimensions(1.5)))
                     {
@@ -173,7 +173,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                         {
                             using var pageReader = docReader.GetPageReader(i);
                             byte[] bmp = ConvertBgraToBmp(pageReader.GetImage(), pageReader.GetPageWidth(), pageReader.GetPageHeight());
-                            var probe = _ocrService.ExtractStructuredFromBmp(bmp, i + 1, pageReader.GetPageWidth(), pageReader.GetPageHeight(), "eng+msa+ara+chi_sim");
+                            var probe = _ocrService.ExtractStructuredFromBmp(bmp, i + 1, pageReader.GetPageWidth(), pageReader.GetPageHeight(), "eng+msa+ara+chi_sim+chi_tra");
                             probeTexts.AddRange(probe.Lines);
                         }
                         effectiveLanguage = DetectLanguageFromText(string.Join("\n", probeTexts));
@@ -201,7 +201,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 startInfo.ArgumentList.Add(_outputDirectory);
                 startInfo.ArgumentList.Add(scanType);
                 startInfo.ArgumentList.Add(mode);
-                startInfo.ArgumentList.Add(dualColumn ? "true" : "false");
+                startInfo.ArgumentList.Add(dualColumn ? "true" : "auto");
                 startInfo.ArgumentList.Add(tempOcrJson ?? "none");
                 startInfo.ArgumentList.Add(effectiveLanguage);
 
