@@ -1,0 +1,176 @@
+@page "/Subsidiary/RecordDetail/{id:guid}"
+@model XMLAutoTagger.WebAPI.Pages.Subsidiary.RecordDetailModel
+@{
+    ViewData["Title"] = "Subsidiary Editor";
+    ViewData["PageHeading"] = "PU(A) / PU(B) Editor & Forms";
+    ViewData["PageSubtitle"] = "Edit metadata, sections, inspect schedules/tables, and download XML or original PDF";
+    ViewData["ActivePage"] = "SubsidiaryRecords";
+}
+
+<div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a href="/Subsidiary/Records" class="btn btn-sm"><i class="ti ti-arrow-left"></i> Back to Subsidiary Records</a>
+    <span id="subHdrBadge" class="badge">Loading...</span>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="/api/v1/subsidiary-records/@Model.Id/pdf" class="btn btn-sm"><i class="ti ti-file-type-pdf"></i> Original PDF</a>
+    <a href="/api/v1/subsidiary-records/@Model.Id/xml" class="btn btn-sm btn-accent"><i class="ti ti-code"></i> Regenerate XML</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr" style="gap:8px;justify-content:flex-start;">
+    <button type="button" class="btn btn-sm btn-accent tab-btn" data-tab="meta">1. Metadata</button>
+    <button type="button" class="btn btn-sm tab-btn" data-tab="sections">2. Sections</button>
+    <button type="button" class="btn btn-sm tab-btn" data-tab="schedules">3. Schedules &amp; Tables</button>
+    <button type="button" class="btn btn-sm tab-btn" data-tab="files">4. Uploaded PDF</button>
+  </div>
+
+  <div id="tab-meta" class="card-body tab-pane">
+    <div class="g3" style="margin-bottom:12px;">
+      <div><label class="lbl">Number</label><input id="mNumber" class="inp" /></div>
+      <div style="grid-column:span 2;"><label class="lbl">Title</label><input id="mTitle" class="inp" /></div>
+      <div><label class="lbl">Language</label><select id="mLang" class="inp"><option value="ENGLISH">ENGLISH</option><option value="MALAY">MALAY</option></select></div>
+      <div><label class="lbl">Type</label><input id="mType" class="inp" placeholder="ORD / RUL / REG" /></div>
+      <div><label class="lbl">Status</label><select id="mStatus" class="inp"></select></div>
+      <div><label class="lbl">Principal Act No</label><input id="mPNo" class="inp" /></div>
+      <div style="grid-column:span 2;"><label class="lbl">Principal Act Title</label><input id="mPTitle" class="inp" /></div>
+      <div><label class="lbl">Gazette Date</label><input id="mGaz" type="date" class="inp" /></div>
+      <div><label class="lbl">In Force From</label><input id="mInForce" type="date" class="inp" /></div>
+      <div><label class="lbl">Version Label</label><input id="mVerLabel" class="inp" /></div>
+    </div>
+    <button type="button" class="btn btn-sm btn-accent" onclick="saveMeta()"><i class="ti ti-device-floppy"></i> Save Metadata</button>
+    <span id="metaMsg" style="font-size:12px;color:var(--tg);margin-left:8px;"></span>
+  </div>
+
+  <div id="tab-sections" class="card-body tab-pane" style="display:none;">
+    <div style="display:grid;grid-template-columns:300px 1fr;gap:16px;">
+      <div id="secList" style="border:.5px solid var(--bd);border-radius:8px;max-height:460px;overflow-y:auto;padding:8px;"></div>
+      <div>
+        <div id="secEmpty" style="color:var(--tm);font-size:13px;">Select a section on the left to edit.</div>
+        <div id="secEditor" style="display:none;">
+          <div class="g2" style="margin-bottom:10px;">
+            <div><label class="lbl">Section No</label><input id="eSNo" class="inp" /></div>
+            <div><label class="lbl">Section Title</label><input id="eSTitle" class="inp" /></div>
+          </div>
+          <label class="lbl">Paragraphs (one per line)</label>
+          <textarea id="eSParas" class="inp" rows="10" style="margin-bottom:10px;"></textarea>
+          <button type="button" class="btn btn-sm btn-accent" onclick="saveSection()">Save Section</button>
+          <span id="secMsg" style="font-size:12px;color:var(--tg);margin-left:8px;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-schedules" class="card-body tab-pane" style="display:none;">
+    <div id="schList" style="font-size:13px;"></div>
+  </div>
+
+  <div id="tab-files" class="card-body tab-pane" style="display:none;">
+    <div id="fileInfo" style="font-size:13px;line-height:1.8;"></div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const subId = '@Model.Id';
+  let det = null, activeSecId = null;
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('btn-accent'));
+      btn.classList.add('btn-accent');
+      document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
+      document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
+    });
+  });
+
+  async function init() {
+    const [lk, d] = await Promise.all([
+      (await fetch('/api/legislation-records/lookups')).json(),
+      (await fetch(`/api/v1/subsidiary-records/${subId}`)).json()
+    ]);
+    det = d;
+    document.getElementById('subHdrBadge').textContent = `${d.puKind} · ${d.number || ''} · v${d.versionNumber}`;
+    document.getElementById('mStatus').innerHTML = lk.extractionStatuses.map(s => `<option value="${s.statusCode}">${s.displayName}</option>`).join('');
+
+    document.getElementById('mNumber').value = d.number || '';
+    document.getElementById('mTitle').value = d.title || '';
+    document.getElementById('mLang').value = (d.language || 'ENGLISH').toUpperCase();
+    document.getElementById('mType').value = d.legislationType || '';
+    document.getElementById('mStatus').value = d.documentFile?.extractionStatusCode || 'EXTRACTED';
+    document.getElementById('mPNo').value = d.principalActNo || '';
+    document.getElementById('mPTitle').value = d.principalActTitle || '';
+    document.getElementById('mGaz').value = d.gazetteDate ? d.gazetteDate.substring(0, 10) : '';
+    document.getElementById('mInForce').value = d.inForceFrom ? d.inForceFrom.substring(0, 10) : '';
+    document.getElementById('mVerLabel').value = d.versionLabel || '';
+
+    document.getElementById('secList').innerHTML = d.sections.map(s =>
+      `<div style="padding:5px 8px;cursor:pointer;font-size:12px;" onclick="pickSec('${s.subsidiarySectionId}')"><strong>${esc(s.sectionNo || '')}</strong> ${esc(s.sectionTitle || '')}</div>`
+    ).join('') || '<div style="color:var(--tm);font-size:12px;">No sections.</div>';
+
+    document.getElementById('schList').innerHTML = d.schedules.map(sc =>
+      `<div style="border:.5px solid var(--bd);border-radius:8px;padding:10px;margin-bottom:10px;">
+        <strong>${esc(sc.scheduleType)} ${esc(sc.scheduleLabel || '')}</strong> — ${esc(sc.scheduleTitle || '')}
+        <div style="font-size:12px;color:var(--tm);margin-top:4px;">Tables extracted: ${sc.tables.length}</div>
+      </div>`
+    ).join('') || '<div style="color:var(--tm);">No schedules stored.</div>';
+
+    const f = d.documentFile;
+    document.getElementById('fileInfo').innerHTML = f ? `
+      <div><strong>File:</strong> ${esc(f.originalFileName)}</div>
+      <div><strong>Storage Key:</strong> <code>${esc(f.storageKey)}</code></div>
+      <div><strong>Status:</strong> ${esc(f.extractionStatusName)}</div>
+      <div><strong>Size:</strong> ${(f.byteCount || 0).toLocaleString()} bytes</div>
+      <div><strong>SHA-256:</strong> <code>${esc(f.sha256Hex || '')}</code></div>
+      <div><strong>Uploaded By:</strong> ${esc(d.createdByName || 'System')}</div>
+    ` : '<div style="color:var(--tm);">No PDF file recorded.</div>';
+  }
+
+  async function saveMeta() {
+    const res = await fetch(`/api/v1/subsidiary-records/${subId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        number: document.getElementById('mNumber').value,
+        title: document.getElementById('mTitle').value,
+        language: document.getElementById('mLang').value,
+        legislationType: document.getElementById('mType').value,
+        extractionStatusCode: document.getElementById('mStatus').value,
+        principalActNo: document.getElementById('mPNo').value,
+        principalActTitle: document.getElementById('mPTitle').value,
+        gazetteDate: document.getElementById('mGaz').value || null,
+        inForceFrom: document.getElementById('mInForce').value || null,
+        versionLabel: document.getElementById('mVerLabel').value,
+        country: 'MALAYSIA'
+      })
+    });
+    document.getElementById('metaMsg').textContent = res.ok ? 'Saved!' : 'Error';
+  }
+
+  function pickSec(id) {
+    activeSecId = id;
+    const s = det.sections.find(x => x.subsidiarySectionId === id);
+    if (!s) return;
+    document.getElementById('secEmpty').style.display = 'none';
+    document.getElementById('secEditor').style.display = 'block';
+    document.getElementById('eSNo').value = s.sectionNo || '';
+    document.getElementById('eSTitle').value = s.sectionTitle || '';
+    document.getElementById('eSParas').value = s.paragraphs.map(p => p.content).join('\n\n');
+  }
+
+  async function saveSection() {
+    if (!activeSecId) return;
+    const paras = document.getElementById('eSParas').value.split(/\n{2,}|\r?\n/).map(s => s.trim()).filter(Boolean);
+    const res = await fetch(`/api/v1/subsidiary-records/${subId}/sections/${activeSecId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sectionNo: document.getElementById('eSNo').value, sectionTitle: document.getElementById('eSTitle').value, paragraphs: paras })
+    });
+    document.getElementById('secMsg').textContent = res.ok ? 'Saved!' : 'Error';
+  }
+
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  init();
+</script>
+}

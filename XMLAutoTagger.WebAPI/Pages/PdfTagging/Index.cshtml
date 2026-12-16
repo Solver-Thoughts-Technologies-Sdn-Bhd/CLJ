@@ -129,6 +129,132 @@
     justify-content: space-between;
     align-items: center;
   }
+  /* HTML Paper Preview (matches ArticleExtractor style) */
+  .gt-html-paper {
+    background: #fff;
+    color: #111;
+    max-width: 860px;
+    margin: 0 auto 22px;
+    padding: 36px 44px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .gt-html-paper h1 {
+    font-family: var(--font);
+    font-size: 18px;
+    font-weight: 700;
+    text-transform: uppercase;
+    text-align: center;
+    letter-spacing: .03em;
+    margin: 10px 0 18px;
+    color: #111;
+  }
+  .gt-html-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #e5e7eb;
+    font-family: var(--font);
+    font-size: 11px;
+    color: #4b5563;
+  }
+  .gt-html-meta span {
+    background: #f3f4f6;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #e5e7eb;
+  }
+  .gt-html-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px 0 14px;
+    color: #6b7280;
+    font-size: 11px;
+    font-family: var(--font);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .gt-html-divider::before, .gt-html-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e5e7eb;
+  }
+  .gt-html-paper p {
+    margin-bottom: 10px;
+    text-align: justify;
+  }
+  .gt-html-paper blockquote {
+    margin: 6px 0 12px 26px;
+    padding-left: 12px;
+    border-left: 2px solid #e5e7eb;
+  }
+  .gt-html-sec {
+    margin-bottom: 16px;
+  }
+  .gt-html-part-title {
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    margin: 22px 0 12px;
+    color: #1f2937;
+    text-transform: uppercase;
+  }
+  .gt-html-paper table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-family: var(--font);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .gt-html-paper th, .gt-html-paper td {
+    border: 1px solid #d1d5db;
+    padding: 6px 9px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .gt-html-paper th {
+    background: #f3f4f6;
+    font-weight: 600;
+  }
+  .gt-html-notes {
+    margin-top: 20px;
+    padding: 12px 16px;
+    background: #f9fafb;
+    border-left: 3px solid #9ca3af;
+    font-size: 12.5px;
+    color: #374151;
+  }
+  .gt-split-pills {
+    display: inline-flex;
+    border: 1px solid var(--bd);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .gt-split-pill {
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--sf);
+    color: var(--ts);
+    border: none;
+    cursor: pointer;
+  }
+  .gt-split-pill.active {
+    background: var(--ta);
+    color: #fff;
+  }
   .loading-state {
     display: none;
     margin-top: 22px;
@@ -391,12 +517,17 @@
 
   <div class="sc-tabs">
     <div class="sc-tab active" onclick="switchGtTab('tabGtXml', this)"><i class="ti ti-code"></i> XML View</div>
+    <div class="sc-tab" onclick="switchGtTab('tabGtHtml', this)"><i class="ti ti-file-text"></i> HTML View</div>
     <div class="sc-tab" onclick="switchGtTab('tabGtSplit', this)"><i class="ti ti-columns"></i> PDF vs XML View</div>
     <div class="sc-tab" id="tabBtnGtLines" style="display:none;" onclick="switchGtTab('tabGtLines', this)"><i class="ti ti-align-left"></i> Text Lines (<span id="gtLinesBadge">0</span>)</div>
   </div>
 
   <div class="sc-pane active" id="tabGtXml">
     <div id="gtDocsContainer"></div>
+  </div>
+
+  <div class="sc-pane" id="tabGtHtml">
+    <div id="gtHtmlContainer"></div>
   </div>
 
   <div class="sc-pane" id="tabGtSplit">
@@ -406,8 +537,17 @@
         <iframe id="gtPdfFrame" style="flex:1;border:none;width:100%;"></iframe>
       </div>
       <div class="sc-split-box">
-        <div class="sc-split-hdr"><span>Generated XML</span></div>
+        <div class="sc-split-hdr">
+          <span id="gtSplitRightTitle">Generated XML</span>
+          <div class="gt-split-pills">
+            <button type="button" class="gt-split-pill active" onclick="switchGtSplitMode('xml', this)">XML</button>
+            <button type="button" class="gt-split-pill" onclick="switchGtSplitMode('html', this)">HTML</button>
+          </div>
+        </div>
         <textarea class="sc-xml-area" id="gtSplitXml" style="flex:1;height:auto;border-radius:0;" readonly spellcheck="false"></textarea>
+        <div id="gtSplitHtmlWrap" style="display:none;flex:1;overflow-y:auto;background:var(--bg);padding:16px;">
+          <div id="gtSplitHtmlContainer"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -612,9 +752,19 @@
       if (data.savedRecord) {
         const sr = data.savedRecord;
         document.getElementById('gtSavedDbText').innerHTML =
-          `<strong>Saved to PostgreSQL</strong> — ${esc(sr.number)} (v${sr.versionNumber}): ` +
+          `<strong>Saved to PostgreSQL (legislation.*)</strong> — ${esc(sr.number)} (v${sr.versionNumber}): ` +
           `<strong>${sr.partCount}</strong> parts, <strong>${sr.sectionCount}</strong> sections, <strong>${sr.paragraphCount}</strong> paragraphs.`;
         document.getElementById('gtSavedDbDetailLink').href = `/Legislation/RecordDetail/${sr.legislationId}`;
+        document.getElementById('gtSavedDbDetailLink').innerHTML = '<i class="ti ti-edit"></i> Open Act Forms';
+        dbBanner.style.display = 'flex';
+      } else if (data.savedSubsidiaryRecords?.length > 0) {
+        const sr = data.savedSubsidiaryRecords[0];
+        const total = data.savedSubsidiaryRecords.length;
+        document.getElementById('gtSavedDbText').innerHTML =
+          `<strong>Saved to PostgreSQL (subsidiary.*)</strong> — ${total} instrument(s) saved (` +
+          `${esc(sr.number)} v${sr.versionNumber}: <strong>${sr.sectionCount}</strong> sections, <strong>${sr.scheduleCount}</strong> schedules, <strong>${sr.tableCount}</strong> tables).`;
+        document.getElementById('gtSavedDbDetailLink').href = `/Subsidiary/RecordDetail/${sr.subsidiaryLegislationId}`;
+        document.getElementById('gtSavedDbDetailLink').innerHTML = '<i class="ti ti-edit"></i> Open Subsidiary Forms';
         dbBanner.style.display = 'flex';
       } else {
         dbBanner.style.display = 'none';
@@ -653,9 +803,13 @@
             </div>`;
         }).join('');
         document.getElementById('gtSplitXml').value = data.documents[0].xml || '';
+        renderGtHtmlPreview(data.documents, 'gtHtmlContainer');
+        renderGtHtmlPreview([data.documents[0]], 'gtSplitHtmlContainer');
       } else {
         docsContainer.innerHTML = '<div style="color:var(--tm);font-size:12px;">No documents generated.</div>';
         document.getElementById('gtSplitXml').value = '';
+        document.getElementById('gtHtmlContainer').innerHTML = '<div style="color:var(--tm);font-size:12px;">No documents generated.</div>';
+        document.getElementById('gtSplitHtmlContainer').innerHTML = '';
       }
 
       const tabLinesBtn = document.getElementById('tabBtnGtLines');
@@ -681,6 +835,170 @@
     el.classList.add('active');
     document.getElementById(id).classList.add('active');
   };
+
+  window.switchGtSplitMode = function (mode, btn) {
+    document.querySelectorAll('.gt-split-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const xmlEl = document.getElementById('gtSplitXml');
+    const htmlEl = document.getElementById('gtSplitHtmlWrap');
+    const titleEl = document.getElementById('gtSplitRightTitle');
+    if (mode === 'html') {
+      xmlEl.style.display = 'none';
+      htmlEl.style.display = 'block';
+      titleEl.textContent = 'HTML View';
+    } else {
+      xmlEl.style.display = 'block';
+      htmlEl.style.display = 'none';
+      titleEl.textContent = 'Generated XML';
+    }
+  };
+
+  function renderGtHtmlPreview(documents, targetId) {
+    const host = document.getElementById(targetId);
+    if (!host) return;
+    if (!documents || !documents.length) {
+      host.innerHTML = '<div style="color:var(--tm);font-size:12px;">No XML content available to render.</div>';
+      return;
+    }
+
+    const metaSkip = new Set([
+      'WEBSITELIST','TYPE','SUBJECT','CATEGORY','COUNTRY','LANGUAGE',
+      'ROYALASSENT','TABLEINPARLIAMENT','NUMBER','TITLE','PRINCIPALACTNO',
+      'PRINCIPALACTTITLE','INFORCEFROM','GAZETTEDATE','YEAR','ACTNO'
+    ]);
+
+    const sanitizeInline = (node) => {
+      if (!node) return '';
+      if (node.nodeType === 3) return esc(node.nodeValue || '');
+      if (node.nodeType !== 1) return '';
+      const tag = node.tagName.toLowerCase();
+      const inner = Array.from(node.childNodes).map(sanitizeInline).join('');
+      if (tag === 'b' || tag === 'strong') return `<strong>${inner}</strong>`;
+      if (tag === 'i' || tag === 'em') return `<em>${inner}</em>`;
+      if (tag === 'u') return `<u>${inner}</u>`;
+      if (tag === 'sup') return `<sup>${inner}</sup>`;
+      if (tag === 'sub') return `<sub>${inner}</sub>`;
+      if (tag === 'br') return '<br/>';
+      if (tag === 'sno') return `<span style="color:#1d4ed8;margin-right:6px;">${inner}</span>`;
+      if (tag === 'st') return `<span>${inner}</span>`;
+      return inner;
+    };
+
+    const renderTable = (tblNode) => {
+      const rows = Array.from(tblNode.querySelectorAll(':scope > tr, :scope > TR, :scope > thead > tr, :scope > tbody > tr, :scope > ROW'));
+      if (!rows.length) return '';
+      let out = '<table><tbody>';
+      rows.forEach(r => {
+        out += '<tr>';
+        Array.from(r.children).forEach(c => {
+          const ct = c.tagName.toLowerCase();
+          const tag = ct === 'th' ? 'th' : 'td';
+          const cs = c.getAttribute('colspan');
+          const rs = c.getAttribute('rowspan');
+          const attrs = (cs ? ` colspan="${esc(cs)}"` : '') + (rs ? ` rowspan="${esc(rs)}"` : '');
+          out += `<${tag}${attrs}>${Array.from(c.childNodes).map(sanitizeInline).join('')}</${tag}>`;
+        });
+        out += '</tr>';
+      });
+      out += '</tbody></table>';
+      return out;
+    };
+
+    const renderNode = (node) => {
+      if (!node || node.nodeType !== 1) return '';
+      const tag = node.tagName.toUpperCase();
+      if (metaSkip.has(tag)) return '';
+      if (tag === 'PREAMBLE') {
+        const inner = Array.from(node.children).map(renderNode).join('') || `<p>${sanitizeInline(node)}</p>`;
+        return `<div class="gt-html-divider">Preamble</div>${inner}`;
+      }
+      if (tag === 'AMENDMENTLIST') {
+        const inner = Array.from(node.children).map(renderNode).join('');
+        return `<div class="gt-html-divider">Amendment List</div>${inner}`;
+      }
+      if (tag === 'PART' || tag === 'SUBPART' || tag === 'CHAPTER') {
+        const pt = node.getAttribute('NAME') || node.getAttribute('TITLE') || '';
+        const head = pt ? `<div class="gt-html-part-title">${esc(pt)}</div>` : '';
+        return head + Array.from(node.children).map(renderNode).join('');
+      }
+      if (tag === 'HEADING' || tag === 'PARTTITLE' || tag === 'SUBPARTTITLE') {
+        return `<div class="gt-html-part-title">${sanitizeInline(node)}</div>`;
+      }
+      if (tag === 'SECTION') {
+        return `<div class="gt-html-sec">${Array.from(node.children).map(renderNode).join('')}</div>`;
+      }
+      if (tag === 'SCHEDULE' || tag === 'SCHEDULES' || tag === 'FORM' || tag === 'APPENDIX') {
+        const lbl = node.getAttribute('NAME') || tag;
+        return `<div class="gt-html-divider">${esc(lbl)}</div>` + Array.from(node.children).map(renderNode).join('');
+      }
+      if (tag === 'NOTES' || tag === 'NOTE') {
+        const inner = Array.from(node.children).map(renderNode).join('') || `<p>${sanitizeInline(node)}</p>`;
+        return `<div class="gt-html-notes">${inner}</div>`;
+      }
+      if (tag === 'TABLE') {
+        return renderTable(node);
+      }
+      if (tag === 'BLOCKQUOTE') {
+        const inner = Array.from(node.children).map(renderNode).join('') || sanitizeInline(node);
+        return `<blockquote>${inner}</blockquote>`;
+      }
+      if (tag === 'P') {
+        return `<p>${Array.from(node.childNodes).map(sanitizeInline).join('')}</p>`;
+      }
+      return Array.from(node.children).map(renderNode).join('');
+    };
+
+    host.innerHTML = documents.map(d => {
+      try {
+        let cleanXml = (d.xml || '').trim()
+          .replace(/^<([0-9][^\s>]*)/, '<doc_$1')
+          .replace(/<\/([0-9][^\s>]*)\s*>$/, '</doc_$1>');
+        const parser = new DOMParser();
+        let xmlDoc = parser.parseFromString(cleanXml, 'application/xml');
+        if (xmlDoc.querySelector('parsererror')) {
+          xmlDoc = parser.parseFromString(d.xml || '', 'text/html');
+        }
+
+        const getTag = (name) => {
+          const el = xmlDoc.getElementsByTagName(name)[0] || xmlDoc.getElementsByTagName(name.toLowerCase())[0];
+          return el ? el.textContent.trim() : '';
+        };
+
+        const legEl = xmlDoc.getElementsByTagName('LEGISLATION')[0] || xmlDoc.getElementsByTagName('legislation')[0] || xmlDoc.documentElement;
+        const level = legEl?.getAttribute('LEVEL') || legEl?.getAttribute('level') || '';
+        const number = getTag('NUMBER') || d.number || '';
+        const title = getTag('TITLE') || d.title || '';
+        const lang = getTag('LANGUAGE');
+        const gazDate = getTag('GAZETTEDATE');
+        const inForce = getTag('INFORCEFROM');
+        const royalAssent = getTag('ROYALASSENT');
+        const principalNo = getTag('PRINCIPALACTNO');
+        const principalTitle = getTag('PRINCIPALACTTITLE');
+
+        const badges = [
+          number && `<strong>${esc(number)}</strong>`,
+          level && esc(level),
+          lang && esc(lang),
+          gazDate && `Gazette: ${esc(gazDate)}`,
+          inForce && `In Force: ${esc(inForce)}`,
+          royalAssent && `Royal Assent: ${esc(royalAssent)}`,
+          principalNo && `Principal: ${esc(principalNo)}${principalTitle ? ' — ' + esc(principalTitle) : ''}`
+        ].filter(Boolean).map(b => `<span>${b}</span>`).join('');
+
+        const bodyChildren = legEl ? Array.from(legEl.children) : [];
+        const bodyHtml = bodyChildren.map(renderNode).join('');
+
+        return `
+          <div class="gt-html-paper">
+            ${badges ? `<div class="gt-html-meta">${badges}</div>` : ''}
+            ${title ? `<h1>${esc(title)}</h1>` : ''}
+            ${bodyHtml || '<p style="color:#6b7280;">No body elements found in XML.</p>'}
+          </div>`;
+      } catch (err) {
+        return `<div class="gt-html-paper"><div class="gt-alert-err">Could not render HTML view: ${esc(err.message)}</div></div>`;
+      }
+    }).join('');
+  }
 
   window.copyGtXml = function (btn) {
     const ta = btn.parentElement.nextElementSibling;

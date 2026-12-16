@@ -9,6 +9,7 @@ using XMLAutoTagger.Application.Common.Interfaces;
 using XMLAutoTagger.Domain.Common;
 using XMLAutoTagger.Domain.Entities;
 using XMLAutoTagger.Domain.Entities.Legislation;
+using XMLAutoTagger.Domain.Entities.Subsidiary;
 using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence.Audit;
 using XMLAutoTagger.Infrastructure.Persistence.Extensions;
@@ -55,6 +56,17 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         public DbSet<LegislationDocumentFile> LegislationDocumentFiles => Set<LegislationDocumentFile>();
         public DbSet<ScannedPdfDocument> ScannedPdfDocuments => Set<ScannedPdfDocument>();
         public DbSet<ScannedPdfPage> ScannedPdfPages => Set<ScannedPdfPage>();
+
+        // Subsidiary (PU(A) / PU(B))
+        public DbSet<SubsidiaryLegislation> SubsidiaryLegislations => Set<SubsidiaryLegislation>();
+        public DbSet<SubsidiaryPreamble> SubsidiaryPreambles => Set<SubsidiaryPreamble>();
+        public DbSet<SubsidiarySection> SubsidiarySections => Set<SubsidiarySection>();
+        public DbSet<SubsidiarySectionPara> SubsidiarySectionParas => Set<SubsidiarySectionPara>();
+        public DbSet<SubsidiarySchedule> SubsidiarySchedules => Set<SubsidiarySchedule>();
+        public DbSet<SubsidiaryScheduleTable> SubsidiaryScheduleTables => Set<SubsidiaryScheduleTable>();
+        public DbSet<SubsidiaryDocumentFile> SubsidiaryDocumentFiles => Set<SubsidiaryDocumentFile>();
+        public DbSet<SubsidiaryScannedPdfDocument> SubsidiaryScannedPdfDocuments => Set<SubsidiaryScannedPdfDocument>();
+        public DbSet<SubsidiaryScannedPdfPage> SubsidiaryScannedPdfPages => Set<SubsidiaryScannedPdfPage>();
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

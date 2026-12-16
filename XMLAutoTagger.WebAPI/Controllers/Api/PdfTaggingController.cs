@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 using XMLAutoTagger.Application.Common.Interfaces;
 using XMLAutoTagger.Application.Features.LegislationRecords;
 using XMLAutoTagger.Application.Features.LegislationRecords.Commands;
+using XMLAutoTagger.Application.Features.SubsidiaryRecords;
+using XMLAutoTagger.Application.Features.SubsidiaryRecords.Commands;
 using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers;
 using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services;
 
@@ -82,7 +84,9 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                 var result = await ConvertBytesAsync(pdfBytes, kind!.Value, only, language);
 
                 SavePrincipalActResult? savedRecord = null;
-                if (saveToDb && kind.Value == DocumentKind.PrincipalAct && result.Documents.Count > 0)
+                var savedSubsidiaryRecords = new List<SaveSubsidiaryResult>();
+
+                if (saveToDb && (kind.Value == DocumentKind.PrincipalAct || kind.Value == DocumentKind.AmendingAct) && result.Documents.Count > 0)
                 {
                     try
                     {
@@ -96,12 +100,41 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                             VersionLabel = versionLabel,
                             ActSubjectsId = actSubjectsId,
                             UserId = _currentUser.UserId ?? Guid.Empty,
-                            IsScanned = false
+                            IsScanned = false,
+                            IsAmending = kind.Value == DocumentKind.AmendingAct
                         }));
                     }
                     catch (Exception dbEx)
                     {
                         result.ValidationWarnings.Add("XML generated, but saving to Legislation DB failed: " + dbEx.Message);
+                    }
+                }
+                else if (saveToDb && (kind.Value == DocumentKind.PuA || kind.Value == DocumentKind.PuB) && result.Documents.Count > 0)
+                {
+                    try
+                    {
+                        var langName = string.Equals(language, "ms", StringComparison.OrdinalIgnoreCase) ? "MALAY" : "ENGLISH";
+                        var puKind = kind.Value == DocumentKind.PuB ? "PUB" : "PUA";
+                        foreach (var doc in result.Documents)
+                        {
+                            var savedSub = await _mediator.Send(new SaveSubsidiaryFromXmlCommand(new SaveSubsidiaryFromXmlRequest
+                            {
+                                XmlContent = doc.Xml,
+                                PuKind = puKind,
+                                OriginalFileName = pdfFile.FileName,
+                                PdfBytes = pdfBytes,
+                                Language = langName,
+                                VersionLabel = versionLabel,
+                                ActSubjectsId = actSubjectsId,
+                                UserId = _currentUser.UserId ?? Guid.Empty,
+                                IsScanned = false
+                            }));
+                            savedSubsidiaryRecords.Add(savedSub);
+                        }
+                    }
+                    catch (Exception dbEx)
+                    {
+                        result.ValidationWarnings.Add("XML generated, but saving to Subsidiary DB failed: " + dbEx.Message);
                     }
                 }
 
@@ -114,7 +147,8 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                     validationErrors = result.ValidationErrors,
                     validationWarnings = result.ValidationWarnings,
                     lines = showLines ? result.ExtractedLines : new List<string>(),
-                    savedRecord
+                    savedRecord,
+                    savedSubsidiaryRecords
                 });
             }
             catch (Exception ex)

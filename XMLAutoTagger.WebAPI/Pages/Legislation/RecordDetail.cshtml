@@ -89,6 +89,22 @@
         <label class="lbl" style="font-size:11px;font-weight:600;">Subject Text</label>
         <input id="mSubjectText" class="inp" style="width:100%;" />
       </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">State Applied (Amending)</label>
+        <input id="mStateApplied" class="inp" style="width:100%;" placeholder="e.g. B, K, N" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Principal Act DFN (Amending)</label>
+        <input id="mPrincipalDfn" class="inp" style="width:100%;" placeholder="e.g. MY_FS_ACT_..." />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;">Principal Act No</label>
+        <input id="mPrincipalNo" class="inp" style="width:100%;" />
+      </div>
+      <div style="grid-column:span 2;">
+        <label class="lbl" style="font-size:11px;font-weight:600;">Principal Act Title</label>
+        <input id="mPrincipalTitle" class="inp" style="width:100%;" />
+      </div>
     </div>
     <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
       <button type="button" class="btn btn-sm btn-accent" onclick="saveMetadata()"><i class="ti ti-device-floppy"></i> Save Metadata</button>
@@ -188,6 +204,10 @@
     document.getElementById('mVersionLabel').value = detail.versionLabel || '';
     document.getElementById('mCountry').value = detail.country || 'MALAYSIA';
     document.getElementById('mSubjectText').value = detail.legislationSubject || '';
+    document.getElementById('mStateApplied').value = detail.stateApplied || '';
+    document.getElementById('mPrincipalDfn').value = detail.principalActDfn || '';
+    document.getElementById('mPrincipalNo').value = detail.principalActNo || '';
+    document.getElementById('mPrincipalTitle').value = detail.principalActTitle || '';
 
     renderPreamble();
     renderTree();
@@ -225,7 +245,11 @@
       gazetteDate: document.getElementById('mGazetteDate').value || null,
       versionLabel: document.getElementById('mVersionLabel').value,
       country: document.getElementById('mCountry').value,
-      legislationSubject: document.getElementById('mSubjectText').value
+      legislationSubject: document.getElementById('mSubjectText').value,
+      stateApplied: document.getElementById('mStateApplied').value,
+      principalActDfn: document.getElementById('mPrincipalDfn').value,
+      principalActNo: document.getElementById('mPrincipalNo').value,
+      principalActTitle: document.getElementById('mPrincipalTitle').value
     };
     const res = await fetch(`/api/legislation-records/${legId}`, {
       method: 'PUT',

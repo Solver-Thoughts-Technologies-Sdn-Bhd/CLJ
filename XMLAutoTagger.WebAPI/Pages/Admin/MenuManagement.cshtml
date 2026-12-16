@@ -9,14 +9,20 @@
 
 <style>
   .mm-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
-  .mm-group { border: .5px solid var(--bd); border-radius: 10px; background: var(--sf); margin-bottom: 12px; overflow: hidden; }
-  .mm-group-hdr { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--s2); border-bottom: .5px solid var(--bd); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tm); gap: 8px; }
+  .mm-group { border: .5px solid var(--bd); border-radius: 10px; background: var(--sf); margin-bottom: 12px; overflow: hidden; transition: box-shadow .15s, border-color .15s; }
+  .mm-group-hdr { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--s2); border-bottom: .5px solid var(--bd); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tm); gap: 8px; cursor: grab; }
+  .mm-group-hdr:active { cursor: grabbing; }
   .mm-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; border-bottom: .5px solid var(--bd); cursor: pointer; transition: background .12s; }
   .mm-item:last-child { border-bottom: none; }
   .mm-item:hover { background: var(--s2); }
   .mm-item.selected { background: var(--bga); border-left: 3px solid var(--ta); padding-left: 11px; }
   .mm-item.child { padding-left: 34px; background: rgba(0,0,0,0.012); }
   .mm-item.child.selected { padding-left: 31px; }
+  .mm-grip { color: var(--tm); cursor: grab; font-size: 15px; opacity: .65; }
+  .mm-grip:hover { opacity: 1; color: var(--ta); }
+  .mm-dragging { opacity: .45; }
+  .mm-drop-top { border-top: 2px solid var(--ta) !important; background: rgba(37, 99, 235, 0.06); }
+  .mm-group.mm-drop-group { border: 1.5px dashed var(--ta); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12); }
   .mm-icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 6px; max-height: 140px; overflow-y: auto; padding: 6px; border: .5px solid var(--bd); border-radius: var(--r); background: var(--s2); }
   .mm-icon-btn { height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: .5px solid transparent; background: var(--sf); cursor: pointer; font-size: 16px; color: var(--ts); }
   .mm-icon-btn:hover { border-color: var(--ta); color: var(--ta); }
@@ -291,26 +297,32 @@
       }
 
       const hiddenBadge = g.isActive ? '' : '<span class="badge b-r" style="margin-left:6px;">Hidden</span>';
-      html += `<div class="mm-group">
+      html += `<div class="mm-group" draggable="true" data-group-id="${g.menuGroupId}" data-group-name="${esc(g.groupName)}"
+                    ondragstart="onDragStart(event, 'group', '${g.menuGroupId}')"
+                    ondragover="onDragOverGroup(event, this)"
+                    ondragleave="onDragLeaveEl(this)"
+                    ondrop="onDropOnGroup(event, '${g.menuGroupId}', '${esc(g.groupName)}', ${g.groupOrder}, this)"
+                    ondragend="onDragEndAll()">
         <div class="mm-group-hdr">
-          <span>${esc(g.groupName)} <span style="font-weight:400;opacity:.7;">(#${g.groupOrder})</span>${hiddenBadge}</span>
-          <div style="display:flex;gap:4px;align-items:center;">
-            <button type="button" class="btn btn-xs" ${gi === 0 ? 'disabled' : ''} onclick="moveGroup('${g.menuGroupId}', -1)" title="Move Group Up"><i class="ti ti-arrow-up"></i></button>
-            <button type="button" class="btn btn-xs" ${gi === visibleGroups.length - 1 ? 'disabled' : ''} onclick="moveGroup('${g.menuGroupId}', 1)" title="Move Group Down"><i class="ti ti-arrow-down"></i></button>
+          <span style="display:flex;align-items:center;gap:6px;">
+            <i class="ti ti-grip-vertical mm-grip" title="Drag to reorder group"></i>
+            ${esc(g.groupName)} <span style="font-weight:400;opacity:.7;">(#${g.groupOrder})</span>${hiddenBadge}
+          </span>
+          <div style="display:flex;gap:4px;align-items:center;" onclick="event.stopPropagation()">
             <button type="button" class="btn btn-xs" onclick="selectGroup('${g.menuGroupId}')" title="Edit Group"><i class="ti ti-pencil"></i></button>
           </div>
         </div>`;
 
       if (items.length === 0) {
-        html += '<div style="padding:10px 14px;font-size:12px;color:var(--tm);">No menu items in this group yet.</div>';
+        html += '<div style="padding:12px 14px;font-size:12px;color:var(--tm);">Drop menu items here or create a new item.</div>';
       } else {
         for (let i = 0; i < tops.length; i++) {
-          html += renderItemRow(tops[i], false, i, tops);
+          html += renderItemRow(tops[i], false);
           const kids = childrenByParent.get(tops[i].screenId) || [];
-          for (let k = 0; k < kids.length; k++) html += renderItemRow(kids[k], true, k, kids);
+          for (let k = 0; k < kids.length; k++) html += renderItemRow(kids[k], true);
         }
         for (const x of items.filter(c => c.parentScreenId && !tops.some(t => t.screenId === c.parentScreenId))) {
-          html += renderItemRow(x, true, 0, [x]);
+          html += renderItemRow(x, true);
         }
       }
       html += '</div>';
@@ -318,78 +330,141 @@
     tree.innerHTML = html;
   }
 
-  function renderItemRow(m, isChild, idx, siblings) {
+  function renderItemRow(m, isChild) {
     const sel = m.screenId === selectedId ? 'selected' : '';
     const ch = isChild ? 'child' : '';
     const statusBadge = m.isActive ? '' : '<span class="badge b-r">Hidden</span>';
-    return `<div class="mm-item ${ch} ${sel}" onclick="selectMenu('${m.screenId}')">
+    return `<div class="mm-item ${ch} ${sel}" draggable="true" data-screen-id="${m.screenId}"
+                 onclick="selectMenu('${m.screenId}')"
+                 ondragstart="onDragStart(event, 'item', '${m.screenId}')"
+                 ondragover="onDragOverItem(event, this)"
+                 ondragleave="onDragLeaveEl(this)"
+                 ondrop="onDropOnItem(event, '${m.screenId}', this)"
+                 ondragend="onDragEndAll()">
       <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+        <i class="ti ti-grip-vertical mm-grip" title="Drag to reorder or move group"></i>
         <i class="ti ${esc(m.iconName || 'ti-circle')}" style="font-size:15px;color:var(--ta);"></i>
         <div style="min-width:0;">
           <div style="font-size:12.5px;font-weight:600;color:var(--tp);">${esc(m.screenName)} ${statusBadge}</div>
           <div style="font-size:10.5px;color:var(--tm);"><code>${esc(m.screenCode)}</code> · ${esc(m.routePath || '#')}</div>
         </div>
       </div>
-      <div style="display:flex;gap:4px;align-items:center;" onclick="event.stopPropagation()">
-        <button type="button" class="btn btn-xs" ${idx === 0 ? 'disabled' : ''} onclick="moveItem('${m.screenId}', -1)" title="Move Up"><i class="ti ti-arrow-up"></i></button>
-        <button type="button" class="btn btn-xs" ${idx === siblings.length - 1 ? 'disabled' : ''} onclick="moveItem('${m.screenId}', 1)" title="Move Down"><i class="ti ti-arrow-down"></i></button>
-      </div>
+      <span style="font-size:10.5px;color:var(--tm);">#${m.sortOrder}</span>
     </div>`;
   }
 
-  async function moveGroup(groupId, dir) {
-    const sorted = [...allGroups].sort((a, b) => a.groupOrder - b.groupOrder);
-    const idx = sorted.findIndex(g => g.menuGroupId === groupId);
-    const swapIdx = idx + dir;
-    if (swapIdx < 0 || swapIdx >= sorted.length) return;
+  let dragState = null;
 
-    const tmp = sorted[idx];
-    sorted[idx] = sorted[swapIdx];
-    sorted[swapIdx] = tmp;
+  function onDragStart(e, kind, id) {
+    e.stopPropagation();
+    dragState = { kind, id };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', id);
+    setTimeout(() => e.target?.classList?.add('mm-dragging'), 0);
+  }
 
-    const payload = sorted.map((g, i) => ({ menuGroupId: g.menuGroupId, groupOrder: (i + 1) * 10 }));
-    const res = await fetch('/api/v1/menus/groups/reorder', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-      await loadAllData();
-      setTimeout(() => window.location.reload(), 300);
+  function onDragOverGroup(e, el) {
+    if (!dragState) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    el.classList.add('mm-drop-group');
+  }
+
+  function onDragOverItem(e, el) {
+    if (!dragState || dragState.kind !== 'item') return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    el.classList.add('mm-drop-top');
+  }
+
+  function onDragLeaveEl(el) {
+    el.classList.remove('mm-drop-group', 'mm-drop-top');
+  }
+
+  function onDragEndAll() {
+    dragState = null;
+    document.querySelectorAll('.mm-dragging,.mm-drop-group,.mm-drop-top').forEach(x =>
+      x.classList.remove('mm-dragging', 'mm-drop-group', 'mm-drop-top'));
+  }
+
+  async function onDropOnGroup(e, targetGroupId, targetGroupName, targetGroupOrder, el) {
+    e.preventDefault();
+    e.stopPropagation();
+    onDragLeaveEl(el);
+    if (!dragState) return;
+
+    if (dragState.kind === 'group') {
+      if (dragState.id === targetGroupId) return;
+      const sorted = [...allGroups].sort((a, b) => a.groupOrder - b.groupOrder);
+      const fromIdx = sorted.findIndex(g => g.menuGroupId === dragState.id);
+      const toIdx = sorted.findIndex(g => g.menuGroupId === targetGroupId);
+      if (fromIdx < 0 || toIdx < 0) return;
+      const [moved] = sorted.splice(fromIdx, 1);
+      sorted.splice(toIdx, 0, moved);
+
+      const payload = sorted.map((g, i) => ({ menuGroupId: g.menuGroupId, groupOrder: (i + 1) * 10 }));
+      const res = await fetch('/api/v1/menus/groups/reorder', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      if (res.ok) { await loadAllData(); setTimeout(() => window.location.reload(), 250); }
+    } else if (dragState.kind === 'item') {
+      const movedItem = allMenus.find(m => m.screenId === dragState.id);
+      if (!movedItem) return;
+      const targetItems = allMenus
+        .filter(m => m.screenGroup.toLowerCase() === targetGroupName.toLowerCase() && m.screenId !== movedItem.screenId && (m.parentScreenId || null) === (movedItem.parentScreenId || null))
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      targetItems.push(movedItem);
+
+      const payload = targetItems.map((s, i) => ({
+        screenId: s.screenId,
+        screenGroup: targetGroupName,
+        groupOrder: targetGroupOrder,
+        sortOrder: (i + 1) * 10,
+        parentScreenId: s.screenId === movedItem.screenId && movedItem.screenGroup.toLowerCase() !== targetGroupName.toLowerCase() ? null : s.parentScreenId
+      }));
+      const res = await fetch('/api/v1/menus/reorder', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      if (res.ok) { await loadAllData(); setTimeout(() => window.location.reload(), 250); }
     }
   }
 
-  async function moveItem(screenId, dir) {
-    const item = allMenus.find(m => m.screenId === screenId);
-    if (!item) return;
-    const siblings = allMenus
-      .filter(m => m.screenGroup === item.screenGroup && (m.parentScreenId || null) === (item.parentScreenId || null))
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-    const idx = siblings.findIndex(s => s.screenId === screenId);
-    const swapIdx = idx + dir;
-    if (swapIdx < 0 || swapIdx >= siblings.length) return;
+  async function onDropOnItem(e, targetScreenId, el) {
+    if (!dragState || dragState.kind !== 'item') return;
+    e.preventDefault();
+    e.stopPropagation();
+    onDragLeaveEl(el);
+    if (dragState.id === targetScreenId) return;
 
-    const tmp = siblings[idx];
-    siblings[idx] = siblings[swapIdx];
-    siblings[swapIdx] = tmp;
+    const moved = allMenus.find(m => m.screenId === dragState.id);
+    const target = allMenus.find(m => m.screenId === targetScreenId);
+    if (!moved || !target) return;
+
+    const siblings = allMenus
+      .filter(m => m.screenGroup.toLowerCase() === target.screenGroup.toLowerCase()
+                && (m.parentScreenId || null) === (target.parentScreenId || null)
+                && m.screenId !== moved.screenId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const insertIdx = siblings.findIndex(s => s.screenId === targetScreenId);
+    siblings.splice(insertIdx < 0 ? siblings.length : insertIdx, 0, moved);
 
     const payload = siblings.map((s, i) => ({
       screenId: s.screenId,
-      screenGroup: s.screenGroup,
-      groupOrder: s.groupOrder,
+      screenGroup: target.screenGroup,
+      groupOrder: target.groupOrder,
       sortOrder: (i + 1) * 10,
-      parentScreenId: s.parentScreenId
+      parentScreenId: target.parentScreenId
     }));
 
     const res = await fetch('/api/v1/menus/reorder', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     });
     if (res.ok) {
       await loadAllData();
       document.getElementById('mmStatusMsg').textContent = 'Order saved!';
-      setTimeout(() => window.location.reload(), 300);
+      setTimeout(() => window.location.reload(), 250);
     }
   }
 

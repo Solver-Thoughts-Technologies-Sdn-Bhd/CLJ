@@ -50,6 +50,7 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
             [FromQuery] string? status = null,
             [FromQuery] Guid? subjectId = null,
             [FromQuery] bool mineOnly = false,
+            [FromQuery] bool? isAmending = null,
             [FromQuery] int limit = 100,
             CancellationToken ct = default)
         {
@@ -60,6 +61,7 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                 StatusCode = status,
                 SubjectId = subjectId,
                 CreatedBy = mineOnly ? _currentUser.UserId : null,
+                IsAmending = isAmending,
                 Limit = limit
             };
             return Ok(await _mediator.Send(new SearchLegislationRecordsQuery(filter), ct));

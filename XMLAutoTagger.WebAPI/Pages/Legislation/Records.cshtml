@@ -16,10 +16,18 @@
     </div>
   </div>
   <div class="card-body">
-    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto auto;gap:10px;align-items:end;">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto auto;gap:10px;align-items:end;">
       <div>
         <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Keyword (Title, Section Title, or Paragraph)</label>
         <input id="fQuery" class="inp" type="text" placeholder="e.g. National Land Code, disposal, building..." style="width:100%;" />
+      </div>
+      <div>
+        <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Type</label>
+        <select id="fAmend" class="inp" style="width:100%;">
+          <option value="">All Types</option>
+          <option value="false">Principal Act</option>
+          <option value="true">Amending Act</option>
+        </select>
       </div>
       <div>
         <label class="lbl" style="font-size:11px;font-weight:600;display:block;margin-bottom:4px;">Language</label>
@@ -193,11 +201,13 @@
 
     const qs = new URLSearchParams();
     const q = document.getElementById('fQuery').value.trim();
+    const amend = document.getElementById('fAmend').value;
     const lang = document.getElementById('fLang').value;
     const status = document.getElementById('fStatus').value;
     const subjectId = document.getElementById('fSubject').value;
     const mineOnly = document.getElementById('fMineOnly').checked;
     if (q) qs.set('q', q);
+    if (amend !== '') qs.set('isAmending', amend);
     if (lang) qs.set('language', lang);
     if (status) qs.set('status', status);
     if (subjectId) qs.set('subjectId', subjectId);
@@ -221,6 +231,7 @@
       <tr>
         <td>
           <a href="/Legislation/RecordDetail/${r.legislationId}" style="font-weight:700;color:var(--ta);text-decoration:none;">${esc(r.number || 'Act')}</a>
+          <span class="badge" style="margin-left:4px;">${r.legislationAmend ? 'Amending' : 'Principal'}</span>
           <div style="font-size:11px;color:var(--tm);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title || '')}</div>
         </td>
         <td><span class="badge">${esc(r.language || '')}</span></td>

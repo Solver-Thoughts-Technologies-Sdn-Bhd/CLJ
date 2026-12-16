@@ -8,7 +8,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence.Configurations.Legislation
     {
         public void Configure(EntityTypeBuilder<Jurisdiction> b)
         {
-            b.ToTable("jurisdictions", "legislation");
+            b.ToTable("jurisdictions", "lookup");
             b.HasKey(x => x.JurisdictionId);
             b.Property(x => x.JurisdictionId).HasColumnName("jurisdiction_id");
             b.Property(x => x.JurisdictionCode).HasColumnName("jurisdiction_code").IsRequired();
@@ -27,7 +27,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence.Configurations.Legislation
     {
         public void Configure(EntityTypeBuilder<FileCategory> b)
         {
-            b.ToTable("file_categories", "legislation");
+            b.ToTable("file_categories", "lookup");
             b.HasKey(x => x.FileCategoryId);
             b.Property(x => x.FileCategoryId).HasColumnName("file_category_id");
             b.Property(x => x.JurisdictionId).HasColumnName("jurisdiction_id");
@@ -50,7 +50,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence.Configurations.Legislation
     {
         public void Configure(EntityTypeBuilder<FileType> b)
         {
-            b.ToTable("file_types", "legislation");
+            b.ToTable("file_types", "lookup");
             b.HasKey(x => x.FileTypeId);
             b.Property(x => x.FileTypeId).HasColumnName("file_type_id");
             b.Property(x => x.FileCategoryId).HasColumnName("file_category_id");
@@ -73,7 +73,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence.Configurations.Legislation
     {
         public void Configure(EntityTypeBuilder<ExtractionStatus> b)
         {
-            b.ToTable("extraction_statuses", "legislation");
+            b.ToTable("extraction_statuses", "lookup");
             b.HasKey(x => x.ExtractionStatusId);
             b.Property(x => x.ExtractionStatusId).HasColumnName("extraction_status_id");
             b.Property(x => x.StatusCode).HasColumnName("status_code").IsRequired();
@@ -92,7 +92,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence.Configurations.Legislation
     {
         public void Configure(EntityTypeBuilder<ActSubject> b)
         {
-            b.ToTable("act_subjects", "legislation");
+            b.ToTable("act_subjects", "lookup");
             b.HasKey(x => x.ActSubjectsId);
             b.Property(x => x.ActSubjectsId).HasColumnName("act_subjects_id");
             b.Property(x => x.ActSubjectsCode).HasColumnName("act_subjects_code").IsRequired();

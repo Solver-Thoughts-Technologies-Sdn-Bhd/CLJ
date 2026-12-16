@@ -8,7 +8,7 @@
 }
 
 <style>
-  .dash-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .dash-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 16px; }
   .dash-main-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
   .dash-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
   .dash-tbl th { text-align: left; color: var(--tm); font-weight: 600; font-size: 11px; text-transform: uppercase; padding: 8px 10px; border-bottom: .5px solid var(--bd); }
@@ -30,6 +30,7 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     <a href="/PdfTagging" class="btn btn-sm btn-accent"><i class="ti ti-file-code"></i> Tag Principal Act (/PdfTagging)</a>
     <a href="/Legislation/Records" class="btn btn-sm"><i class="ti ti-database"></i> Principal Act Forms &amp; Search</a>
+    <a href="/Subsidiary/Records" class="btn btn-sm"><i class="ti ti-files"></i> Subsidiary (PU(A)/PU(B))</a>
     <a href="/ArticleExtractor" class="btn btn-sm"><i class="ti ti-file-text"></i> Article &amp; OCR</a>
     <a href="/Ocr/Scanned" class="btn btn-sm"><i class="ti ti-scan"></i> Scanned PDF</a>
   </div>
@@ -46,6 +47,16 @@
     <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">My Sections</div>
     <div style="font-size:26px;font-weight:700;margin:6px 0;color:var(--tp);">@Model.Data.MyTotalSections</div>
     <div style="font-size:11px;color:var(--ts);">Parsed &lt;SECTION&gt; rows</div>
+  </a>
+  <a href="/Subsidiary/Records?puKind=PUA&amp;mineOnly=true" class="card" style="display:block;text-decoration:none;color:inherit;padding:16px;">
+    <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">My PU(A) Records</div>
+    <div style="font-size:26px;font-weight:700;margin:6px 0;color:var(--ta);">@Model.Data.MyPuaCount</div>
+    <div style="font-size:11px;color:var(--ts);">Subsidiary PU(A) saved</div>
+  </a>
+  <a href="/Subsidiary/Records?puKind=PUB&amp;mineOnly=true" class="card" style="display:block;text-decoration:none;color:inherit;padding:16px;">
+    <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">My PU(B) Records</div>
+    <div style="font-size:26px;font-weight:700;margin:6px 0;color:var(--ta);">@Model.Data.MyPubCount</div>
+    <div style="font-size:11px;color:var(--ts);">Subsidiary PU(B) saved</div>
   </a>
   <a href="/Legislation/Records?mineOnly=true&amp;status=PUBLISHED" class="card" style="display:block;text-decoration:none;color:inherit;padding:16px;">
     <div style="font-size:11px;color:var(--tm);text-transform:uppercase;font-weight:600;">Published</div>
@@ -119,6 +130,7 @@
               <tr>
                 <td>
                   <a href="/Legislation/RecordDetail/@a.LegislationId" style="font-weight:600;color:var(--ta);text-decoration:none;">@(a.Number ?? "Act")</a>
+                  @if (a.LegislationAmend) { <span class="badge" style="margin-left:4px;">Amending</span> }
                   <div class="dash-ellipsis" style="font-size:11px;color:var(--tm);" title="@a.Title">@a.Title</div>
                 </td>
                 <td>v@(a.VersionNumber)</td>
@@ -134,6 +146,61 @@
         </table>
       }
     </div>
+  </div>
+</div>
+
+<!-- Row 3: My Recent PU(A) & PU(B) Records -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-files"></i> My Recent PU(A) &amp; PU(B) Records</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:12px;color:var(--tm);">PU(A): <strong>@Model.Data.MyPuaCount</strong> · PU(B): <strong>@Model.Data.MyPubCount</strong></span>
+      <a href="/Subsidiary/Records?mineOnly=true" class="btn btn-xs">View All</a>
+    </div>
+  </div>
+  <div class="card-body" style="padding:8px 14px;">
+    @if (Model.Data.MyRecentSubsidiary.Count == 0)
+    {
+      <div style="padding:18px;text-align:center;color:var(--tm);font-size:12.5px;">
+        No PU(A) / PU(B) records uploaded by you yet. <a href="/PdfTagging">Tag one in Gazette &amp; Act Tagger</a>.
+      </div>
+    }
+    else
+    {
+      <table class="dash-tbl">
+        <thead>
+          <tr>
+            <th>Number &amp; Title</th>
+            <th style="width:70px;">Kind</th>
+            <th style="width:55px;">Ver</th>
+            <th style="width:90px;">Secs / Sch</th>
+            <th style="width:100px;">Status</th>
+            <th style="width:135px;">Created</th>
+            <th style="width:110px;text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var s in Model.Data.MyRecentSubsidiary)
+          {
+            <tr>
+              <td>
+                <a href="/Subsidiary/RecordDetail/@s.SubsidiaryLegislationId" style="font-weight:600;color:var(--ta);text-decoration:none;">@(s.Number ?? s.PuKind)</a>
+                <div class="dash-ellipsis" style="font-size:11px;color:var(--tm);" title="@s.Title">@s.Title</div>
+              </td>
+              <td><span class="badge b-a">@s.PuKind</span></td>
+              <td>v@(s.VersionNumber)</td>
+              <td>@s.SectionCount / @s.ScheduleCount</td>
+              <td><span class="badge">@(s.StatusName ?? "Extracted")</span></td>
+              <td style="font-size:11.5px;color:var(--ts);">@s.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <a href="/Subsidiary/RecordDetail/@s.SubsidiaryLegislationId" class="btn btn-xs">Forms</a>
+                <a href="/api/v1/subsidiary-records/@s.SubsidiaryLegislationId/xml" class="btn btn-xs">XML</a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
   </div>
 </div>
 
@@ -171,6 +238,7 @@
               <tr>
                 <td>
                   <a href="/Legislation/RecordDetail/@a.LegislationId" style="font-weight:600;color:var(--ta);text-decoration:none;">@(a.Number ?? "Act")</a>
+                  @if (a.LegislationAmend) { <span class="badge" style="margin-left:4px;">Amending</span> }
                   <div class="dash-ellipsis" style="font-size:11px;color:var(--tm);" title="@a.Title">@a.Title</div>
                 </td>
                 <td>v@(a.VersionNumber)</td>
@@ -180,6 +248,58 @@
                 <td style="text-align:right;white-space:nowrap;">
                   <a href="/Legislation/RecordDetail/@a.LegislationId" class="btn btn-xs btn-accent">Open</a>
                   <a href="/api/legislation-records/@a.LegislationId/xml" class="btn btn-xs">XML</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </div>
+
+  <!-- Full-width Team PU(A) & PU(B) Records -->
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-files"></i> Recent Team PU(A) &amp; PU(B) Records (All Users)</div>
+      <div style="font-size:12px;color:var(--tm);">
+        Total PU(A): <strong>@Model.Data.SystemPuaCount</strong> · PU(B): <strong>@Model.Data.SystemPubCount</strong>
+      </div>
+    </div>
+    <div class="card-body" style="padding:8px 14px;">
+      @if (Model.Data.SystemRecentSubsidiary.Count == 0)
+      {
+        <div style="padding:18px;text-align:center;color:var(--tm);font-size:12.5px;">No team PU(A) / PU(B) records uploaded yet.</div>
+      }
+      else
+      {
+        <table class="dash-tbl">
+          <thead>
+            <tr>
+              <th>Number &amp; Title</th>
+              <th style="width:66px;">Kind</th>
+              <th style="width:55px;">Ver</th>
+              <th style="width:88px;">Secs / Sch</th>
+              <th style="width:150px;">Uploaded By</th>
+              <th style="width:130px;">Created</th>
+              <th style="width:110px;text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var s in Model.Data.SystemRecentSubsidiary)
+            {
+              <tr>
+                <td>
+                  <a href="/Subsidiary/RecordDetail/@s.SubsidiaryLegislationId" style="font-weight:600;color:var(--ta);text-decoration:none;">@(s.Number ?? s.PuKind)</a>
+                  <div class="dash-ellipsis" style="font-size:11px;color:var(--tm);" title="@s.Title">@s.Title</div>
+                </td>
+                <td><span class="badge b-a">@s.PuKind</span></td>
+                <td>v@(s.VersionNumber)</td>
+                <td>@s.SectionCount / @s.ScheduleCount</td>
+                <td class="dash-ellipsis" style="font-size:12px;">@(s.CreatedByName ?? "System")</td>
+                <td style="font-size:11.5px;color:var(--ts);">@s.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <a href="/Subsidiary/RecordDetail/@s.SubsidiaryLegislationId" class="btn btn-xs btn-accent">Forms</a>
+                  <a href="/api/v1/subsidiary-records/@s.SubsidiaryLegislationId/xml" class="btn btn-xs">XML</a>
                 </td>
               </tr>
             }
@@ -203,6 +323,7 @@
             <th style="width:140px;">Role</th>
             <th style="width:80px;text-align:right;">Acts</th>
             <th style="width:90px;text-align:right;">Sections</th>
+            <th style="width:95px;text-align:right;">PU(A)/PU(B)</th>
             <th style="width:160px;text-align:right;">Last Upload</th>
           </tr>
         </thead>
@@ -217,6 +338,7 @@
               <td><span class="badge">@u.RoleName</span></td>
               <td style="text-align:right;font-weight:600;">@u.ActCount</td>
               <td style="text-align:right;">@u.SectionCount</td>
+              <td style="text-align:right;font-weight:600;">@u.SubsidiaryCount</td>
               <td style="text-align:right;font-size:11.5px;color:var(--tm);">@(u.LastUploadAt?.ToString("dd MMM yyyy HH:mm") ?? "—")</td>
             </tr>
           }

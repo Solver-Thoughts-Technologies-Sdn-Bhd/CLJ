@@ -10,6 +10,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using XMLAutoTagger.Domain.Interfaces;
+using XMLAutoTagger.Application.Features.SubsidiaryRecords;
+using XMLAutoTagger.Application.Features.SubsidiaryRecords.Queries;
 
 namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
 {
@@ -83,6 +85,11 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                 query = query.Where(l => l.CreatedBy == f.CreatedBy.Value);
             }
 
+            if (f.IsAmending.HasValue)
+            {
+                query = query.Where(l => l.LegislationAmend == f.IsAmending.Value);
+            }
+
             if (!string.IsNullOrWhiteSpace(f.StatusCode))
             {
                 var sc = f.StatusCode.Trim();
@@ -111,6 +118,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                 {
                     l.LegislationId,
                     l.LegislationLevel,
+                    l.LegislationAmend,
                     l.Number,
                     l.Title,
                     l.Language,
@@ -143,7 +151,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                 .ToListAsync(ct);
 
             return rows.Select(r => new LegislationRecordSummaryDto(
-                r.LegislationId, r.LegislationLevel, r.Number, r.Title, r.Language,
+                r.LegislationId, r.LegislationLevel, r.LegislationAmend, r.Number, r.Title, r.Language,
                 r.VersionNumber, r.VersionLabel, r.RoyalAssent, r.InForceFrom, r.GazetteDate,
                 r.SubjectName, r.LatestFile?.StatusCode, r.LatestFile?.StatusName,
                 r.LatestFile?.OriginalFileName, r.LatestFile?.ByteCount,
@@ -221,7 +229,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                 l.LegislationId, l.LegislationLevel, l.WebsiteList, l.LegislationType,
                 l.LegislationSubject, l.LegislationCategory, l.Country, l.Language,
                 l.RoyalAssent, l.TableInParliament, l.Number, l.Title,
-                l.PrincipalActNo, l.PrincipalActTitle, l.InForceFrom, l.GazetteDate,
+                l.StateApplied, l.PrincipalActDfn, l.PrincipalActNo, l.PrincipalActTitle, l.InForceFrom, l.GazetteDate,
                 l.LegislationAmend, l.VersionNumber, l.VersionLabel,
                 l.JurisdictionId, l.FileCategoryId, l.FileTypeId, l.ActSubjectsId,
                 l.CreatedBy ?? Guid.Empty, createdByName, l.CreatedAt, l.UpdatedAt,
@@ -242,9 +250,14 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
 
             var prefix = string.Equals(detail.Language, "MALAY", StringComparison.OrdinalIgnoreCase) ? "MY_BM" : "MY_FS";
             var year = (detail.InForceFrom ?? detail.GazetteDate ?? detail.RoyalAssent ?? DateTime.UtcNow).Year;
-            var numDigits = new string((detail.Number ?? "0").Where(char.IsDigit).ToArray());
+            var numDigits = new string((detail.Number ?? "0").Where(c => char.IsLetterOrDigit(c)).ToArray());
             if (string.IsNullOrEmpty(numDigits)) numDigits = "0";
-            var rootName = $"{prefix}_ACT_{year}_{numDigits}";
+            var kindCode = detail.LegislationAmend
+                ? (!string.IsNullOrWhiteSpace(detail.StateApplied) ? "SOB" : "AME")
+                : "ACT";
+            var rootName = detail.LegislationAmend && !string.IsNullOrWhiteSpace(detail.StateApplied)
+                ? $"MY_{detail.StateApplied.Trim().ToUpperInvariant()}E_SOB_{year}_{numDigits}"
+                : $"{prefix}_{kindCode}_{year}_{numDigits}";
 
             var legEl = new XElement("LEGISLATION",
                 new XAttribute("LEVEL", detail.LegislationLevel),
@@ -257,7 +270,16 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                 new XElement("ROYALASSENT", detail.RoyalAssent?.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture) ?? ""),
                 new XElement("TABLEINPARLIAMENT", detail.TableInParliament?.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture) ?? ""),
                 new XElement("NUMBER", detail.Number ?? ""),
-                new XElement("TITLE", detail.Title ?? ""),
+                new XElement("TITLE", detail.Title ?? ""));
+
+            if (detail.LegislationAmend)
+            {
+                legEl.Add(
+                    new XElement("STATEAPPLIED", detail.StateApplied ?? ""),
+                    new XElement("PRINCIPALACTDFN", detail.PrincipalActDfn ?? ""));
+            }
+
+            legEl.Add(
                 new XElement("PRINCIPALACTNO", detail.PrincipalActNo ?? ""),
                 new XElement("PRINCIPALACTTITLE", detail.PrincipalActTitle ?? ""),
                 new XElement("INFORCEFROM", detail.InForceFrom?.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture) ?? ""),
@@ -376,10 +398,18 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
             int myPublished = myStatusBreakdown.FirstOrDefault(s => s.StatusCode == "PUBLISHED")?.Count ?? 0;
             int myNeedsReview = myStatusBreakdown.FirstOrDefault(s => s.StatusCode == "NEEDS_REVIEW")?.Count ?? 0;
 
+            var mySubQuery = _context.SubsidiaryLegislations.AsNoTracking()
+                .Where(s => s.DeletedAt == null && s.Active && s.CreatedBy == req.CurrentUserId);
+            int myPuaCount = await mySubQuery.CountAsync(s => s.PuKind == "PUA", ct);
+            int myPubCount = await mySubQuery.CountAsync(s => s.PuKind == "PUB", ct);
+            var mySubRecent = await _mediator.Send(new SearchSubsidiaryRecordsQuery(new SubsidiaryFilter { CreatedBy = req.CurrentUserId, Limit = 10 }), ct);
+
             int sysActs = myTotalActs, sysSections = myTotalSections, sysFiles = myTotalFiles;
+            int sysPuaCount = myPuaCount, sysPubCount = myPubCount;
             var sysBreakdown = new List<DashboardStatusCountDto>();
             var userActivities = new List<DashboardUserActivityDto>();
             var sysRecent = new List<LegislationRecordSummaryDto>();
+            var sysSubRecent = new List<SubsidiarySummaryDto>();
 
             if (req.CanViewAllUsers)
             {
@@ -392,6 +422,11 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                     .CountAsync(s => s.DeletedAt == null && allActIds.Contains(s.LegislationId), ct);
                 sysFiles = await _context.LegislationDocumentFiles.AsNoTracking()
                     .CountAsync(f => f.DeletedAt == null && allActIds.Contains(f.LegislationId), ct);
+
+                var allSubQuery = _context.SubsidiaryLegislations.AsNoTracking()
+                    .Where(s => s.DeletedAt == null && s.Active);
+                sysPuaCount = await allSubQuery.CountAsync(s => s.PuKind == "PUA", ct);
+                sysPubCount = await allSubQuery.CountAsync(s => s.PuKind == "PUB", ct);
 
                 var sysStatusCounts = await _context.LegislationDocumentFiles.AsNoTracking()
                     .Where(f => f.DeletedAt == null && allActIds.Contains(f.LegislationId))
@@ -413,25 +448,28 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                         RoleName = u.Role != null ? u.Role.RoleName : "User",
                         ActCount = _context.LegislationRecords.Count(l => l.CreatedBy == u.UserId && l.DeletedAt == null && l.Active),
                         SectionCount = _context.LegislationSections.Count(s => s.DeletedAt == null && s.Legislation.CreatedBy == u.UserId && s.Legislation.DeletedAt == null && s.Legislation.Active),
+                        SubsidiaryCount = _context.SubsidiaryLegislations.Count(s => s.CreatedBy == u.UserId && s.DeletedAt == null && s.Active),
                         LastUploadAt = _context.LegislationRecords
                             .Where(l => l.CreatedBy == u.UserId && l.DeletedAt == null && l.Active)
                             .Max(l => (DateTime?)l.CreatedAt)
                     })
-                    .OrderByDescending(u => u.ActCount).ThenBy(u => u.FullName)
+                    .OrderByDescending(u => u.ActCount + u.SubsidiaryCount).ThenBy(u => u.FullName)
                     .ToListAsync(ct);
 
                 userActivities = users
-                    .Select(u => new DashboardUserActivityDto(u.UserId, u.FullName, u.Email, u.RoleName, u.ActCount, u.SectionCount, u.LastUploadAt))
+                    .Select(u => new DashboardUserActivityDto(u.UserId, u.FullName, u.Email, u.RoleName, u.ActCount, u.SectionCount, u.SubsidiaryCount, u.LastUploadAt))
                     .ToList();
 
                 sysRecent = await _mediator.Send(new SearchLegislationRecordsQuery(new LegislationRecordFilter { Limit = 15 }), ct);
+                sysSubRecent = await _mediator.Send(new SearchSubsidiaryRecordsQuery(new SubsidiaryFilter { Limit = 10 }), ct);
             }
 
             return new UserDashboardDto(
                 req.CurrentUserId, req.CurrentUserName, req.CurrentUserRole, req.CanViewAllUsers,
                 myTotalActs, myTotalSections, myTotalFiles, myPublished, myNeedsReview,
                 myStatusBreakdown, myRecent,
-                sysActs, sysSections, sysFiles, sysBreakdown, userActivities, sysRecent);
+                sysActs, sysSections, sysFiles, sysBreakdown, userActivities, sysRecent,
+                myPuaCount, myPubCount, mySubRecent, sysPuaCount, sysPubCount, sysSubRecent);
         }
     }
 

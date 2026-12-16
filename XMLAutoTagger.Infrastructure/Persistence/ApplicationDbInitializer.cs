@@ -38,6 +38,9 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 // Ensure Legislation V2 tables, indexes, and lookup seeds exist
                 await EnsureLegislationSchemaV2Async();
 
+                // Ensure Subsidiary (PU(A)/PU(B)) tables and indexes exist
+                await EnsureSubsidiarySchemaV1Async();
+
                 // Ensure all Main, Legal, and OCR menu screens are registered with default role permissions
                 await EnsureModuleScreensSeededAsync();
 
@@ -103,6 +106,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legal", Name = "Legal", Order = (short)20 },
                 new { Code = "legislation", Name = "Legislation", Order = (short)30 },
                 new { Code = "ocr", Name = "OCR", Order = (short)40 },
+                new { Code = "lookup", Name = "Lookup", Order = (short)45 },
                 new { Code = "admin", Name = "Admin", Order = (short)50 },
             };
 
@@ -148,6 +152,27 @@ namespace XMLAutoTagger.Infrastructure.Persistence
             _logger.LogInformation("Legislation V2 schema and lookup seeds verified.");
         }
 
+        private async Task EnsureSubsidiarySchemaV1Async()
+        {
+            var baseDir = AppContext.BaseDirectory;
+            var sqlPath = Path.Combine(baseDir, "Persistence", "Sql", "Subsidiary_PUA_PUB_Tables_V1.sql");
+            if (!File.Exists(sqlPath))
+            {
+                var devPath = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "XMLAutoTagger.Infrastructure", "Persistence", "Sql", "Subsidiary_PUA_PUB_Tables_V1.sql"));
+                if (File.Exists(devPath)) sqlPath = devPath;
+            }
+
+            if (!File.Exists(sqlPath))
+            {
+                _logger.LogWarning("Subsidiary_PUA_PUB_Tables_V1.sql not found at {SqlPath}; skipping schema sync.", sqlPath);
+                return;
+            }
+
+            var sql = await File.ReadAllTextAsync(sqlPath);
+            await _context.Database.ExecuteSqlRawAsync(sql);
+            _logger.LogInformation("Subsidiary (PU(A)/PU(B)) V1 schema verified.");
+        }
+
         private async Task EnsureModuleScreensSeededAsync()
         {
             var desiredScreens = new[]
@@ -170,10 +195,19 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legislation", Name = "Legislation", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-book-2", Route = "/Legislation", Sort = (short)20, Parent = (string?)null },
                 new { Code = "pdf_tagging", Name = "Gazette & Act Tagger", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-file-code", Route = "/PdfTagging", Sort = (short)30, Parent = (string?)null },
                 new { Code = "legislation_records", Name = "Principal Act Records", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-database", Route = "/Legislation/Records", Sort = (short)40, Parent = (string?)null },
+                new { Code = "subsidiary_records", Name = "Subsidiary (PU(A)/PU(B))", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-files", Route = "/Subsidiary/Records", Sort = (short)45, Parent = (string?)null },
 
                 // OCR (40)
                 new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "OCR", GroupOrder = (short)40, Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = (short)10, Parent = (string?)null },
                 new { Code = "ocr_scanned", Name = "Scanned PDF", Group = "OCR", GroupOrder = (short)40, Icon = "ti-scan", Route = "/Ocr/Scanned", Sort = (short)20, Parent = (string?)null },
+
+                // Lookup (45)
+                new { Code = "lookup_management", Name = "All Lookup Tables", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-list-details", Route = "/Admin/Lookups", Sort = (short)10, Parent = (string?)null },
+                new { Code = "lkp_jurisdictions", Name = "Jurisdictions", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-world", Route = "/Admin/Lookups?tab=jurisdictions", Sort = (short)20, Parent = (string?)null },
+                new { Code = "lkp_categories", Name = "File Categories", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-folder", Route = "/Admin/Lookups?tab=categories", Sort = (short)30, Parent = (string?)null },
+                new { Code = "lkp_types", Name = "File Types", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-tags", Route = "/Admin/Lookups?tab=types", Sort = (short)40, Parent = (string?)null },
+                new { Code = "lkp_statuses", Name = "Extraction Statuses", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-flag", Route = "/Admin/Lookups?tab=statuses", Sort = (short)50, Parent = (string?)null },
+                new { Code = "lkp_subjects", Name = "Act Subjects", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-bookmarks", Route = "/Admin/Lookups?tab=subjects", Sort = (short)60, Parent = (string?)null },
 
                 // Admin (50)
                 new { Code = "tagging_rules", Name = "Tagging rules", Group = "Admin", GroupOrder = (short)50, Icon = "ti-adjustments", Route = "#", Sort = (short)10, Parent = (string?)null },

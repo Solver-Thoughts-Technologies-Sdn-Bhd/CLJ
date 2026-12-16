@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using XMLAutoTagger.Domain.Entities;
 using XMLAutoTagger.Domain.Entities.Legislation;
+using XMLAutoTagger.Domain.Entities.Subsidiary;
 
 namespace XMLAutoTagger.Domain.Interfaces
 {
@@ -36,6 +37,17 @@ namespace XMLAutoTagger.Domain.Interfaces
         DbSet<LegislationDocumentFile> LegislationDocumentFiles { get; }
         DbSet<ScannedPdfDocument> ScannedPdfDocuments { get; }
         DbSet<ScannedPdfPage> ScannedPdfPages { get; }
+
+        // Subsidiary (PU(A) / PU(B))
+        DbSet<SubsidiaryLegislation> SubsidiaryLegislations { get; }
+        DbSet<SubsidiaryPreamble> SubsidiaryPreambles { get; }
+        DbSet<SubsidiarySection> SubsidiarySections { get; }
+        DbSet<SubsidiarySectionPara> SubsidiarySectionParas { get; }
+        DbSet<SubsidiarySchedule> SubsidiarySchedules { get; }
+        DbSet<SubsidiaryScheduleTable> SubsidiaryScheduleTables { get; }
+        DbSet<SubsidiaryDocumentFile> SubsidiaryDocumentFiles { get; }
+        DbSet<SubsidiaryScannedPdfDocument> SubsidiaryScannedPdfDocuments { get; }
+        DbSet<SubsidiaryScannedPdfPage> SubsidiaryScannedPdfPages { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

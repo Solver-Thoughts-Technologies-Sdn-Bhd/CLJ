@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using XMLAutoTagger.Application.Features.SubsidiaryRecords;
 
 namespace XMLAutoTagger.Application.Features.LegislationRecords
 {
@@ -23,12 +24,17 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         public byte[] PdfBytes { get; set; } = Array.Empty<byte>();
         public string Language { get; set; } = "ENGLISH";
         public string? VersionLabel { get; set; }
+        public string? StateApplied { get; set; }
+        public string? PrincipalActDfn { get; set; }
+        public string? PrincipalActNo { get; set; }
+        public string? PrincipalActTitle { get; set; }
         public Guid? ActSubjectsId { get; set; }
         public Guid UserId { get; set; }
         public bool IsScanned { get; set; }
         public string? OcrEngineName { get; set; }
         public string? OcrEngineVersion { get; set; }
         public int? PhysicalPageCount { get; set; }
+        public bool IsAmending { get; set; }
     }
 
     public sealed record SavePrincipalActResult(
@@ -46,6 +52,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
     public sealed record LegislationRecordSummaryDto(
         Guid LegislationId,
         string LegislationLevel,
+        bool LegislationAmend,
         string? Number,
         string? Title,
         string? Language,
@@ -72,6 +79,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         public string? StatusCode { get; set; }
         public Guid? SubjectId { get; set; }
         public Guid? CreatedBy { get; set; }
+        public bool? IsAmending { get; set; }
         public int Limit { get; set; } = 100;
     }
 
@@ -137,6 +145,8 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         DateTime? TableInParliament,
         string? Number,
         string? Title,
+        string? StateApplied,
+        string? PrincipalActDfn,
         string? PrincipalActNo,
         string? PrincipalActTitle,
         DateTime? InForceFrom,
@@ -173,6 +183,10 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         public DateTime? InForceFrom { get; set; }
         public DateTime? GazetteDate { get; set; }
         public string? VersionLabel { get; set; }
+        public string? StateApplied { get; set; }
+        public string? PrincipalActDfn { get; set; }
+        public string? PrincipalActNo { get; set; }
+        public string? PrincipalActTitle { get; set; }
         public Guid? ActSubjectsId { get; set; }
         public string? ExtractionStatusCode { get; set; }
         public Guid UpdatedBy { get; set; }
@@ -211,6 +225,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         string RoleName,
         int ActCount,
         int SectionCount,
+        int SubsidiaryCount,
         DateTime? LastUploadAt);
 
     public sealed record UserDashboardDto(
@@ -230,7 +245,13 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         int SystemTotalFiles,
         List<DashboardStatusCountDto> SystemStatusBreakdown,
         List<DashboardUserActivityDto> UserActivities,
-        List<LegislationRecordSummaryDto> SystemRecentActs);
+        List<LegislationRecordSummaryDto> SystemRecentActs,
+        int MyPuaCount,
+        int MyPubCount,
+        List<SubsidiarySummaryDto> MyRecentSubsidiary,
+        int SystemPuaCount,
+        int SystemPubCount,
+        List<SubsidiarySummaryDto> SystemRecentSubsidiary);
 
     public sealed record MySectionSummaryDto(
         Guid LegislationSectionId,

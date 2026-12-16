@@ -72,17 +72,18 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Commands
 
             var uid = req.UserId == Guid.Empty ? SystemUserFallback : req.UserId;
             var level = legEl.Attribute("LEVEL")?.Value?.Trim();
-            if (string.IsNullOrEmpty(level)) level = "FEDERALPRINCIPAL";
+            if (string.IsNullOrEmpty(level)) level = req.IsAmending ? "STATEAMENDING" : "FEDERALPRINCIPAL";
 
             string? Val(string name) => legEl.Element(name)?.Value?.Trim();
             var number = Val("NUMBER") ?? Path.GetFileNameWithoutExtension(req.OriginalFileName);
             var title = Val("TITLE") ?? number;
             var language = Val("LANGUAGE") ?? req.Language;
 
+            var targetTypeCode = req.IsAmending ? "AMENDING_ACT" : "PRINCIPAL_ACT";
             var lookupType = await _context.FileTypes.AsNoTracking()
                 .Include(t => t.FileCategory).ThenInclude(c => c.Jurisdiction)
                 .FirstOrDefaultAsync(t =>
-                    t.DeletedAt == null && t.TypeCode == "PRINCIPAL_ACT" &&
+                    t.DeletedAt == null && t.TypeCode == targetTypeCode &&
                     t.FileCategory.DeletedAt == null && t.FileCategory.CategoryCode == "ACTS" &&
                     t.FileCategory.Jurisdiction.DeletedAt == null && t.FileCategory.Jurisdiction.JurisdictionCode == "FEDERAL", ct);
 
@@ -118,11 +119,13 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Commands
                 TableInParliament = ParseFlexDate(Val("TABLEINPARLIAMENT")),
                 Number = number,
                 Title = title,
+                StateApplied = Val("STATEAPPLIED"),
+                PrincipalActDfn = Val("PRINCIPALACTDFN"),
                 PrincipalActNo = Val("PRINCIPALACTNO"),
                 PrincipalActTitle = Val("PRINCIPALACTTITLE"),
                 InForceFrom = ParseFlexDate(Val("INFORCEFROM")),
                 GazetteDate = ParseFlexDate(Val("GAZETTEDATE")),
-                LegislationAmend = false,
+                LegislationAmend = req.IsAmending,
                 VersionNumber = nextVersion,
                 VersionLabel = versionLabel,
                 JurisdictionId = lookupType?.FileCategory.JurisdictionId,
@@ -392,6 +395,10 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Commands
             entity.InForceFrom = req.InForceFrom?.Date;
             entity.GazetteDate = req.GazetteDate?.Date;
             entity.VersionLabel = req.VersionLabel;
+            entity.StateApplied = req.StateApplied;
+            entity.PrincipalActDfn = req.PrincipalActDfn;
+            entity.PrincipalActNo = req.PrincipalActNo;
+            entity.PrincipalActTitle = req.PrincipalActTitle;
             entity.ActSubjectsId = req.ActSubjectsId;
             entity.UpdatedBy = uid;
 

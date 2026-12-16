@@ -1,0 +1,244 @@
+@page "/Admin/Lookups"
+@model XMLAutoTagger.WebAPI.Pages.Admin.LookupsModel
+@{
+    ViewData["Title"] = "Lookup Tables";
+    ViewData["PageHeading"] = "Lookup Tables";
+    ViewData["PageSubtitle"] = "Manage Jurisdictions, File Categories, File Types, Extraction Statuses, and Act Subjects";
+    ViewData["ActivePage"] = "Lookups";
+}
+
+<!-- Tabs -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;">
+    <button type="button" class="btn btn-sm btn-accent lkp-tab" data-tab="jurisdictions" onclick="switchTab('jurisdictions', this)">1. Jurisdictions</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="categories" onclick="switchTab('categories', this)">2. File Categories</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="types" onclick="switchTab('types', this)">3. File Types</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="statuses" onclick="switchTab('statuses', this)">4. Extraction Statuses</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="subjects" onclick="switchTab('subjects', this)">5. Act Subjects</button>
+  </div>
+</div>
+
+<div class="g2" style="gap:16px;align-items:start;">
+  <!-- Left: Table List -->
+  <div class="card" style="min-width:0;">
+    <div class="card-hdr">
+      <div class="card-title" id="lkpListTitle">Jurisdictions</div>
+      <span id="lkpCount" style="font-size:11.5px;color:var(--tm);">Loading...</span>
+    </div>
+    <div class="card-body" style="overflow-x:auto;">
+      <table class="tbl">
+        <thead id="lkpHead"></thead>
+        <tbody id="lkpBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Right: Create / Edit Form -->
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title" id="lkpFormTitle">New Record</div>
+      <button type="button" class="btn btn-xs" onclick="resetForm()">+ New</button>
+    </div>
+    <div class="card-body">
+      <div id="lkpFormFields"></div>
+      <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
+        <button type="button" class="btn btn-sm btn-accent" onclick="saveItem()"><i class="ti ti-device-floppy"></i> Save</button>
+        <button type="button" class="btn btn-sm" onclick="resetForm()">Reset</button>
+        <span id="lkpMsg" style="font-size:12px;color:var(--tg);"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  let data = { jurisdictions: [], fileCategories: [], fileTypes: [], extractionStatuses: [], actSubjects: [] };
+  let activeTab = 'jurisdictions';
+  let editId = null;
+
+  async function loadAll() {
+    const params = new URLSearchParams(window.location.search);
+    const initTab = params.get('tab');
+    if (initTab && ['jurisdictions','categories','types','statuses','subjects'].includes(initTab)) {
+      activeTab = initTab;
+      document.querySelectorAll('.lkp-tab').forEach(b => b.classList.toggle('btn-accent', b.dataset.tab === activeTab));
+    }
+    const res = await fetch('/api/v1/lookups');
+    data = await res.json();
+    renderTab();
+  }
+
+  function switchTab(tab, btn) {
+    activeTab = tab;
+    editId = null;
+    document.querySelectorAll('.lkp-tab').forEach(b => b.classList.remove('btn-accent'));
+    btn.classList.add('btn-accent');
+    renderTab();
+  }
+
+  function renderTab() {
+    document.getElementById('lkpMsg').textContent = '';
+    if (activeTab === 'jurisdictions') {
+      document.getElementById('lkpListTitle').textContent = 'Jurisdictions';
+      document.getElementById('lkpCount').textContent = `${data.jurisdictions.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Name</th><th>Order</th><th>Active</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = data.jurisdictions.map(x => `
+        <tr>
+          <td><strong>${esc(x.jurisdictionCode)}</strong></td>
+          <td>${esc(x.jurisdictionName)}</td>
+          <td>${x.displayOrder}</td>
+          <td>${x.active ? '<span class="badge b-s">Yes</span>' : '<span class="badge b-r">No</span>'}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.jurisdictionId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delItem('jurisdictions','${x.jurisdictionId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else if (activeTab === 'categories') {
+      document.getElementById('lkpListTitle').textContent = 'File Categories';
+      document.getElementById('lkpCount').textContent = `${data.fileCategories.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Jurisdiction</th><th>Code</th><th>No</th><th>Name</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = data.fileCategories.map(x => `
+        <tr>
+          <td>${esc(x.jurisdictionName)}</td>
+          <td><strong>${esc(x.categoryCode)}</strong></td>
+          <td>${x.categoryNumber}</td>
+          <td>${esc(x.categoryName)}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.fileCategoryId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delItem('categories','${x.fileCategoryId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else if (activeTab === 'types') {
+      document.getElementById('lkpListTitle').textContent = 'File Types';
+      document.getElementById('lkpCount').textContent = `${data.fileTypes.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Category</th><th>Code</th><th>Suffix</th><th>Name</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = data.fileTypes.map(x => `
+        <tr>
+          <td>${esc(x.categoryName)}</td>
+          <td><strong>${esc(x.typeCode)}</strong></td>
+          <td>${esc(x.typeSuffix || '')}</td>
+          <td>${esc(x.typeName)}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.fileTypeId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delItem('types','${x.fileTypeId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else if (activeTab === 'statuses') {
+      document.getElementById('lkpListTitle').textContent = 'Extraction Statuses';
+      document.getElementById('lkpCount').textContent = `${data.extractionStatuses.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Display Name</th><th>Order</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = data.extractionStatuses.map(x => `
+        <tr>
+          <td><strong>${esc(x.statusCode)}</strong></td>
+          <td>${esc(x.displayName)}</td>
+          <td>${x.displayOrder}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.extractionStatusId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delItem('statuses','${x.extractionStatusId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else {
+      document.getElementById('lkpListTitle').textContent = 'Act Subjects';
+      document.getElementById('lkpCount').textContent = `${data.actSubjects.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Subject Name</th><th>Order</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = data.actSubjects.map(x => `
+        <tr>
+          <td><strong>${esc(x.actSubjectsCode)}</strong></td>
+          <td>${esc(x.actSubjectsName)}</td>
+          <td>${x.displayOrder}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.actSubjectsId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delItem('subjects','${x.actSubjectsId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    }
+    renderForm();
+  }
+
+  function resetForm() { editId = null; renderForm(); }
+
+  function editItem(id) { editId = id; renderForm(); }
+
+  function renderForm() {
+    document.getElementById('lkpFormTitle').textContent = editId ? 'Edit Record' : 'New Record';
+    const f = document.getElementById('lkpFormFields');
+
+    if (activeTab === 'jurisdictions') {
+      const it = data.jurisdictions.find(x => x.jurisdictionId === editId) || { jurisdictionCode: '', jurisdictionName: '', displayOrder: 1, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Code</label><input id="fCode" class="inp" value="${esc(it.jurisdictionCode)}" /></div>
+        <div class="form-row"><label class="lbl">Name</label><input id="fName" class="inp" value="${esc(it.jurisdictionName)}" /></div>
+        <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else if (activeTab === 'categories') {
+      const it = data.fileCategories.find(x => x.fileCategoryId === editId) || { jurisdictionId: data.jurisdictions[0]?.jurisdictionId || '', categoryCode: '', categoryNumber: 1, categoryName: '', usesImplicitType: false, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Jurisdiction</label><select id="fJur" class="inp">${data.jurisdictions.map(j => `<option value="${j.jurisdictionId}" ${j.jurisdictionId === it.jurisdictionId ? 'selected' : ''}>${esc(j.jurisdictionName)}</option>`).join('')}</select></div>
+        <div class="form-row"><label class="lbl">Category Code</label><input id="fCode" class="inp" value="${esc(it.categoryCode)}" /></div>
+        <div class="form-row"><label class="lbl">Category Number</label><input id="fOrd" type="number" class="inp" value="${it.categoryNumber}" /></div>
+        <div class="form-row"><label class="lbl">Category Name</label><input id="fName" class="inp" value="${esc(it.categoryName)}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:6px;"><input type="checkbox" id="fImpl" ${it.usesImplicitType ? 'checked' : ''} /> Uses Implicit Type</label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else if (activeTab === 'types') {
+      const it = data.fileTypes.find(x => x.fileTypeId === editId) || { fileCategoryId: data.fileCategories[0]?.fileCategoryId || '', typeCode: '', typeSuffix: '', typeName: '', isImplicit: false, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">File Category</label><select id="fCat" class="inp">${data.fileCategories.map(c => `<option value="${c.fileCategoryId}" ${c.fileCategoryId === it.fileCategoryId ? 'selected' : ''}>${esc(c.categoryName)}</option>`).join('')}</select></div>
+        <div class="form-row"><label class="lbl">Type Code</label><input id="fCode" class="inp" value="${esc(it.typeCode)}" /></div>
+        <div class="form-row"><label class="lbl">Type Suffix</label><input id="fSuf" class="inp" value="${esc(it.typeSuffix || '')}" /></div>
+        <div class="form-row"><label class="lbl">Type Name</label><input id="fName" class="inp" value="${esc(it.typeName)}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:6px;"><input type="checkbox" id="fImpl" ${it.isImplicit ? 'checked' : ''} /> Is Implicit</label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else if (activeTab === 'statuses') {
+      const it = data.extractionStatuses.find(x => x.extractionStatusId === editId) || { statusCode: '', displayName: '', displayOrder: 1, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Status Code</label><input id="fCode" class="inp" value="${esc(it.statusCode)}" /></div>
+        <div class="form-row"><label class="lbl">Display Name</label><input id="fName" class="inp" value="${esc(it.displayName)}" /></div>
+        <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else {
+      const it = data.actSubjects.find(x => x.actSubjectsId === editId) || { actSubjectsCode: '', actSubjectsName: '', displayOrder: 1, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Subject Code</label><input id="fCode" class="inp" value="${esc(it.actSubjectsCode)}" /></div>
+        <div class="form-row"><label class="lbl">Subject Name</label><input id="fName" class="inp" value="${esc(it.actSubjectsName)}" /></div>
+        <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    }
+  }
+
+  async function saveItem() {
+    let payload = {};
+    if (activeTab === 'jurisdictions') {
+      payload = { jurisdictionCode: v('fCode'), jurisdictionName: v('fName'), displayOrder: n('fOrd'), active: c('fActive') };
+    } else if (activeTab === 'categories') {
+      payload = { jurisdictionId: v('fJur'), categoryCode: v('fCode'), categoryNumber: n('fOrd'), categoryName: v('fName'), usesImplicitType: c('fImpl'), active: c('fActive') };
+    } else if (activeTab === 'types') {
+      payload = { fileCategoryId: v('fCat'), typeCode: v('fCode'), typeSuffix: v('fSuf'), typeName: v('fName'), isImplicit: c('fImpl'), active: c('fActive') };
+    } else if (activeTab === 'statuses') {
+      payload = { statusCode: v('fCode'), displayName: v('fName'), displayOrder: n('fOrd'), active: c('fActive') };
+    } else {
+      payload = { actSubjectsCode: v('fCode'), actSubjectsName: v('fName'), displayOrder: n('fOrd'), active: c('fActive') };
+    }
+
+    const url = editId ? `/api/v1/lookups/${activeTab}/${editId}` : `/api/v1/lookups/${activeTab}`;
+    const res = await fetch(url, { method: editId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!res.ok) { const e = await res.json(); return alert(e.message || 'Save failed.'); }
+    editId = null;
+    await loadAll();
+    document.getElementById('lkpMsg').textContent = 'Saved!';
+  }
+
+  async function delItem(tab, id) {
+    if (!confirm('Delete this lookup record?')) return;
+    const res = await fetch(`/api/v1/lookups/${tab}/${id}`, { method: 'DELETE' });
+    if (!res.ok) return alert('Delete failed (record may be in use).');
+    await loadAll();
+  }
+
+  const v = id => document.getElementById(id).value.trim();
+  const n = id => parseInt(document.getElementById(id).value || '1', 10);
+  const c = id => document.getElementById(id).checked;
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  loadAll();
+</script>
+}

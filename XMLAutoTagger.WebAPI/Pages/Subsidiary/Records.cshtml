@@ -1,0 +1,162 @@
+@page "/Subsidiary/Records"
+@model XMLAutoTagger.WebAPI.Pages.Subsidiary.RecordsModel
+@{
+    ViewData["Title"] = "Subsidiary (PU(A)/PU(B))";
+    ViewData["PageHeading"] = "Subsidiary Legislation (PU(A) & PU(B))";
+    ViewData["PageSubtitle"] = "Search, inspect, edit, and re-export PU(A) and PU(B) instruments stored in subsidiary.*";
+    ViewData["ActivePage"] = "SubsidiaryRecords";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-search"></i> Search Subsidiary Instruments</div>
+    <a href="/PdfTagging" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Tag PU(A) / PU(B)</a>
+  </div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto auto;gap:10px;align-items:end;">
+      <div>
+        <label class="lbl">Keyword</label>
+        <input id="sQuery" class="inp" placeholder="PU(A) number, title, principal act..." />
+      </div>
+      <div>
+        <label class="lbl">PU Kind</label>
+        <select id="sKind" class="inp">
+          <option value="">All (PU(A) &amp; PU(B))</option>
+          <option value="PUA">PU(A)</option>
+          <option value="PUB">PU(B)</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Language</label>
+        <select id="sLang" class="inp">
+          <option value="">All Languages</option>
+          <option value="ENGLISH">English</option>
+          <option value="MALAY">Malay</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Status</label>
+        <select id="sStatus" class="inp"><option value="">All Statuses</option></select>
+      </div>
+      <div style="padding-bottom:6px;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" id="sMineOnly" /> My Uploads Only
+        </label>
+      </div>
+      <div>
+        <button type="button" class="btn btn-sm btn-accent" onclick="loadSubRecords()"><i class="ti ti-search"></i> Search</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-files"></i> Stored PU(A) &amp; PU(B) Records</div>
+    <span id="subCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Number &amp; Title</th>
+          <th>Kind</th>
+          <th>Lang</th>
+          <th>Ver</th>
+          <th>Secs / Sch</th>
+          <th>Status</th>
+          <th>Uploaded By</th>
+          <th>Created Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="subBody">
+        <tr>
+          <td colspan="9" style="text-align:center;color:var(--tm);padding:28px;">
+            <i class="ti ti-loader-2 sub-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
+            Loading Subsidiary records...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  @@keyframes subSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .sub-spin { display: inline-block; animation: subSpin 0.8s linear infinite; }
+</style>
+
+@section Scripts {
+<script>
+  async function initSub() {
+    const lk = await (await fetch('/api/legislation-records/lookups')).json();
+    document.getElementById('sStatus').innerHTML = '<option value="">All Statuses</option>' +
+      lk.extractionStatuses.map(s => `<option value="${s.statusCode}">${s.displayName}</option>`).join('');
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('puKind')) document.getElementById('sKind').value = p.get('puKind');
+    if (p.get('mineOnly') === 'true') document.getElementById('sMineOnly').checked = true;
+    await loadSubRecords();
+  }
+
+  async function loadSubRecords() {
+    const body = document.getElementById('subBody');
+    const countEl = document.getElementById('subCount');
+    countEl.textContent = 'Loading...';
+    body.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--tm);padding:28px;"><i class="ti ti-loader-2 sub-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>Loading Subsidiary records...</td></tr>';
+
+    const qs = new URLSearchParams();
+    const q = document.getElementById('sQuery').value.trim();
+    const pk = document.getElementById('sKind').value;
+    const lang = document.getElementById('sLang').value;
+    const st = document.getElementById('sStatus').value;
+    const mine = document.getElementById('sMineOnly').checked;
+    if (q) qs.set('q', q);
+    if (pk) qs.set('puKind', pk);
+    if (lang) qs.set('language', lang);
+    if (st) qs.set('status', st);
+    if (mine) qs.set('mineOnly', 'true');
+
+    const res = await fetch('/api/v1/subsidiary-records?' + qs.toString());
+    const rows = await res.json();
+    countEl.textContent = `${rows.length} record(s)`;
+
+    if (rows.length === 0) {
+      body.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--tm);padding:24px;">No PU(A) / PU(B) records found.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map(r => `
+      <tr>
+        <td>
+          <a href="/Subsidiary/RecordDetail/${r.subsidiaryLegislationId}" style="font-weight:700;color:var(--ta);text-decoration:none;">${esc(r.number || r.puKind)}</a>
+          <div style="font-size:11px;color:var(--tm);max-width:290px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title || '')}</div>
+        </td>
+        <td><span class="badge b-a">${esc(r.puKind)}</span></td>
+        <td><span class="badge">${esc(r.language || '')}</span></td>
+        <td>v${r.versionNumber}</td>
+        <td>${r.sectionCount} / ${r.scheduleCount}</td>
+        <td><span class="badge">${esc(r.statusName || 'Extracted')}</span></td>
+        <td style="font-size:12px;">${esc(r.createdByName || 'System')}</td>
+        <td style="font-size:12px;white-space:nowrap;color:var(--ts);">${r.createdAt ? new Date(r.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+        <td style="white-space:nowrap;">
+          <a href="/Subsidiary/RecordDetail/${r.subsidiaryLegislationId}" class="btn btn-xs btn-accent">Forms</a>
+          <a href="/api/v1/subsidiary-records/${r.subsidiaryLegislationId}/xml" class="btn btn-xs">XML</a>
+          <a href="/api/v1/subsidiary-records/${r.subsidiaryLegislationId}/pdf" class="btn btn-xs">PDF</a>
+          <button type="button" class="btn btn-xs" onclick="delSub('${r.subsidiaryLegislationId}')">Del</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function delSub(id) {
+    if (!confirm('Soft-delete this Subsidiary record?')) return;
+    const res = await fetch(`/api/v1/subsidiary-records/${id}`, { method: 'DELETE' });
+    if (res.ok) await loadSubRecords();
+  }
+
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  document.getElementById('sQuery').addEventListener('keydown', e => { if (e.key === 'Enter') loadSubRecords(); });
+  initSub();
+</script>
+}
