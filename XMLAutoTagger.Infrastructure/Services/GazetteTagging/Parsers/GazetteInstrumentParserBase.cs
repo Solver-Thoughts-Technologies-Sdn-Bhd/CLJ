@@ -43,9 +43,9 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
 
         private static readonly Regex GazetteLine = new(@"(?<d>\d{1,2})\s*hb\s+(?<m>[A-Za-z]+)\s+(?<y>\d{4})", RegexOptions.IgnoreCase);
         private static readonly Regex PageNumber = new(@"^\d{3,5}$");
-        private static readonly Regex ActHeading = new(@"^[A-Z][A-Z'&,\-]*(?:\s+[A-Z][A-Z'&,\-]*)+(?:\s+\d{4})?$");
-        private static readonly Regex PreambleMarker = new(@"^(?<en>In\s+exercise\s+of\s+the\s+powers)|^(?<ms>Pada\s+menjalankan\s+kuasa)", RegexOptions.IgnoreCase);
-        private static readonly Regex MadeLine = new(@"^(Made|Dibuat)\s+\d{1,2}\s+[A-Za-z]+\s+\d{4}$", RegexOptions.IgnoreCase);
+        private static readonly Regex ActHeading = new(@"^[A-Z][A-Z'&,\-]*(?:\s+[A-Z][A-Z'&,\-]*)+(?:\s+\d{4}(?:-\d{4})?)?$");
+        private static readonly Regex PreambleMarker = new(@"^(?<en>(?:In\s+exercise\s+of\s+the\s+powers|Pursuant\s+to\s+))|^(?<ms>(?:Pada\s+menjalankan\s+kuasa|Menurut\s+))", RegexOptions.IgnoreCase);
+        private static readonly Regex MadeLine = new(@"^(Made|Dibuat|Diperbuat|Dated|Bertarikh)\s+(?:(?:pada|on|the|this)\s+)*\d{1,2}(?:hb|st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}\.?$", RegexOptions.IgnoreCase);
         private static readonly Regex ScheduleHeading = new(@"^((FIRST |SECOND |THIRD )?SCHEDULE|JADUAL( PERTAMA| KEDUA| KETIGA)?|(?:APPENDIX|LAMPIRAN)(?:\s+[A-Z0-9]+)?)$", RegexOptions.IgnoreCase);
         private static readonly Regex TocStart = new(@"^(SUSUNAN\s+(?:ATURAN|PERATURAN|KAEDAH)|ARRANGEMENT\s+OF\s+(?:ORDERS|RULES|REGULATIONS))\b", RegexOptions.IgnoreCase);
         private static readonly Regex OrderHeading = new(@"^(?:Aturan|Order)\s+\d+[A-Z]?\b", RegexOptions.IgnoreCase);
@@ -248,6 +248,16 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers
                             FlushBlock(cur!);
                             cur!.Schedules.Add(new ScheduleInfo { Heading = text, FirstPage = line.PageNumber, LastPage = line.PageNumber });
                             stage = Stage.Schedule;
+                        }
+                        else if (KindLetter == "B" && cur!.Language == DocLanguage.Malay && cur.Sections.Count == 0
+                                 && ActHeading.IsMatch(text))
+                        {
+                            // Older bilingual PU(B) notices place the English Act heading immediately after the Malay preamble
+                            FlushBlock(cur);
+                            cur = new InstrumentVersion { Number = lastNumber ?? "" };
+                            cur.TitleLines.Add(text);
+                            versions.Add(cur);
+                            stage = Stage.Title;
                         }
                         else HandleBodyLine(cur!, line);
                         break;

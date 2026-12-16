@@ -24,6 +24,22 @@ public class BahasaMetadataExtractor
             var count=m.Parties.Count(p=>p.Role==roles[1]);
             m.Title=first.Name+" lwn. "+second.Name+(count>1?" & YANG LAIN":"");
         }
+        if(string.IsNullOrWhiteSpace(m.Title)) {
+            var criminal=M(header,@"(?m)^\s*(?<p1>PENDAKWA RAYA|PUBLIC PROSECUTOR|[A-Z][A-Z0-9 .,'&/-]{2,80})\s*\r?\n\s*(?:v\.?|lwn\.?)\s*\r?\n\s*(?<p2>[A-Z][A-Z0-9 .,'&/-]{2,80})\s*$");
+            if(criminal.Success) {
+                var p1=C(criminal.Groups["p1"].Value);
+                var p2=C(criminal.Groups["p2"].Value);
+                m.Title=$"{p1} lwn. {p2}";
+                if(m.Parties.Count==0) {
+                    m.Parties.Add(new Party(p1, "PENDAKWA RAYA", "", "", ""));
+                    m.Parties.Add(new Party(p2, "TERTUDUH", "", "", ""));
+                }
+            } else {
+                var topLine=M(header,@"^\s*(?<p1>[^\n\[]+?)\s+(?:v\.?|lwn\.?)\s+(?<p2>[^\n\[]+)");
+                if(topLine.Success)
+                    m.Title=$"{C(topLine.Groups["p1"].Value)} lwn. {C(topLine.Groups["p2"].Value)}";
+            }
+        }
         var lower=M(header,@"\[\s*Dalam Mahkamah(?<v>[\s\S]*?)(?=ALASAN PENGHAKIMAN|\z)");
         if(lower.Success) {
             var text="[Dalam Mahkamah"+lower.Groups["v"].Value;

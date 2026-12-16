@@ -6,11 +6,14 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using MediatR;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using XMLAutoTagger.Application.Common.Interfaces;
+using XMLAutoTagger.Application.Features.CaseLawRecords;
+using XMLAutoTagger.Application.Features.CaseLawRecords.Commands;
 using XMLAutoTagger.Application.Features.LegalPdf.DTOs;
 using XMLAutoTagger.Infrastructure.Services.LegalPdf.Models;
 
@@ -22,17 +25,23 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
     {
         private readonly ILegalPdfConversionService _conversionService;
         private readonly ITimeLimitedDataProtector _reviewProtector;
+        private readonly IMediator _mediator;
+        private readonly ICurrentUserService _currentUser;
         private readonly ILogger<LegalPdfController> _logger;
 
         public LegalPdfController(
             ILegalPdfConversionService conversionService,
             IDataProtectionProvider protectionProvider,
+            IMediator mediator,
+            ICurrentUserService currentUser,
             ILogger<LegalPdfController> logger)
         {
             _conversionService = conversionService;
             _reviewProtector = protectionProvider
                 .CreateProtector("Casefile.ClassificationReview.v1")
                 .ToTimeLimitedDataProtector();
+            _mediator = mediator;
+            _currentUser = currentUser;
             _logger = logger;
         }
 
@@ -112,6 +121,28 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                 resultWithState.Response.ReviewToken = _reviewProtector.Protect(
                     resultWithState.SerializedState,
                     TimeSpan.FromMinutes(30));
+
+                try
+                {
+                    var saved = await _mediator.Send(new SaveCaseLawFromConversionCommand(new SaveCaseLawFromConversionRequest
+                    {
+                        OriginalFileName = file.FileName,
+                        PdfBytes = bytes,
+                        XmlContent = resultWithState.Response.Xml,
+                        TablesXml = resultWithState.Response.TablesXml,
+                        PageTablesXml = resultWithState.Response.PageTablesXml,
+                        PageCount = resultWithState.Response.PageCount,
+                        Metadata = resultWithState.Response.Metadata,
+                        UserId = _currentUser.UserId ?? Guid.Empty,
+                        IsScanned = false
+                    }), ct);
+                    resultWithState.Response.SavedJudgmentId = saved.CaseJudgmentId;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Case law persistence to caselaw.* failed for {FileName}; returning XML anyway.", file.FileName);
+                }
+
                 return Ok(resultWithState.Response);
             }
             catch (OperationCanceledException)

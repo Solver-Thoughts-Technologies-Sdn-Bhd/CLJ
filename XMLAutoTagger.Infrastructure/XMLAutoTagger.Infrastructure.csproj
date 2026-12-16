@@ -30,6 +30,9 @@
     <None Update="Persistence\Sql\Subsidiary_PUA_PUB_Tables_V1.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Persistence\Sql\CaseLaw_Tables_V1.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>

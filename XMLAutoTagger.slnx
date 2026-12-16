@@ -5,4 +5,5 @@
     <Project Path="XMLAutoTagger.Infrastructure/XMLAutoTagger.Infrastructure.csproj" />
     <Project Path="XMLAutoTagger.WebAPI/XMLAutoTagger.WebAPI.csproj" />
   </Folder>
+  <Project Path="XMLAutoTagger.Tests/XMLAutoTagger.Tests.csproj" />
 </Solution>

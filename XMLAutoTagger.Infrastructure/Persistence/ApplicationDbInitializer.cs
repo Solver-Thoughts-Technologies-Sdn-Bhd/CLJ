@@ -41,6 +41,9 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 // Ensure Subsidiary (PU(A)/PU(B)) tables and indexes exist
                 await EnsureSubsidiarySchemaV1Async();
 
+                // Ensure Case Law (CLJU/ILRU/SMCU) tables and indexes exist
+                await EnsureCaseLawSchemaV1Async();
+
                 // Ensure all Main, Legal, and OCR menu screens are registered with default role permissions
                 await EnsureModuleScreensSeededAsync();
 
@@ -173,6 +176,27 @@ namespace XMLAutoTagger.Infrastructure.Persistence
             _logger.LogInformation("Subsidiary (PU(A)/PU(B)) V1 schema verified.");
         }
 
+        private async Task EnsureCaseLawSchemaV1Async()
+        {
+            var baseDir = AppContext.BaseDirectory;
+            var sqlPath = Path.Combine(baseDir, "Persistence", "Sql", "CaseLaw_Tables_V1.sql");
+            if (!File.Exists(sqlPath))
+            {
+                var devPath = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "XMLAutoTagger.Infrastructure", "Persistence", "Sql", "CaseLaw_Tables_V1.sql"));
+                if (File.Exists(devPath)) sqlPath = devPath;
+            }
+
+            if (!File.Exists(sqlPath))
+            {
+                _logger.LogWarning("CaseLaw_Tables_V1.sql not found at {SqlPath}; skipping schema sync.", sqlPath);
+                return;
+            }
+
+            var sql = await File.ReadAllTextAsync(sqlPath);
+            await _context.Database.ExecuteSqlRawAsync(sql);
+            _logger.LogInformation("Case Law V1 schema verified.");
+        }
+
         private async Task EnsureModuleScreensSeededAsync()
         {
             var desiredScreens = new[]
@@ -189,6 +213,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legal_judges", Name = "Browse by Judge", Group = "Legal", GroupOrder = (short)20, Icon = "ti-gavel", Route = "/Legal/Judges", Sort = (short)30, Parent = (string?)null },
                 new { Code = "legal_calendar", Name = "My Calendar", Group = "Legal", GroupOrder = (short)20, Icon = "ti-calendar", Route = "/Legal/Calendar", Sort = (short)40, Parent = (string?)null },
                 new { Code = "legal_converter", Name = "Legal PDF Converter", Group = "Legal", GroupOrder = (short)20, Icon = "ti-scale", Route = "/Legal/Converter", Sort = (short)50, Parent = (string?)null },
+                new { Code = "caselaw_records", Name = "Case Law Records", Group = "Legal", GroupOrder = (short)20, Icon = "ti-files", Route = "/CaseLaw/Records", Sort = (short)60, Parent = (string?)null },
 
                 // Legislation (30)
                 new { Code = "dashboard", Name = "Dashboard", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-layout-dashboard", Route = "/Dashboard", Sort = (short)10, Parent = (string?)null },

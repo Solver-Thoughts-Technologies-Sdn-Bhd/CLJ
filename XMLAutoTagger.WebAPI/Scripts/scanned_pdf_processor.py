@@ -19,6 +19,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 def clean_xml_text(text: str) -> str:
+    text = re.sub(r"[\x00-\x08\x0B\x0C\x0E-\x1F]", "", text or "")
     replacements = {
         "&": "&amp;",
         "<": "&lt;",
@@ -50,7 +51,7 @@ def render_page_bgr(page, target_w=None, target_h=None, scale=1.5):
     return cv2.cvtColor(arr, cv2.COLOR_RGB2BGR), pil_img
 
 
-def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en"):
+def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en", dual_col=False):
     from paddleocr import PaddleOCR
 
     paddle_lang = {
@@ -75,20 +76,17 @@ def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en"):
     temp_dir.mkdir(parents=True, exist_ok=True)
     pages_data = []
 
-    for p_idx in range(len(pdf)):
-        page = pdf[p_idx]
-        pil_img = page.render(scale=scale).to_pil().convert("RGB")
-        w, h = pil_img.size
-        tmp_img = temp_dir / f"scan_paddle_p{p_idx+1}_{os.getpid()}.jpg"
-        pil_img.save(str(tmp_img), "JPEG")
+    def ocr_pil_slice(pil_slice, suffix, x_offset=0):
+        slice_lines = []
+        slice_words = []
+        tmp_img = temp_dir / f"scan_paddle_{suffix}_{os.getpid()}.jpg"
+        pil_slice.save(str(tmp_img), "JPEG")
         results = ocr.predict(input=str(tmp_img))
         try:
             tmp_img.unlink()
         except Exception:
             pass
 
-        lines = []
-        words = []
         for res in results:
             data = getattr(res, "json", None)
             if callable(data):
@@ -104,16 +102,31 @@ def run_paddle_ocr_on_pages(pdf, scale=1.2, lang="en"):
                 t = str(txt).strip()
                 if not t:
                     continue
-                lines.append(t)
+                slice_lines.append(t)
                 if idx < len(dt_polys):
                     poly = dt_polys[idx]
-                    xs = [int(pt[0]) for pt in poly]
+                    xs = [int(pt[0]) + x_offset for pt in poly]
                     ys = [int(pt[1]) for pt in poly]
-                    words.append({
+                    slice_words.append({
                         "Text": t,
                         "X1": min(xs), "Y1": min(ys),
                         "X2": max(xs), "Y2": max(ys),
                     })
+        return slice_lines, slice_words
+
+    for p_idx in range(len(pdf)):
+        page = pdf[p_idx]
+        pil_img = page.render(scale=scale).to_pil().convert("RGB")
+        w, h = pil_img.size
+
+        if dual_col and w > 40:
+            mid = w // 2
+            left_lines, left_words = ocr_pil_slice(pil_img.crop((0, 0, mid, h)), f"p{p_idx+1}_L", 0)
+            right_lines, right_words = ocr_pil_slice(pil_img.crop((mid, 0, w, h)), f"p{p_idx+1}_R", mid)
+            lines = left_lines + right_lines
+            words = left_words + right_words
+        else:
+            lines, words = ocr_pil_slice(pil_img, f"p{p_idx+1}", 0)
 
         pages_data.append({
             "PageNumber": p_idx + 1,
@@ -254,9 +267,31 @@ def detect_figure_boxes(bgr_img, words):
     return figures
 
 
+def find_column_gutter(words, page_w):
+    """Finds the vertical whitespace gutter near the center of the page."""
+    if not words or page_w <= 0:
+        return page_w / 2.0
+    bins = max(20, int(page_w // 8))
+    hist = [0] * bins
+    for w in words:
+        x1 = max(0, min(bins - 1, int(w["X1"] / page_w * bins)))
+        x2 = max(0, min(bins - 1, int(w["X2"] / page_w * bins)))
+        for b in range(x1, x2 + 1):
+            hist[b] += 1
+    lo = int(bins * 0.38)
+    hi = int(bins * 0.62)
+    best_b = bins // 2
+    best_val = 10**9
+    for b in range(lo, hi + 1):
+        if hist[b] < best_val:
+            best_val = hist[b]
+            best_b = b
+    return (best_b + 0.5) / bins * page_w
+
+
 def split_dual_column_lines(words, page_w):
     """Splits words into Left column then Right column for bilingual scanned pages."""
-    mid = page_w / 2.0
+    mid = find_column_gutter(words, page_w)
     left_words = [w for w in words if (w["X1"] + w["X2"]) / 2.0 < mid]
     right_words = [w for w in words if (w["X1"] + w["X2"]) / 2.0 >= mid]
 
@@ -281,9 +316,10 @@ def split_dual_column_lines(words, page_w):
     return group_lines(left_words), group_lines(right_words)
 
 
-def extract_form_xml(pages_data, root_tag):
+def extract_form_xml(pages_data, root_tag, pdf=None):
     xml = [f"<{root_tag}>", '  <TYPE>SCANNED_FORM</TYPE>']
     form_count = 0
+    table_count = 0
     page_stats = []
 
     for p in pages_data:
@@ -294,41 +330,49 @@ def extract_form_xml(pages_data, root_tag):
         body_lines = []
 
         for l in lines:
-            # Checkboxes like [ ] or [x] or ( )
-            cb_m = re.match(r"^(\[[ xX✓✔]?\]|☐|☑)\s*(.+)$", l)
+            # Checkboxes like [ ] or [x] or ( ) or ☐ / ☑
+            cb_m = re.match(r"^(\[[ xX✓✔]?\]|☐|☑|□|■)\s*(.+)$", l)
             if cb_m:
-                checked = "true" if any(ch in cb_m.group(1) for ch in ("x", "X", "✓", "✔", "☑")) else "false"
+                checked = "true" if any(ch in cb_m.group(1) for ch in ("x", "X", "✓", "✔", "☑", "■")) else "false"
                 checkboxes.append((checked, cb_m.group(2).strip()))
                 continue
 
-            # Key : Value or Key _____
-            kv_m = re.match(r"^([A-Za-z0-9\s/().,'-]{2,45})\s*:\s*(.*)$", l)
+            # Key : Value or Key ： Value (supports Latin, Malay, Arabic, Chinese)
+            kv_m = re.match(r"^([\w\u0600-\u06FF\u4E00-\u9FFF\s/().,'-]{1,60})\s*[:：]\s*(.*)$", l)
             if kv_m:
                 fields.append((kv_m.group(1).strip(), kv_m.group(2).strip()))
                 continue
 
-            blank_m = re.match(r"^([A-Za-z0-9\s/().,'-]{2,45})\s*(?:_{3,}|\.{4,})(.*)$", l)
+            blank_m = re.match(r"^([\w\u0600-\u06FF\u4E00-\u9FFF\s/().,'-]{1,60})\s*(?:_{3,}|\.{4,})(.*)$", l)
             if blank_m:
                 fields.append((blank_m.group(1).strip(), blank_m.group(2).strip()))
                 continue
 
             body_lines.append(l)
 
-        is_form_header = any(re.search(r"\b(BORANG|FORM|No\.\s*\d+)\b", l, re.IGNORECASE) for l in lines[:8])
-        if is_form_header or fields or checkboxes:
+        is_form_header = any(
+            re.search(r"(\b(BORANG|FORM|PERMOHONAN|APPLICATION|No\.\s*\d+)\b|نموذج|استمارة|表格|申请表)", l, re.IGNORECASE)
+            for l in lines[:8]
+        )
+        page_tables = []
+        if pdf is not None:
+            bgr, _ = render_page_bgr(pdf[p["PageNumber"] - 1], target_w=p["Width"], target_h=p["Height"])
+            for t in detect_table_grids(bgr):
+                page_tables.append(table_to_html(t, p["Words"]))
+                table_count += 1
+
+        if is_form_header or fields or checkboxes or page_tables:
             form_count += 1
 
         xml.append(f'  <PAGE number="{pnum}">')
         xml.append("    <FORM>")
         for l in body_lines[:3]:
-            if re.search(r"\b(BORANG|FORM|No\.\s*\d+)\b", l, re.IGNORECASE):
+            if re.search(r"(\b(BORANG|FORM|No\.\s*\d+)\b|نموذج|استمارة|表格|申请表)", l, re.IGNORECASE):
                 xml.append(f"      <FORMNO>{clean_xml_text(l)}</FORMNO>")
             else:
                 xml.append(f"      <HEAD>{clean_xml_text(l)}</HEAD>")
-        if pdf is not None:
-            bgr, _ = render_page_bgr(pdf[p["PageNumber"] - 1], target_w=p["Width"], target_h=p["Height"])
-            for t in detect_table_grids(bgr):
-                xml.append(table_to_html(t, p["Words"]))
+        for tbl_html in page_tables:
+            xml.append(tbl_html)
         for lbl, val in fields:
             xml.append(f'      <FIELD label="{clean_xml_text(lbl)}">{clean_xml_text(val)}</FIELD>')
         for chk, lbl in checkboxes:
@@ -337,10 +381,10 @@ def extract_form_xml(pages_data, root_tag):
             xml.append(f"      <p>{clean_xml_text(l)}</p>")
         xml.append("    </FORM>")
         xml.append("  </PAGE>")
-        page_stats.append(f"Page {pnum}: {len(fields)} fields, {len(checkboxes)} checkboxes")
+        page_stats.append(f"Page {pnum}: {len(fields)} fields, {len(checkboxes)} checkboxes, {len(page_tables)} tables")
 
     xml.append(f"</{root_tag}>")
-    return "\n".join(xml), form_count, page_stats
+    return "\n".join(xml), form_count, table_count, page_stats
 
 
 def auto_detect_type(pdf, pages_data):
@@ -368,8 +412,8 @@ def auto_detect_type(pdf, pages_data):
         return "pu_b", checks
 
     is_form = bool(
-        re.search(r"\b(BORANG|FORM|No\.\s*\d+)\b", sample_joined, re.IGNORECASE)
-        and re.search(r"_{3,}|\.{4,}|:\s|\[[ xX]?\]|☐", sample_joined)
+        re.search(r"(\b(BORANG|FORM|PERMOHONAN|APPLICATION|No\.\s*\d+)\b|نموذج|استمارة|表格|申请表)", sample_joined, re.IGNORECASE)
+        and re.search(r"_{3,}|\.{4,}|[:：]\s*|\[[ xX]?\]|☐|□", sample_joined)
     )
     checks.append({"code": "forms", "name": "Forms", "matched": is_form, "detail": "Matched Form header + blanks/checkboxes" if is_form else "No Form markers found"})
     if is_form:
@@ -411,10 +455,10 @@ def main():
     total_pages = len(pdf)
 
     if mode == "paddle":
-        pages_data = run_paddle_ocr_on_pages(pdf, scale=1.2, lang=language)
+        pages_data = run_paddle_ocr_on_pages(pdf, scale=1.2, lang=language, dual_col=dual_col)
         engine_name = f"PaddleOCR ({language.upper()} Deep Neural Network)"
     else:
-        with open(ocr_json_path, "r", encoding="utf-8") as f:
+        with open(ocr_json_path, "r", encoding="utf-8-sig") as f:
             pages_data = json.load(f)
         engine_name = "Tesseract Native C++ Engine"
 
@@ -447,15 +491,26 @@ def main():
             xml_lines.append(f'  <PAGE number="{pnum}">')
             for html_tbl in page_tables:
                 xml_lines.append(html_tbl)
-            for l in p["Lines"]:
-                xml_lines.append(f"    <p>{clean_xml_text(l)}</p>")
+            if dual_col and p["Words"]:
+                left_lines, right_lines = split_dual_column_lines(p["Words"], p["Width"])
+                xml_lines.append("    <LEFT_SECTION>")
+                for l in left_lines:
+                    xml_lines.append(f"      <p>{clean_xml_text(l)}</p>")
+                xml_lines.append("    </LEFT_SECTION>")
+                xml_lines.append("    <RIGHT_SECTION>")
+                for l in right_lines:
+                    xml_lines.append(f"      <p>{clean_xml_text(l)}</p>")
+                xml_lines.append("    </RIGHT_SECTION>")
+            else:
+                for l in p["Lines"]:
+                    xml_lines.append(f"    <p>{clean_xml_text(l)}</p>")
             xml_lines.append("  </PAGE>")
             page_stats.append(f"Page {pnum}: {len(page_tables)} tables, {len(p['Lines'])} lines")
         xml_lines.append(f"</{root_tag}>")
         xml_content = "\n".join(xml_lines)
 
     elif detected_type == "forms":
-        xml_content, total_forms, page_stats = extract_form_xml(pages_data, root_tag, pdf=pdf)
+        xml_content, total_forms, total_tables, page_stats = extract_form_xml(pages_data, root_tag, pdf=pdf)
 
     elif detected_type == "images":
         xml_lines = [f"<{root_tag}>", "  <TYPE>SCANNED_WITH_IMAGES</TYPE>"]

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using XMLAutoTagger.Domain.Entities;
 using XMLAutoTagger.Domain.Entities.Legislation;
 using XMLAutoTagger.Domain.Entities.Subsidiary;
+using XMLAutoTagger.Domain.Entities.CaseLaw;
 
 namespace XMLAutoTagger.Domain.Interfaces
 {
@@ -48,6 +49,15 @@ namespace XMLAutoTagger.Domain.Interfaces
         DbSet<SubsidiaryDocumentFile> SubsidiaryDocumentFiles { get; }
         DbSet<SubsidiaryScannedPdfDocument> SubsidiaryScannedPdfDocuments { get; }
         DbSet<SubsidiaryScannedPdfPage> SubsidiaryScannedPdfPages { get; }
+
+        // Case Law (CLJU / ILRU / SMCU)
+        DbSet<CaseJudgment> CaseJudgments { get; }
+        DbSet<CaseParty> CaseParties { get; }
+        DbSet<CaseStructure> CaseStructures { get; }
+        DbSet<CaseExtractedTable> CaseExtractedTables { get; }
+        DbSet<CaseDocumentFile> CaseDocumentFiles { get; }
+        DbSet<CaseScannedPdfDocument> CaseScannedPdfDocuments { get; }
+        DbSet<CaseScannedPdfPage> CaseScannedPdfPages { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

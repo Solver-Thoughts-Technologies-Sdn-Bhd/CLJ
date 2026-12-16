@@ -20,7 +20,7 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         private const string RootPrefixEnglish = "MY_BE_SOB";
         private const string RootPrefixMalay = "MY_BM_SOB";     // assumption (BE = English, BM = Bahasa Malaysia)
         private const string LevelAmending = "STATEAMENDING";
-        private const string LevelOther = "STATE";      // assumption: used for non-amending enactments
+        private const string LevelOther = "STATEENACTMENT";
 
         // The sample leaves ROYALASSENT empty even though the PDF cover shows the date.
         // Set to true to fill it from "Date of Royal Assent".
@@ -28,16 +28,30 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
 
         private const string NL = "\r\n";
 
-        // STATEAPPLIED codes. Only Selangor = B is confirmed by the sample - add the others here.
+        // STATEAPPLIED codes for Malaysian states.
         private static readonly Dictionary<string, string> StateCodes = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["Selangor"] = "B"
+            ["Perak"] = "A",
+            ["Selangor"] = "B",
+            ["Pahang"] = "C",
+            ["Kelantan"] = "D",
+            ["Johor"] = "J",
+            ["Kedah"] = "K",
+            ["Melaka"] = "M",
+            ["Malacca"] = "M",
+            ["Negeri Sembilan"] = "N",
+            ["Pulau Pinang"] = "P",
+            ["Penang"] = "P",
+            ["Sarawak"] = "Q",
+            ["Perlis"] = "R",
+            ["Sabah"] = "S",
+            ["Terengganu"] = "T"
         };
 
         // ---- Patterns ----
-        private static readonly Regex EnKey = new(@"^Enactment\s+(?<no>A\d+)$", RegexOptions.IgnoreCase);
-        private static readonly Regex MsKey = new(@"^Enakmen\s+(?<no>A\d+)$", RegexOptions.IgnoreCase);
-        private static readonly Regex PageHeader = new(@"^\d+\s+(?:Bill\s+Enactment|Undang-Undang\s+Negeri\s+[A-Za-z]+\s+Enakmen)\s+A\d+$", RegexOptions.IgnoreCase);
+        private static readonly Regex EnKey = new(@"^Enactment\s+(?<no>A?\d{1,3})$", RegexOptions.IgnoreCase);
+        private static readonly Regex MsKey = new(@"^Enakmen\s+(?<no>A?\d{1,3})$", RegexOptions.IgnoreCase);
+        private static readonly Regex PageHeader = new(@"^\d+\s+(?:Bill\s+Enactment|Undang-Undang\s+Negeri\s+[A-Za-z]+\s+Enakmen)\s+A?\d{1,3}$", RegexOptions.IgnoreCase);
         private static readonly Regex LawsNoise = new(@"^(LAWS OF THE STATE\b.*|OF [A-Z]+(?: [A-Z]+)*|UNDANG-UNDANG(?: NEGERI [A-Z]+)?|NEGERI [A-Z]+)$");
         private static readonly Regex PrinterCode = new(@"^[A-Z]{3}\d{2}/\d{4}\s+\d{2}-\d{2}-\d{4}$");
         private static readonly Regex CopyrightEnd = new(@"Appointed Printer to the Government of Malaysia|Pencetak kepada Kerajaan Malaysia", RegexOptions.IgnoreCase);
@@ -115,6 +129,7 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         {
             var drafts = new Dictionary<string, Draft>();
             var order = new List<Draft>();
+            var preambleCover = new StringBuilder();
             Draft? current = null;
 
             foreach (var line in lines.Where(l => !l.InMargin))
@@ -129,6 +144,7 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                     if (!drafts.TryGetValue(key, out var enDraft))
                     {
                         enDraft = new Draft { Key = key, NumberText = Normalize(text), Language = DocLanguage.English, Ignored = language != DocLanguage.English };
+                        if (preambleCover.Length > 0) enDraft.Cover.Append(preambleCover);
                         drafts[key] = enDraft;
                         order.Add(enDraft);
                     }
@@ -145,6 +161,7 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                     if (!drafts.TryGetValue(key, out var msDraft))
                     {
                         msDraft = new Draft { Key = key, NumberText = Normalize(text), Language = DocLanguage.Malay, Ignored = language != DocLanguage.Malay };
+                        if (preambleCover.Length > 0) msDraft.Cover.Append(preambleCover);
                         drafts[key] = msDraft;
                         order.Add(msDraft);
                     }
@@ -152,7 +169,18 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                     continue;
                 }
 
-                if (current == null || current.Ignored) continue;
+                if (current == null)
+                {
+                    preambleCover.Append(' ').Append(text);
+                    continue;
+                }
+                if (current.Ignored)
+                {
+                    // Keep cover metadata (gazette date, state name) from Malay cover pages for the English draft
+                    if (Regex.IsMatch(text, @"\b(hb|NEGERI|DARUL|Warta|GAZETTE)\b", RegexOptions.IgnoreCase))
+                        preambleCover.Append(' ').Append(text);
+                    continue;
+                }
 
                 // ---- Noise that never belongs to the content ----
                 if (PageHeader.IsMatch(text) || LawsNoise.IsMatch(text) || PrinterCode.IsMatch(text)) continue;
@@ -169,6 +197,9 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                     result.Notes.Add($"Skipped the {draft.Language} version of enactment {draft.Key.Substring(3)} (the selected language is {language}).");
                     continue;
                 }
+
+                if (preambleCover.Length > 0)
+                    draft.Cover.Append(' ').Append(preambleCover);
 
                 var model = BuildModel(draft);
                 var doc = new TaggedDocument
@@ -421,15 +452,31 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
             // English labels first, then the Malay ones
             m.RoyalAssent = FirstNonEmpty(ExtractDateAfter(cover, "Date of Royal Assent"), ExtractDateAfter(cover, "Tarikh Perkenan Diraja"));
             m.GazetteDate = FirstNonEmpty(ExtractDateAfter(cover, "Date of publication in the"), ExtractDateAfter(cover, "Tarikh penyiaran dalam Warta"));
+            if (string.IsNullOrEmpty(m.GazetteDate))
+            {
+                var hb = Regex.Match(cover, @"(?<d>\d{1,2})\s*hb\s+(?<m>[A-Za-z]+)\s+(?<y>\d{4})", RegexOptions.IgnoreCase);
+                if (hb.Success)
+                {
+                    string mon = hb.Groups["m"].Value.ToLowerInvariant() switch
+                    {
+                        "januari" => "January",
+                        "februari" => "February",
+                        "mac" => "March",
+                        "april" => "April",
+                        "mei" => "May",
+                        "jun" => "June",
+                        "julai" => "July",
+                        "ogos" => "August",
+                        "september" => "September",
+                        "oktober" => "October",
+                        "november" => "November",
+                        "disember" => "December",
+                        _ => hb.Groups["m"].Value
+                    };
+                    m.GazetteDate = $"{hb.Groups["d"].Value} {mon} {hb.Groups["y"].Value}";
+                }
+            }
             m.LanguageValue = d.Language == DocLanguage.Malay ? LanguageMalay : LanguageEnglish;
-
-            string numberOnly = d.Key.Substring(3);                       // A88
-            var yearMatch = Regex.Match(d.Title, @"(\d{4})\s*$");
-            string year = yearMatch.Success
-                ? yearMatch.Groups[1].Value
-                : Regex.Match(m.GazetteDate, @"\d{4}").Value;
-            string rootPrefix = d.Language == DocLanguage.Malay ? RootPrefixMalay : RootPrefixEnglish;
-            m.RootName = $"{rootPrefix}_{year}_{numberOnly}";
 
             string preambleText = string.Join(" ", d.Preamble);
 
@@ -439,15 +486,42 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                             || d.Title.Contains("(PINDAAN)", StringComparison.OrdinalIgnoreCase);
             m.Level = amending ? LevelAmending : LevelOther;
 
-            // STATEAPPLIED from "ENACTED by the Legislature of the State of Selangor ..."
+            // STATEAPPLIED / state prefix from preamble, title, or cover
+            string detectedStateCode = "";
             var stateMatch = Regex.Match(preambleText, @"(?:Legislature of the State of|Badan\s+Perundangan\s+Negeri)\s+(?<s>[A-Z][a-z]+(?: [A-Z][a-z]+)*)");
-            if (stateMatch.Success)
+            if (stateMatch.Success && StateCodes.TryGetValue(stateMatch.Groups["s"].Value, out var matchedCode))
             {
-                string state = stateMatch.Groups["s"].Value;
-                if (StateCodes.TryGetValue(state, out var code)) m.StateCode = code;
-                else d.Warnings.Add($"No STATEAPPLIED code configured for '{state}' (see StateCodes in EnactmentParser).");
+                detectedStateCode = matchedCode;
             }
-            else d.Warnings.Add("State name not found in the preamble, STATEAPPLIED left empty.");
+            else
+            {
+                string searchSpace = $"{preambleText}\n{d.Title}\n{d.Cover}";
+                foreach (var kv in StateCodes.OrderByDescending(k => k.Key.Length))
+                {
+                    if (Regex.IsMatch(searchSpace, $@"\b{Regex.Escape(kv.Key)}\b", RegexOptions.IgnoreCase))
+                    {
+                        detectedStateCode = kv.Value;
+                        break;
+                    }
+                }
+                if (string.IsNullOrEmpty(detectedStateCode) && amending)
+                    d.Warnings.Add("State name not found in preamble/title/cover, STATEAPPLIED left empty.");
+            }
+            m.StateCode = amending ? detectedStateCode : "";
+
+            string numberOnly = d.Key.Substring(3);                       // A88 or 21
+            var gazetteYearMatch = Regex.Match(m.GazetteDate, @"\b(\d{4})\b");
+            var titleYearMatch = Regex.Match(d.Title, @"(\d{4})\s*\)?\s*$");
+            string year = gazetteYearMatch.Success
+                ? gazetteYearMatch.Groups[1].Value
+                : (titleYearMatch.Success ? titleYearMatch.Groups[1].Value : "");
+            string statePrefix = string.IsNullOrEmpty(detectedStateCode) ? "B" : detectedStateCode;
+            string langChar = d.Language == DocLanguage.Malay ? "M" : "E";
+            string docSeries = amending ? "SOB" : "SOA";
+            string formattedNumber = (!amending && int.TryParse(numberOnly, out int numericNo))
+                ? numericNo.ToString("D3")
+                : numberOnly;
+            m.RootName = $"MY_{statePrefix}{langChar}_{docSeries}_{year}_{formattedNumber}";
 
             // INFORCEFROM from "... comes into operation on 1 January 2026."
             m.InForceFrom = FindInForce(d);
@@ -627,6 +701,9 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         private static string FirstNonEmpty(string a, string b) => a.Length > 0 ? a : b;
 
         private static string Escape(string s) =>
-            s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+            Regex.Replace(s, @"[\x00-\x08\x0B\x0C\x0E-\x1F]", "")
+                .Replace("&", "&amp;")
+                .Replace("<", "&lt;")
+                .Replace(">", "&gt;");
     }
 }

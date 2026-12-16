@@ -17,6 +17,7 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         PuA,
         PuB,
         AmendingAct,
+        StateEnactment,
 
         // ---- Case law ----
         FederalCourtCase,
@@ -45,8 +46,11 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                 "Output: MY_FS_PUB_{year}_{number}. Based on the PU(A) rules - verify against a real PU(B) sample."),
 
             new(DocumentKind.AmendingAct, DocumentCategory.Acts, "Amending",
-                "Amending enactments (state layout \"Enactment A88\" / \"Enakmen A88\", with the Royal assent page). " +
-                "Checked: enactment header present, preamble, numbered sections, well-formed XML. Output: MY_BE_SOB_{year}_{number}."),
+                "Amending enactments (state layout \"Enactment A88\" / \"Enakmen A88\") and Federal Amending Acts (\"Act A1633\" / \"Akta A1633\" with include/delete/substitute tagging). " +
+                "Checked: enactment/act header present, preamble, numbered sections, well-formed XML. Output: MY_{state}E_SOB_{year}_{number} or MY_FS_ACT_{year}_A{number}."),
+
+            new(DocumentKind.StateEnactment, DocumentCategory.Acts, "State Enactment (SOA)",
+                "Principal State Enactments (\"Enactment 21\" / \"Enakmen 21\"). Extracts cover, preamble, numbered sections, and schedules. Output: MY_{state}{E|M}_SOA_{year}_{number}."),
 
             new(DocumentKind.FederalCourtCase, DocumentCategory.CaseLaw, "Federal Court cases",
                 "Federal Court case parser - not created yet."),

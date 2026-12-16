@@ -10,6 +10,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using XMLAutoTagger.Domain.Interfaces;
+using XMLAutoTagger.Application.Features.CaseLawRecords;
+using XMLAutoTagger.Application.Features.CaseLawRecords.Queries;
 using XMLAutoTagger.Application.Features.SubsidiaryRecords;
 using XMLAutoTagger.Application.Features.SubsidiaryRecords.Queries;
 
@@ -404,12 +406,19 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
             int myPubCount = await mySubQuery.CountAsync(s => s.PuKind == "PUB", ct);
             var mySubRecent = await _mediator.Send(new SearchSubsidiaryRecordsQuery(new SubsidiaryFilter { CreatedBy = req.CurrentUserId, Limit = 10 }), ct);
 
+            var myCaseLawQuery = _context.CaseJudgments.AsNoTracking()
+                .Where(c => c.DeletedAt == null && c.Active && c.CreatedBy == req.CurrentUserId);
+            int myCaseLawCount = await myCaseLawQuery.CountAsync(ct);
+            var myCaseRecent = await _mediator.Send(new SearchCaseJudgmentsQuery(new CaseLawFilter { CreatedBy = req.CurrentUserId, Limit = 10 }), ct);
+
             int sysActs = myTotalActs, sysSections = myTotalSections, sysFiles = myTotalFiles;
             int sysPuaCount = myPuaCount, sysPubCount = myPubCount;
+            int sysCaseLawCount = myCaseLawCount;
             var sysBreakdown = new List<DashboardStatusCountDto>();
             var userActivities = new List<DashboardUserActivityDto>();
             var sysRecent = new List<LegislationRecordSummaryDto>();
             var sysSubRecent = new List<SubsidiarySummaryDto>();
+            var sysCaseRecent = new List<CaseJudgmentSummaryDto>();
 
             if (req.CanViewAllUsers)
             {
@@ -462,6 +471,8 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
 
                 sysRecent = await _mediator.Send(new SearchLegislationRecordsQuery(new LegislationRecordFilter { Limit = 15 }), ct);
                 sysSubRecent = await _mediator.Send(new SearchSubsidiaryRecordsQuery(new SubsidiaryFilter { Limit = 10 }), ct);
+                sysCaseLawCount = await _context.CaseJudgments.AsNoTracking().CountAsync(c => c.DeletedAt == null && c.Active, ct);
+                sysCaseRecent = await _mediator.Send(new SearchCaseJudgmentsQuery(new CaseLawFilter { Limit = 10 }), ct);
             }
 
             return new UserDashboardDto(
@@ -469,7 +480,8 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
                 myTotalActs, myTotalSections, myTotalFiles, myPublished, myNeedsReview,
                 myStatusBreakdown, myRecent,
                 sysActs, sysSections, sysFiles, sysBreakdown, userActivities, sysRecent,
-                myPuaCount, myPubCount, mySubRecent, sysPuaCount, sysPubCount, sysSubRecent);
+                myPuaCount, myPubCount, mySubRecent, sysPuaCount, sysPubCount, sysSubRecent,
+                myCaseLawCount, myCaseRecent, sysCaseLawCount, sysCaseRecent);
         }
     }
 

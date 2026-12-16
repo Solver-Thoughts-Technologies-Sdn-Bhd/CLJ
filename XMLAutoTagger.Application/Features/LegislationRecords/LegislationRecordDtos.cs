@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using XMLAutoTagger.Application.Features.CaseLawRecords;
 using XMLAutoTagger.Application.Features.SubsidiaryRecords;
 
 namespace XMLAutoTagger.Application.Features.LegislationRecords
@@ -251,7 +252,11 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords
         List<SubsidiarySummaryDto> MyRecentSubsidiary,
         int SystemPuaCount,
         int SystemPubCount,
-        List<SubsidiarySummaryDto> SystemRecentSubsidiary);
+        List<SubsidiarySummaryDto> SystemRecentSubsidiary,
+        int MyCaseLawCount,
+        List<CaseJudgmentSummaryDto> MyRecentCaseLaw,
+        int SystemCaseLawCount,
+        List<CaseJudgmentSummaryDto> SystemRecentCaseLaw);
 
     public sealed record MySectionSummaryDto(
         Guid LegislationSectionId,

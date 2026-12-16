@@ -1,0 +1,174 @@
+@page "/CaseLaw/Records"
+@model XMLAutoTagger.WebAPI.Pages.CaseLaw.RecordsModel
+@{
+    ViewData["Title"] = "Case Law Records";
+    ViewData["PageHeading"] = "Case Law Records (CLJU, ILRU & SMCU)";
+    ViewData["PageSubtitle"] = "Search, inspect, edit, and re-export court judgments stored in caselaw.*";
+    ViewData["ActivePage"] = "CaseLawRecords";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-search"></i> Search Case Law Judgments</div>
+    <a href="/Legal/Converter" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Convert Case PDF</a>
+  </div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto auto;gap:10px;align-items:end;">
+      <div>
+        <label class="lbl">Keyword</label>
+        <input id="cQuery" class="inp" placeholder="Document ID, case number, party, court, judge..." />
+      </div>
+      <div>
+        <label class="lbl">Publication</label>
+        <select id="cPub" class="inp">
+          <option value="">All (CLJU, ILRU, SMCU)</option>
+          <option value="CLJU">CLJU</option>
+          <option value="ILRU">ILRU</option>
+          <option value="SMCU">SMCU</option>
+          <option value="ARTICLE">ARTICLE</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Language</label>
+        <select id="cLang" class="inp">
+          <option value="">All Languages</option>
+          <option value="ENGLISH">English</option>
+          <option value="MALAYSIAN">Malay</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Status</label>
+        <select id="cStatus" class="inp"><option value="">All Statuses</option></select>
+      </div>
+      <div style="padding-bottom:6px;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" id="cMineOnly" /> My Uploads Only
+        </label>
+      </div>
+      <div>
+        <button type="button" class="btn btn-sm btn-accent" onclick="loadCaseRecords()"><i class="ti ti-search"></i> Search</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-gavel"></i> Stored Case Law Records</div>
+    <span id="caseCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Citation &amp; Title</th>
+          <th>Pub</th>
+          <th>Court</th>
+          <th>Lang</th>
+          <th>Ver</th>
+          <th>Parties / Tables</th>
+          <th>Status</th>
+          <th>Uploaded By</th>
+          <th>Created Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="caseBody">
+        <tr>
+          <td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">
+            <i class="ti ti-loader-2 case-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
+            Loading Case Law records...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  @@keyframes caseSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .case-spin { display: inline-block; animation: caseSpin 0.9s linear infinite; }
+</style>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+  async function loadCaseStatuses() {
+    try {
+      const r = await fetch('/api/v1/legislation-records/lookups');
+      const d = await r.json();
+      const sel = document.getElementById('cStatus');
+      (d.statuses || []).forEach(st => sel.add(new Option(st.displayName, st.statusCode)));
+    } catch { }
+  }
+
+  async function loadCaseRecords() {
+    const tbody = document.getElementById('caseBody');
+    document.getElementById('caseCount').textContent = 'Loading...';
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">
+      <i class="ti ti-loader-2 case-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i> Loading Case Law records...</td></tr>`;
+
+    const p = new URLSearchParams();
+    const q = document.getElementById('cQuery').value.trim();
+    const pub = document.getElementById('cPub').value;
+    const lang = document.getElementById('cLang').value;
+    const st = document.getElementById('cStatus').value;
+    const mine = document.getElementById('cMineOnly').checked;
+    if (q) p.set('q', q);
+    if (pub) p.set('publicationType', pub);
+    if (lang) p.set('language', lang);
+    if (st) p.set('status', st);
+    if (mine) p.set('mineOnly', 'true');
+
+    try {
+      const resp = await fetch('/api/v1/caselaw-records?' + p.toString());
+      const rows = await resp.json();
+      document.getElementById('caseCount').textContent = `${rows.length} record(s)`;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">No Case Law records found. Convert a judgment PDF in Legal PDF Converter to save it here.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const dt = r.createdAt ? new Date(r.createdAt).toLocaleString('en-MY', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+        return `<tr>
+          <td>
+            <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(r.documentId || r.caseNumberDisplay || 'Judgment')}</a>
+            <div style="font-size:11px;color:var(--tm);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title || '—')}</div>
+          </td>
+          <td><span class="badge badge-info">${esc(r.publicationType)}</span></td>
+          <td style="font-size:11px;">${esc(r.courtId || '—')}</td>
+          <td style="font-size:11px;">${esc(r.language || '—')}</td>
+          <td style="font-size:11px;">v${r.versionNumber}</td>
+          <td style="font-size:11px;">${r.partyCount} / ${r.extractedTableCount}</td>
+          <td style="font-size:11px;">${esc(r.statusName || 'Extracted')}</td>
+          <td style="font-size:11px;">${esc(r.createdByName || 'System')}</td>
+          <td style="font-size:11px;white-space:nowrap;">${esc(dt)}</td>
+          <td style="white-space:nowrap;">
+            <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" class="btn btn-xs btn-accent">View</a>
+            <a href="/api/v1/caselaw-records/${r.caseJudgmentId}/xml" class="btn btn-xs">XML</a>
+            <a href="/api/v1/caselaw-records/${r.caseJudgmentId}/pdf" class="btn btn-xs">PDF</a>
+            <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="deleteCase('${r.caseJudgmentId}')">Del</button>
+          </td>
+        </tr>`;
+      }).join('');
+    } catch {
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#dc2626;padding:24px;">Failed to load Case Law records.</td></tr>';
+    }
+  }
+
+  async function deleteCase(id) {
+    if (!confirm('Delete this Case Law record?')) return;
+    await fetch('/api/v1/caselaw-records/' + id, { method: 'DELETE' });
+    await loadCaseRecords();
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('mineOnly') === 'true') document.getElementById('cMineOnly').checked = true;
+    if (qs.get('publicationType')) document.getElementById('cPub').value = qs.get('publicationType');
+    await loadCaseStatuses();
+    await loadCaseRecords();
+  });
+</script>
+}

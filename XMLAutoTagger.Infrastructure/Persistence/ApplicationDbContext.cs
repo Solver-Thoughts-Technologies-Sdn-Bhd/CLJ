@@ -10,6 +10,7 @@ using XMLAutoTagger.Domain.Common;
 using XMLAutoTagger.Domain.Entities;
 using XMLAutoTagger.Domain.Entities.Legislation;
 using XMLAutoTagger.Domain.Entities.Subsidiary;
+using XMLAutoTagger.Domain.Entities.CaseLaw;
 using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence.Audit;
 using XMLAutoTagger.Infrastructure.Persistence.Extensions;
@@ -67,6 +68,15 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         public DbSet<SubsidiaryDocumentFile> SubsidiaryDocumentFiles => Set<SubsidiaryDocumentFile>();
         public DbSet<SubsidiaryScannedPdfDocument> SubsidiaryScannedPdfDocuments => Set<SubsidiaryScannedPdfDocument>();
         public DbSet<SubsidiaryScannedPdfPage> SubsidiaryScannedPdfPages => Set<SubsidiaryScannedPdfPage>();
+
+        // Case Law (CLJU / ILRU / SMCU)
+        public DbSet<CaseJudgment> CaseJudgments => Set<CaseJudgment>();
+        public DbSet<CaseParty> CaseParties => Set<CaseParty>();
+        public DbSet<CaseStructure> CaseStructures => Set<CaseStructure>();
+        public DbSet<CaseExtractedTable> CaseExtractedTables => Set<CaseExtractedTable>();
+        public DbSet<CaseDocumentFile> CaseDocumentFiles => Set<CaseDocumentFile>();
+        public DbSet<CaseScannedPdfDocument> CaseScannedPdfDocuments => Set<CaseScannedPdfDocument>();
+        public DbSet<CaseScannedPdfPage> CaseScannedPdfPages => Set<CaseScannedPdfPage>();
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

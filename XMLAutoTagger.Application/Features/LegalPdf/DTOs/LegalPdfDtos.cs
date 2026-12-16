@@ -95,6 +95,7 @@ namespace XMLAutoTagger.Application.Features.LegalPdf.DTOs
         public bool IsConfirmed { get; set; }
         public double ElapsedMilliseconds { get; set; }
         public string ReviewToken { get; set; } = string.Empty;
+        public Guid? SavedJudgmentId { get; set; }
         public LegalMetadataDto Metadata { get; set; } = new();
     }
 

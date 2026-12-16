@@ -1,0 +1,120 @@
+@page "/CaseLaw/RecordDetail/{id:guid}"
+@model XMLAutoTagger.WebAPI.Pages.CaseLaw.RecordDetailModel
+@{
+    ViewData["Title"] = "Case Law Detail";
+    ViewData["PageHeading"] = "Case Law Judgment Detail";
+    ViewData["PageSubtitle"] = "Inspect and edit metadata, parties, judgment structures, and extracted tables";
+    ViewData["ActivePage"] = "CaseLawRecords";
+}
+
+<div id="caseDetailRoot" style="display:flex;flex-direction:column;gap:16px;">
+  <div class="card" style="padding:24px;text-align:center;color:var(--tm);">Loading judgment details...</div>
+</div>
+
+@section Scripts {
+<script>
+  const id = '@Model.Id';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+  async function loadDetail() {
+    const r = await fetch('/api/v1/caselaw-records/' + id);
+    if (!r.ok) {
+      document.getElementById('caseDetailRoot').innerHTML = '<div class="card" style="padding:24px;color:#dc2626;">Case Law record not found.</div>';
+      return;
+    }
+    const d = await r.json();
+    const partiesHtml = (d.parties || []).map(p => `
+      <tr>
+        <td>${p.partyOrder}</td>
+        <td><strong>${esc(p.partyName)}</strong></td>
+        <td>${esc(p.partyRole || '—')}</td>
+        <td>${esc(p.companyNumber || '—')}</td>
+        <td style="font-size:11px;">${esc(p.details || '—')}</td>
+      </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--tm);">No parties recorded.</td></tr>';
+
+    const structsHtml = (d.structures || []).slice(0, 100).map(s => `
+      <tr>
+        <td>${s.structureOrder}</td>
+        <td><span class="badge badge-info">${esc(s.structureType)}</span></td>
+        <td>${esc(s.structureNumber || '—')}</td>
+        <td>${esc(s.headingText || s.content || '—')}</td>
+        <td>${s.pageNumber ?? '—'}</td>
+      </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--tm);">No structures recorded.</td></tr>';
+
+    const tablesHtml = (d.extractedTables || []).map(t => `
+      <div style="border:1px solid var(--bd);border-radius:8px;padding:12px;margin-bottom:10px;">
+        <div style="font-weight:600;margin-bottom:6px;">${esc(t.tableTitle || ('Table ' + t.tableOrder))} (${t.rowCount}x${t.colCount}${t.pageNumber ? ', Page ' + t.pageNumber : ''})</div>
+        <pre style="font-size:11px;max-height:200px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:6px;margin:0;">${esc(t.tableXml || t.tableHtml || '')}</pre>
+      </div>`).join('') || '<div style="color:var(--tm);">No extracted tables stored.</div>';
+
+    document.getElementById('caseDetailRoot').innerHTML = `
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title"><i class="ti ti-gavel"></i> ${esc(d.documentId || 'Judgment')} <span class="badge badge-info" style="margin-left:8px;">${esc(d.publicationType)}</span></div>
+          <div style="display:flex;gap:8px;">
+            <a href="/CaseLaw/Records" class="btn btn-xs">Back to List</a>
+            <a href="/api/v1/caselaw-records/${d.caseJudgmentId}/xml" class="btn btn-xs btn-accent">Download XML</a>
+            <a href="/api/v1/caselaw-records/${d.caseJudgmentId}/pdf" class="btn btn-xs">Download PDF</a>
+          </div>
+        </div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+            <div><label class="lbl">Document ID</label><input id="fDocId" class="inp" value="${esc(d.documentId)}" /></div>
+            <div><label class="lbl">Case Number</label><input id="fCaseNo" class="inp" value="${esc(d.caseNumberDisplay || d.caseNumber)}" /></div>
+            <div><label class="lbl">Court ID</label><input id="fCourtId" class="inp" value="${esc(d.courtId)}" /></div>
+            <div style="grid-column:span 2;"><label class="lbl">Title</label><input id="fTitle" class="inp" value="${esc(d.title)}" /></div>
+            <div><label class="lbl">Language</label><input id="fLang" class="inp" value="${esc(d.language)}" /></div>
+            <div><label class="lbl">Court</label><input id="fCourt" class="inp" value="${esc(d.court)}" /></div>
+            <div><label class="lbl">Judge</label><input id="fJudge" class="inp" value="${esc(d.judge)}" /></div>
+            <div><label class="lbl">Judgment Date</label><input id="fDate" class="inp" value="${esc(d.judgmentDate)}" /></div>
+          </div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;align-items:center;">
+            <span id="saveMsg" style="font-size:12px;color:var(--tg);"></span>
+            <button type="button" class="btn btn-sm btn-accent" onclick="saveMeta()"><i class="ti ti-device-floppy"></i> Save Metadata</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="ti ti-users"></i> Parties (${(d.parties || []).length})</div></div>
+        <div class="card-body">
+          <table class="tbl"><thead><tr><th>#</th><th>Name</th><th>Role</th><th>Reg No.</th><th>Details</th></tr></thead><tbody>${partiesHtml}</tbody></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="ti ti-list"></i> Judgment Structures (${(d.structures || []).length})</div></div>
+        <div class="card-body">
+          <table class="tbl"><thead><tr><th>#</th><th>Type</th><th>No.</th><th>Heading / Content</th><th>Page</th></tr></thead><tbody>${structsHtml}</tbody></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="ti ti-table"></i> Extracted Tables (${(d.extractedTables || []).length})</div></div>
+        <div class="card-body">${tablesHtml}</div>
+      </div>
+    `;
+  }
+
+  async function saveMeta() {
+    const body = {
+      documentId: document.getElementById('fDocId').value,
+      caseNumberDisplay: document.getElementById('fCaseNo').value,
+      courtId: document.getElementById('fCourtId').value,
+      title: document.getElementById('fTitle').value,
+      language: document.getElementById('fLang').value,
+      court: document.getElementById('fCourt').value,
+      judge: document.getElementById('fJudge').value,
+      judgmentDate: document.getElementById('fDate').value
+    };
+    const r = await fetch('/api/v1/caselaw-records/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    document.getElementById('saveMsg').textContent = r.ok ? 'Saved!' : 'Save failed';
+  }
+
+  document.addEventListener('DOMContentLoaded', loadDetail);
+</script>
+}

@@ -138,17 +138,24 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                             int width = pageReader.GetPageWidth();
                             int height = pageReader.GetPageHeight();
                             var bgra = pageReader.GetImage();
-                            byte[] bmp = ConvertBgraToBmp(bgra, width, height);
 
-                            var pageData = _ocrService.ExtractStructuredFromBmp(bmp, i + 1, width, height, tessLang);
-                            pagesData.Add(pageData);
-
-                            if (i == 0 && isAutoLang)
+                            OcrPageData pageData;
+                            if (dualColumn && width > 40)
                             {
-                                effectiveLanguage = DetectLanguageFromText(string.Join("\n", pageData.Lines));
-                                tessLang = ResolveTesseractLanguages(effectiveLanguage);
+                                pageData = ExtractDualColumnFromBgra(bgra, i + 1, width, height, tessLang);
                             }
+                            else
+                            {
+                                byte[] bmp = ConvertBgraToBmp(bgra, width, height);
+                                pageData = _ocrService.ExtractStructuredFromBmp(bmp, i + 1, width, height, tessLang);
+                            }
+                            pagesData.Add(pageData);
                         }
+                    }
+
+                    if (isAutoLang)
+                    {
+                        effectiveLanguage = DetectLanguageFromText(string.Join("\n", pagesData.SelectMany(p => p.Lines)));
                     }
 
                     tempOcrJson = Path.Combine(tempWorkDir, $"scan_tess_{Guid.NewGuid():N}.json");
@@ -156,14 +163,20 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
                 }
                 else if (mode == "paddle" && effectiveLanguage.Equals("auto", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Quick Page-1 probe with Tesseract to route PaddleOCR to ar / ch / en automatically
+                    // Probe up to first 3 pages with Tesseract to route PaddleOCR to ar / ch / multi / ms / en automatically
                     using var docReader = DocLib.Instance.GetDocReader(tempPdfPath, new PageDimensions(1.2));
-                    if (docReader.GetPageCount() > 0)
+                    int probePages = Math.Min(3, docReader.GetPageCount());
+                    if (probePages > 0)
                     {
-                        using var pageReader = docReader.GetPageReader(0);
-                        byte[] bmp = ConvertBgraToBmp(pageReader.GetImage(), pageReader.GetPageWidth(), pageReader.GetPageHeight());
-                        var probe = _ocrService.ExtractStructuredFromBmp(bmp, 1, pageReader.GetPageWidth(), pageReader.GetPageHeight(), "eng+msa+ara+chi_sim");
-                        effectiveLanguage = DetectLanguageFromText(string.Join("\n", probe.Lines));
+                        var probeTexts = new List<string>();
+                        for (int i = 0; i < probePages; i++)
+                        {
+                            using var pageReader = docReader.GetPageReader(i);
+                            byte[] bmp = ConvertBgraToBmp(pageReader.GetImage(), pageReader.GetPageWidth(), pageReader.GetPageHeight());
+                            var probe = _ocrService.ExtractStructuredFromBmp(bmp, i + 1, pageReader.GetPageWidth(), pageReader.GetPageHeight(), "eng+msa+ara+chi_sim");
+                            probeTexts.AddRange(probe.Lines);
+                        }
+                        effectiveLanguage = DetectLanguageFromText(string.Join("\n", probeTexts));
                     }
                     else
                     {
@@ -836,7 +849,7 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
             return sb.ToString();
         }
 
-        private static string DetectLanguageFromText(string text)
+        public static string DetectLanguageFromText(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return "en";
             bool hasArabic = Regex.IsMatch(text, @"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]");
@@ -848,14 +861,54 @@ namespace XMLAutoTagger.Infrastructure.Services.ScannedPdf
             return hasMalay ? "ms" : "en";
         }
 
-        private static string ResolveTesseractLanguages(string? language) => (language ?? "en").ToLowerInvariant() switch
+        public static string ResolveTesseractLanguages(string? language) => (language ?? "en").ToLowerInvariant() switch
         {
             "ar" => "ara+eng",
             "zh" or "ch" => "chi_sim+chi_tra+eng",
             "ms" => "msa+eng",
-            "multi" => "eng+msa+ara+chi_sim",
+            "multi" or "auto" => "eng+msa+ara+chi_sim",
             _ => "eng"
         };
+
+        private OcrPageData ExtractDualColumnFromBgra(byte[] bgraData, int pageNumber, int width, int height, string tessLang)
+        {
+            int mid = width / 2;
+            int rightWidth = width - mid;
+
+            byte[] leftBgra = CropBgraHorizontal(bgraData, width, height, 0, mid);
+            byte[] rightBgra = CropBgraHorizontal(bgraData, width, height, mid, rightWidth);
+
+            var leftData = _ocrService.ExtractStructuredFromBmp(ConvertBgraToBmp(leftBgra, mid, height), pageNumber, mid, height, tessLang);
+            var rightData = _ocrService.ExtractStructuredFromBmp(ConvertBgraToBmp(rightBgra, rightWidth, height), pageNumber, rightWidth, height, tessLang);
+
+            var combined = new OcrPageData
+            {
+                PageNumber = pageNumber,
+                Width = width,
+                Height = height
+            };
+
+            combined.Lines.AddRange(leftData.Lines);
+            combined.Lines.AddRange(rightData.Lines);
+            combined.Words.AddRange(leftData.Words);
+            combined.Words.AddRange(rightData.Words.Select(w => new OcrWordBox(w.Text, w.X1 + mid, w.Y1, w.X2 + mid, w.Y2)));
+
+            return combined;
+        }
+
+        private static byte[] CropBgraHorizontal(byte[] bgraData, int fullWidth, int height, int xStart, int sliceWidth)
+        {
+            int srcStride = fullWidth * 4;
+            int dstStride = sliceWidth * 4;
+            int xByteOffset = xStart * 4;
+            byte[] dst = new byte[dstStride * height];
+
+            for (int y = 0; y < height; y++)
+            {
+                Buffer.BlockCopy(bgraData, y * srcStride + xByteOffset, dst, y * dstStride, dstStride);
+            }
+            return dst;
+        }
 
         private static byte[] ConvertBgraToBmp(byte[] bgraData, int width, int height)
         {
