@@ -69,14 +69,24 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         public DbSet<SubsidiaryScannedPdfDocument> SubsidiaryScannedPdfDocuments => Set<SubsidiaryScannedPdfDocument>();
         public DbSet<SubsidiaryScannedPdfPage> SubsidiaryScannedPdfPages => Set<SubsidiaryScannedPdfPage>();
 
-        // Case Law (CLJU / ILRU / SMCU)
-        public DbSet<CaseJudgment> CaseJudgments => Set<CaseJudgment>();
+        // Case Law Lookups (caselawlookup.*)
+        public DbSet<CaseLanguage> CaseLanguages => Set<CaseLanguage>();
+        public DbSet<CaseCourt> CaseCourts => Set<CaseCourt>();
+        public DbSet<CasePartyRole> CasePartyRoles => Set<CasePartyRole>();
+        public DbSet<CaseJudgeLookup> CaseJudgeLookups => Set<CaseJudgeLookup>();
+
+        // Case Law (caselaw.* — CLJU / ILRU / SMCU)
+        public DbSet<CaseNumberPrefixType> CaseNumberPrefixTypes => Set<CaseNumberPrefixType>();
+        public DbSet<JudgeDesignation> JudgeDesignations => Set<JudgeDesignation>();
+        public DbSet<CaseStatus> CaseStatuses => Set<CaseStatus>();
+        public DbSet<CaseRecord> CaseRecords => Set<CaseRecord>();
+        public DbSet<CaseLanguageVariant> CaseLanguageVariants => Set<CaseLanguageVariant>();
         public DbSet<CaseParty> CaseParties => Set<CaseParty>();
-        public DbSet<CaseStructure> CaseStructures => Set<CaseStructure>();
-        public DbSet<CaseExtractedTable> CaseExtractedTables => Set<CaseExtractedTable>();
+        public DbSet<CaseTitle> CaseTitles => Set<CaseTitle>();
+        public DbSet<CaseJudgeLink> CaseJudgeLinks => Set<CaseJudgeLink>();
+        public DbSet<CaseParagraph> CaseParagraphs => Set<CaseParagraph>();
         public DbSet<CaseDocumentFile> CaseDocumentFiles => Set<CaseDocumentFile>();
-        public DbSet<CaseScannedPdfDocument> CaseScannedPdfDocuments => Set<CaseScannedPdfDocument>();
-        public DbSet<CaseScannedPdfPage> CaseScannedPdfPages => Set<CaseScannedPdfPage>();
+        public DbSet<CaseExtractedTable> CaseExtractedTables => Set<CaseExtractedTable>();
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

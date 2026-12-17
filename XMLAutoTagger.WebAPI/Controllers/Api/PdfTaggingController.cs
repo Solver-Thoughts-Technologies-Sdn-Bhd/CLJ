@@ -9,6 +9,9 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using XMLAutoTagger.Application.Common.Interfaces;
+using XMLAutoTagger.Application.Features.CaseLawRecords;
+using XMLAutoTagger.Application.Features.CaseLawRecords.Commands;
+using XMLAutoTagger.Application.Features.LegalPdf.DTOs;
 using XMLAutoTagger.Application.Features.LegislationRecords;
 using XMLAutoTagger.Application.Features.LegislationRecords.Commands;
 using XMLAutoTagger.Application.Features.SubsidiaryRecords;
@@ -85,6 +88,7 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
 
                 SavePrincipalActResult? savedRecord = null;
                 var savedSubsidiaryRecords = new List<SaveSubsidiaryResult>();
+                var savedCaseLawRecords = new List<SaveCaseLawResult>();
 
                 if (saveToDb && (kind.Value == DocumentKind.PrincipalAct || kind.Value == DocumentKind.AmendingAct) && result.Documents.Count > 0)
                 {
@@ -138,6 +142,46 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                     }
                 }
 
+                else if (saveToDb && (kind.Value is DocumentKind.CLJU or DocumentKind.ILRU or DocumentKind.SMCU) && result.Documents.Count > 0)
+                {
+                    try
+                    {
+                        var langName = string.Equals(language, "ms", StringComparison.OrdinalIgnoreCase) ? "BAHASAMALAYSIA" : "ENGLISH";
+                        var pubType = kind.Value.ToString();
+                        foreach (var doc in result.Documents)
+                        {
+                            var xdoc = System.Xml.Linq.XDocument.Parse(doc.Xml);
+                            string El(string name) => xdoc.Descendants(name).FirstOrDefault()?.Value?.Trim() ?? string.Empty;
+                            var savedCase = await _mediator.Send(new SaveCaseLawFromConversionCommand(new SaveCaseLawFromConversionRequest
+                            {
+                                PublicationType = pubType,
+                                OriginalFileName = pdfFile.FileName,
+                                PdfBytes = pdfBytes,
+                                XmlContent = doc.Xml,
+                                Metadata = new LegalMetadataDto
+                                {
+                                    DocumentId = Path.GetFileNameWithoutExtension(doc.FileName),
+                                    CaseNumber = string.IsNullOrWhiteSpace(El("CASENUMBER")) ? doc.Number : El("CASENUMBER"),
+                                    CaseNumberDisplay = El("CASENUMBER"),
+                                    Title = string.IsNullOrWhiteSpace(El("TITLE")) ? doc.Title : El("TITLE"),
+                                    Court = El("COURT"),
+                                    Country = string.IsNullOrWhiteSpace(El("COUNTRY")) ? "MALAYSIA" : El("COUNTRY"),
+                                    Judge = El("JUDGE"),
+                                    JudgmentDate = El("DATE"),
+                                    Counsel = El("COUNSEL"),
+                                    Language = langName
+                                },
+                                UserId = _currentUser.UserId ?? Guid.Empty
+                            }));
+                            savedCaseLawRecords.Add(savedCase);
+                        }
+                    }
+                    catch (Exception dbEx)
+                    {
+                        result.ValidationWarnings.Add("XML generated, but saving to Case Law DB failed: " + dbEx.Message);
+                    }
+                }
+
                 return Ok(new
                 {
                     success = true,
@@ -148,7 +192,8 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
                     validationWarnings = result.ValidationWarnings,
                     lines = showLines ? result.ExtractedLines : new List<string>(),
                     savedRecord,
-                    savedSubsidiaryRecords
+                    savedSubsidiaryRecords,
+                    savedCaseLawRecords
                 });
             }
             catch (Exception ex)
@@ -251,7 +296,9 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
             using var memory = new MemoryStream(pdfBytes);
             var lang = string.Equals(language, "ms", StringComparison.OrdinalIgnoreCase)
                 ? DocLanguage.Malay
-                : DocLanguage.English;
+                : string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase)
+                    ? DocLanguage.Auto
+                    : DocLanguage.English;
             var result = _taggingService.GenerateTaggedXml(memory, kind, lang);
 
             if (!string.IsNullOrWhiteSpace(only))

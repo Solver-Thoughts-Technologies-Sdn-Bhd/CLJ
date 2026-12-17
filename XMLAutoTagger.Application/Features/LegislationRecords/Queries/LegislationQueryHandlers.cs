@@ -406,7 +406,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
             int myPubCount = await mySubQuery.CountAsync(s => s.PuKind == "PUB", ct);
             var mySubRecent = await _mediator.Send(new SearchSubsidiaryRecordsQuery(new SubsidiaryFilter { CreatedBy = req.CurrentUserId, Limit = 10 }), ct);
 
-            var myCaseLawQuery = _context.CaseJudgments.AsNoTracking()
+            var myCaseLawQuery = _context.CaseRecords.AsNoTracking()
                 .Where(c => c.DeletedAt == null && c.Active && c.CreatedBy == req.CurrentUserId);
             int myCaseLawCount = await myCaseLawQuery.CountAsync(ct);
             var myCaseRecent = await _mediator.Send(new SearchCaseJudgmentsQuery(new CaseLawFilter { CreatedBy = req.CurrentUserId, Limit = 10 }), ct);
@@ -471,7 +471,7 @@ namespace XMLAutoTagger.Application.Features.LegislationRecords.Queries
 
                 sysRecent = await _mediator.Send(new SearchLegislationRecordsQuery(new LegislationRecordFilter { Limit = 15 }), ct);
                 sysSubRecent = await _mediator.Send(new SearchSubsidiaryRecordsQuery(new SubsidiaryFilter { Limit = 10 }), ct);
-                sysCaseLawCount = await _context.CaseJudgments.AsNoTracking().CountAsync(c => c.DeletedAt == null && c.Active, ct);
+                sysCaseLawCount = await _context.CaseRecords.AsNoTracking().CountAsync(c => c.DeletedAt == null && c.Active, ct);
                 sysCaseRecent = await _mediator.Send(new SearchCaseJudgmentsQuery(new CaseLawFilter { Limit = 10 }), ct);
             }
 

@@ -73,15 +73,15 @@ namespace XMLAutoTagger.WebAPI.Controllers.Api
         [HttpGet("{id:guid}/xml")]
         public async Task<IActionResult> DownloadXml(Guid id, CancellationToken ct)
         {
-            var xml = await _mediator.Send(new GenerateCaseJudgmentXmlQuery(id), ct);
-            if (xml == null) return NotFound();
-            return File(Encoding.UTF8.GetBytes(xml), "application/xml", $"caselaw_{id:N}.xml");
+            var res = await _mediator.Send(new GetCaseXmlQuery(id), ct);
+            if (res == null) return NotFound();
+            return File(Encoding.UTF8.GetBytes(res.Value.XmlContent), "application/xml", res.Value.FileName);
         }
 
         [HttpGet("{id:guid}/pdf")]
         public async Task<IActionResult> DownloadPdf(Guid id, CancellationToken ct)
         {
-            var file = await _mediator.Send(new GetStoredCaseJudgmentPdfQuery(id), ct);
+            var file = await _mediator.Send(new GetCasePdfFileQuery(id), ct);
             if (file == null) return NotFound();
             return File(file.Value.Bytes, "application/pdf", file.Value.FileName);
         }

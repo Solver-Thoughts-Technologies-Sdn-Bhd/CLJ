@@ -55,7 +55,8 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
     public enum DocLanguage
     {
         English,
-        Malay
+        Malay,
+        Auto
     }
 
     public interface IPdfTaggingService

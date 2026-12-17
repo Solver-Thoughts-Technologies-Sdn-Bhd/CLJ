@@ -20,9 +20,9 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         StateEnactment,
 
         // ---- Case law ----
-        FederalCourtCase,
-        CourtOfAppealCase,
-        HighCourtCase
+        CLJU,
+        ILRU,
+        SMCU
     }
 
     /// <summary>One entry of the selection lists. <see cref="Rules"/> is shown to the user as the checks that will be applied.</summary>
@@ -52,14 +52,14 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
             new(DocumentKind.StateEnactment, DocumentCategory.Acts, "State Enactment (SOA)",
                 "Principal State Enactments (\"Enactment 21\" / \"Enakmen 21\"). Extracts cover, preamble, numbered sections, and schedules. Output: MY_{state}{E|M}_SOA_{year}_{number}."),
 
-            new(DocumentKind.FederalCourtCase, DocumentCategory.CaseLaw, "Federal Court cases",
-                "Federal Court case parser - not created yet."),
+            new(DocumentKind.CLJU, DocumentCategory.CaseLaw, "CLJU (Superior Courts)",
+                "Current Law Journal Unreported (Federal Court, Court of Appeal, High Court). Extracts case number, parties, title, coram/judge, counsel, tables, and judgment XML."),
 
-            new(DocumentKind.CourtOfAppealCase, DocumentCategory.CaseLaw, "Court of Appeal cases",
-                "Court of Appeal case parser - not created yet."),
+            new(DocumentKind.ILRU, DocumentCategory.CaseLaw, "ILRU (Industrial Court)",
+                "Industrial Law Reports Unreported (Industrial Court Awards). Extracts award number, case/kes number, parties, chairman/pengerusi, and judgment XML."),
 
-            new(DocumentKind.HighCourtCase, DocumentCategory.CaseLaw, "High Court cases",
-                "High Court case parser - not created yet.")
+            new(DocumentKind.SMCU, DocumentCategory.CaseLaw, "SMCU (Sessions / Magistrates)",
+                "Subordinate & Magistrates' Court Unreported (criminal/civil judgments & physical-page tables). Extracts metadata, tables, and publication XML.")
         };
 
         public static DocumentKindInfo Get(DocumentKind kind) => All.First(k => k.Kind == kind);

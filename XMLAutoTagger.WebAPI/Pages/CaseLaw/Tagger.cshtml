@@ -1,0 +1,11 @@
+@page "/CaseLaw/Tagger"
+@model XMLAutoTagger.WebAPI.Pages.CaseLaw.TaggerModel
+@{
+    ViewData["Title"] = "Case Law Tagger";
+    ViewData["PageHeading"] = "Case Law Tagger";
+    ViewData["PageSubtitle"] = "Case Law only — CLJU, ILRU, and SMCU XML generation & PostgreSQL persistence";
+    ViewData["ActivePage"] = "CaseLawTagger";
+    ViewData["TaggerCategory"] = "CaseLaw";
+}
+
+<partial name="~/Pages/PdfTagging/_TaggerBody.cshtml" />

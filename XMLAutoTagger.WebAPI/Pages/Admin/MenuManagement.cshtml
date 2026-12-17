@@ -55,7 +55,11 @@
   <div class="card">
     <div class="card-hdr">
       <div class="card-title"><i class="ti ti-layout-sidebar"></i> Sidebar Groups &amp; Items</div>
-      <span id="mmCount" style="font-size:11.5px;color:var(--tm);">Loading...</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="btn btn-xs" onclick="toggleAllGroups(true)" title="Collapse all groups to drag easily">Collapse All</button>
+        <button type="button" class="btn btn-xs" onclick="toggleAllGroups(false)">Expand All</button>
+        <span id="mmCount" style="font-size:11.5px;color:var(--tm);">Loading...</span>
+      </div>
     </div>
     <div class="card-body" id="mmTree">
       <div style="text-align:center;color:var(--tm);padding:24px;">Loading menu items...</div>
@@ -309,11 +313,16 @@
             ${esc(g.groupName)} <span style="font-weight:400;opacity:.7;">(#${g.groupOrder})</span>${hiddenBadge}
           </span>
           <div style="display:flex;gap:4px;align-items:center;" onclick="event.stopPropagation()">
+            <button type="button" class="btn btn-xs" onclick="toggleGroupCollapse(event, '${g.menuGroupId}')" title="${collapsedGroups.has(g.menuGroupId) ? 'Expand' : 'Collapse'}">
+              <i class="ti ${collapsedGroups.has(g.menuGroupId) ? 'ti-chevron-down' : 'ti-chevron-up'}"></i>
+            </button>
             <button type="button" class="btn btn-xs" onclick="selectGroup('${g.menuGroupId}')" title="Edit Group"><i class="ti ti-pencil"></i></button>
           </div>
         </div>`;
 
-      if (items.length === 0) {
+      if (collapsedGroups.has(g.menuGroupId)) {
+        html += `<div style="padding:7px 14px;font-size:11.5px;color:var(--tm);">${items.length} item(s) — drop here or expand</div>`;
+      } else if (items.length === 0) {
         html += '<div style="padding:12px 14px;font-size:12px;color:var(--tm);">Drop menu items here or create a new item.</div>';
       } else {
         for (let i = 0; i < tops.length; i++) {
@@ -354,6 +363,61 @@
   }
 
   let dragState = null;
+  let dragScrollVel = 0;
+  let dragScrollRaf = null;
+  const collapsedGroups = new Set();
+
+  function toggleGroupCollapse(e, gId) {
+    e.stopPropagation();
+    if (collapsedGroups.has(gId)) collapsedGroups.delete(gId);
+    else collapsedGroups.add(gId);
+    renderTree();
+  }
+
+  function toggleAllGroups(collapse) {
+    collapsedGroups.clear();
+    if (collapse) allGroups.forEach(g => collapsedGroups.add(g.menuGroupId));
+    renderTree();
+  }
+
+  function findScrollParent(el) {
+    let cur = el;
+    while (cur && cur !== document.body) {
+      const st = getComputedStyle(cur);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight)
+        return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function runDragAutoScroll() {
+    if (!dragState || dragScrollVel === 0) {
+      dragScrollRaf = null;
+      return;
+    }
+    window.scrollBy(0, dragScrollVel);
+    const scroller = findScrollParent(document.getElementById('mmTree'));
+    if (scroller) scroller.scrollTop += dragScrollVel;
+    dragScrollRaf = requestAnimationFrame(runDragAutoScroll);
+  }
+
+  document.addEventListener('dragover', (e) => {
+    if (!dragState) return;
+    const edge = 110;
+    const y = e.clientY;
+    const h = window.innerHeight;
+    if (y < edge) {
+      dragScrollVel = -Math.max(6, Math.round((edge - y) / 4));
+    } else if (y > h - edge) {
+      dragScrollVel = Math.max(6, Math.round((y - (h - edge)) / 4));
+    } else {
+      dragScrollVel = 0;
+    }
+    if (dragScrollVel !== 0 && !dragScrollRaf) {
+      dragScrollRaf = requestAnimationFrame(runDragAutoScroll);
+    }
+  });
 
   function onDragStart(e, kind, id) {
     e.stopPropagation();
@@ -384,6 +448,8 @@
 
   function onDragEndAll() {
     dragState = null;
+    dragScrollVel = 0;
+    if (dragScrollRaf) { cancelAnimationFrame(dragScrollRaf); dragScrollRaf = null; }
     document.querySelectorAll('.mm-dragging,.mm-drop-group,.mm-drop-top').forEach(x =>
       x.classList.remove('mm-dragging', 'mm-drop-group', 'mm-drop-top'));
   }

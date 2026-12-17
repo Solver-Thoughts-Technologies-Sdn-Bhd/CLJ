@@ -50,14 +50,24 @@ namespace XMLAutoTagger.Domain.Interfaces
         DbSet<SubsidiaryScannedPdfDocument> SubsidiaryScannedPdfDocuments { get; }
         DbSet<SubsidiaryScannedPdfPage> SubsidiaryScannedPdfPages { get; }
 
-        // Case Law (CLJU / ILRU / SMCU)
-        DbSet<CaseJudgment> CaseJudgments { get; }
+        // Case Law Lookups (caselawlookup.*)
+        DbSet<CaseLanguage> CaseLanguages { get; }
+        DbSet<CaseCourt> CaseCourts { get; }
+        DbSet<CasePartyRole> CasePartyRoles { get; }
+        DbSet<CaseJudgeLookup> CaseJudgeLookups { get; }
+
+        // Case Law (caselaw.* — CLJU / ILRU / SMCU)
+        DbSet<CaseNumberPrefixType> CaseNumberPrefixTypes { get; }
+        DbSet<JudgeDesignation> JudgeDesignations { get; }
+        DbSet<CaseStatus> CaseStatuses { get; }
+        DbSet<CaseRecord> CaseRecords { get; }
+        DbSet<CaseLanguageVariant> CaseLanguageVariants { get; }
         DbSet<CaseParty> CaseParties { get; }
-        DbSet<CaseStructure> CaseStructures { get; }
-        DbSet<CaseExtractedTable> CaseExtractedTables { get; }
+        DbSet<CaseTitle> CaseTitles { get; }
+        DbSet<CaseJudgeLink> CaseJudgeLinks { get; }
+        DbSet<CaseParagraph> CaseParagraphs { get; }
         DbSet<CaseDocumentFile> CaseDocumentFiles { get; }
-        DbSet<CaseScannedPdfDocument> CaseScannedPdfDocuments { get; }
-        DbSet<CaseScannedPdfPage> CaseScannedPdfPages { get; }
+        DbSet<CaseExtractedTable> CaseExtractedTables { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

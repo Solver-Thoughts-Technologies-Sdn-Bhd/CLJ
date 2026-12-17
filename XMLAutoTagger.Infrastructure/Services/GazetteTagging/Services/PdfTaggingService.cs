@@ -1,4 +1,6 @@
 using System.Xml.Linq;
+using XMLAutoTagger.Application.Common.Interfaces;
+using XMLAutoTagger.Application.Features.LegalPdf.DTOs;
 using XMLAutoTagger.Infrastructure.Services.GazetteTagging.Parsers;
 using XMLAutoTagger.Infrastructure.Services.Legislation.Models;
 using XMLAutoTagger.Infrastructure.Services.Legislation.Services;
@@ -15,15 +17,18 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
         private readonly DocumentParserFactory _parsers;
         private readonly ITextRepairService _repair;
         private readonly ILegislationConversionService _legislationService;
+        private readonly ILegalPdfConversionService _legalPdfService;
 
         public PdfTaggingService(
             DocumentParserFactory parsers,
             ITextRepairService repair,
-            ILegislationConversionService legislationService)
+            ILegislationConversionService legislationService,
+            ILegalPdfConversionService legalPdfService)
         {
             _parsers = parsers;
             _repair = repair;
             _legislationService = legislationService;
+            _legalPdfService = legalPdfService;
         }
 
         public PdfTaggingResult GenerateTaggedXml(Stream pdfStream, DocumentKind kind, DocLanguage language = DocLanguage.English)
@@ -99,6 +104,36 @@ namespace XMLAutoTagger.Infrastructure.Services.GazetteTagging.Services
                 catch (Exception ex)
                 {
                     result.ValidationErrors.Add($"Principal Act conversion failed: {ex.Message}");
+                }
+            }
+            else if (kind is DocumentKind.CLJU or DocumentKind.ILRU or DocumentKind.SMCU)
+            {
+                try
+                {
+                    var pubCode = kind.ToString(); // CLJU | ILRU | SMCU
+                    var docId = $"{pubCode}_{DateTime.UtcNow:yyyy}_{DateTime.UtcNow:MMddHHmmss}";
+                    var langCode = language switch
+                    {
+                        DocLanguage.Malay => LegalDocumentLanguages.BahasaMalaysia,
+                        DocLanguage.Auto => LegalDocumentLanguages.Auto,
+                        _ => LegalDocumentLanguages.English
+                    };
+                    var conv = _legalPdfService.Convert(ms.ToArray(), docId, langCode);
+
+                    if (conv.Response.Metadata?.Warnings != null)
+                        result.ValidationWarnings.AddRange(conv.Response.Metadata.Warnings);
+
+                    result.Documents.Add(new TaggedDocument
+                    {
+                        FileName = $"{docId}.xml",
+                        Number = string.IsNullOrWhiteSpace(conv.Response.Metadata?.CaseNumber) ? docId : conv.Response.Metadata!.CaseNumber,
+                        Title = string.IsNullOrWhiteSpace(conv.Response.Metadata?.Title) ? docId : conv.Response.Metadata!.Title,
+                        Xml = conv.Response.Xml
+                    });
+                }
+                catch (Exception ex)
+                {
+                    result.ValidationErrors.Add($"{label} conversion failed: {ex.Message}");
                 }
             }
             else

@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Lookup Tables";
     ViewData["PageHeading"] = "Lookup Tables";
-    ViewData["PageSubtitle"] = "Manage Jurisdictions, File Categories, File Types, Extraction Statuses, and Act Subjects";
+    ViewData["PageSubtitle"] = "Manage Legislation Lookups (Jurisdictions, Categories, Types, Statuses, Subjects) & Case Law Lookups (Courts, Judges, Languages, Party Roles)";
     ViewData["ActivePage"] = "Lookups";
 }
 
@@ -15,6 +15,10 @@
     <button type="button" class="btn btn-sm lkp-tab" data-tab="types" onclick="switchTab('types', this)">3. File Types</button>
     <button type="button" class="btn btn-sm lkp-tab" data-tab="statuses" onclick="switchTab('statuses', this)">4. Extraction Statuses</button>
     <button type="button" class="btn btn-sm lkp-tab" data-tab="subjects" onclick="switchTab('subjects', this)">5. Act Subjects</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="case-courts" onclick="switchTab('case-courts', this)">6. Case Courts</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="case-judges" onclick="switchTab('case-judges', this)">7. Case Judges</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="case-languages" onclick="switchTab('case-languages', this)">8. Case Languages</button>
+    <button type="button" class="btn btn-sm lkp-tab" data-tab="party-roles" onclick="switchTab('party-roles', this)">9. Party Roles</button>
   </div>
 </div>
 
@@ -53,18 +57,20 @@
 @section Scripts {
 <script>
   let data = { jurisdictions: [], fileCategories: [], fileTypes: [], extractionStatuses: [], actSubjects: [] };
+  let caseData = { courts: [], judges: [], languages: [], partyRoles: [] };
   let activeTab = 'jurisdictions';
   let editId = null;
 
   async function loadAll() {
     const params = new URLSearchParams(window.location.search);
     const initTab = params.get('tab');
-    if (initTab && ['jurisdictions','categories','types','statuses','subjects'].includes(initTab)) {
+    if (initTab && ['jurisdictions','categories','types','statuses','subjects','case-courts','case-judges','case-languages','party-roles'].includes(initTab)) {
       activeTab = initTab;
       document.querySelectorAll('.lkp-tab').forEach(b => b.classList.toggle('btn-accent', b.dataset.tab === activeTab));
     }
-    const res = await fetch('/api/v1/lookups');
+    const [res, cres] = await Promise.all([fetch('/api/v1/lookups'), fetch('/api/v1/caselaw-lookups')]);
     data = await res.json();
+    if (cres.ok) caseData = await cres.json();
     renderTab();
   }
 
@@ -137,7 +143,7 @@
             <button class="btn btn-xs btn-danger" onclick="delItem('statuses','${x.extractionStatusId}')">Del</button>
           </td>
         </tr>`).join('');
-    } else {
+    } else if (activeTab === 'subjects') {
       document.getElementById('lkpListTitle').textContent = 'Act Subjects';
       document.getElementById('lkpCount').textContent = `${data.actSubjects.length} row(s)`;
       document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Subject Name</th><th>Order</th><th>Actions</th></tr>';
@@ -149,6 +155,62 @@
           <td style="white-space:nowrap;">
             <button class="btn btn-xs" onclick="editItem('${x.actSubjectsId}')">Edit</button>
             <button class="btn btn-xs btn-danger" onclick="delItem('subjects','${x.actSubjectsId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else if (activeTab === 'case-courts') {
+      document.getElementById('lkpListTitle').textContent = 'Case Courts';
+      document.getElementById('lkpCount').textContent = `${caseData.courts.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Court Name</th><th>Order</th><th>Active</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = caseData.courts.map(x => `
+        <tr>
+          <td><strong>${esc(x.courtCode)}</strong></td>
+          <td>${esc(x.courtName)}</td>
+          <td>${x.displayOrder}</td>
+          <td>${x.active ? '<span class="badge b-s">Yes</span>' : '<span class="badge b-r">No</span>'}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.courtId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delCaseItem('courts','${x.courtId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else if (activeTab === 'case-judges') {
+      document.getElementById('lkpListTitle').textContent = 'Case Judges';
+      document.getElementById('lkpCount').textContent = `${caseData.judges.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Judge Name</th><th>Active</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = caseData.judges.map(x => `
+        <tr>
+          <td><strong>${esc(x.judgeName)}</strong></td>
+          <td>${x.active ? '<span class="badge b-s">Yes</span>' : '<span class="badge b-r">No</span>'}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.judgeId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delCaseItem('judges','${x.judgeId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else if (activeTab === 'case-languages') {
+      document.getElementById('lkpListTitle').textContent = 'Case Languages';
+      document.getElementById('lkpCount').textContent = `${caseData.languages.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Name</th><th>XML Label</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = caseData.languages.map(x => `
+        <tr>
+          <td><strong>${esc(x.languageCode)}</strong></td>
+          <td>${esc(x.languageName)}</td>
+          <td>${esc(x.xmlLanguageLabel)}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.languageId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delCaseItem('languages','${x.languageId}')">Del</button>
+          </td>
+        </tr>`).join('');
+    } else {
+      document.getElementById('lkpListTitle').textContent = 'Party Roles';
+      document.getElementById('lkpCount').textContent = `${caseData.partyRoles.length} row(s)`;
+      document.getElementById('lkpHead').innerHTML = '<tr><th>Code</th><th>Name (EN)</th><th>Name (MS)</th><th>Actions</th></tr>';
+      document.getElementById('lkpBody').innerHTML = caseData.partyRoles.map(x => `
+        <tr>
+          <td><strong>${esc(x.partyRoleCode)}</strong></td>
+          <td>${esc(x.partyRoleName)}</td>
+          <td>${esc(x.partyRoleNameMs || '')}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-xs" onclick="editItem('${x.partyRoleId}')">Edit</button>
+            <button class="btn btn-xs btn-danger" onclick="delCaseItem('party-roles','${x.partyRoleId}')">Del</button>
           </td>
         </tr>`).join('');
     }
@@ -195,17 +257,60 @@
         <div class="form-row"><label class="lbl">Display Name</label><input id="fName" class="inp" value="${esc(it.displayName)}" /></div>
         <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
         <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
-    } else {
+    } else if (activeTab === 'subjects') {
       const it = data.actSubjects.find(x => x.actSubjectsId === editId) || { actSubjectsCode: '', actSubjectsName: '', displayOrder: 1, active: true };
       f.innerHTML = `
         <div class="form-row"><label class="lbl">Subject Code</label><input id="fCode" class="inp" value="${esc(it.actSubjectsCode)}" /></div>
         <div class="form-row"><label class="lbl">Subject Name</label><input id="fName" class="inp" value="${esc(it.actSubjectsName)}" /></div>
         <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
         <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else if (activeTab === 'case-courts') {
+      const it = caseData.courts.find(x => x.courtId === editId) || { courtCode: '', courtName: '', displayOrder: 1, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Court Code</label><input id="fCode" class="inp" value="${esc(it.courtCode)}" /></div>
+        <div class="form-row"><label class="lbl">Court Name</label><input id="fName" class="inp" value="${esc(it.courtName)}" /></div>
+        <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else if (activeTab === 'case-judges') {
+      const it = caseData.judges.find(x => x.judgeId === editId) || { judgeName: '', active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Judge Name</label><input id="fName" class="inp" value="${esc(it.judgeName)}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else if (activeTab === 'case-languages') {
+      const it = caseData.languages.find(x => x.languageId === editId) || { languageCode: '', languageName: '', xmlLanguageLabel: '', displayOrder: 1, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Code (e.g. EN / MS)</label><input id="fCode" class="inp" value="${esc(it.languageCode)}" /></div>
+        <div class="form-row"><label class="lbl">Language Name</label><input id="fName" class="inp" value="${esc(it.languageName)}" /></div>
+        <div class="form-row"><label class="lbl">XML Label</label><input id="fXml" class="inp" value="${esc(it.xmlLanguageLabel)}" /></div>
+        <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
+    } else {
+      const it = caseData.partyRoles.find(x => x.partyRoleId === editId) || { partyRoleCode: '', partyRoleName: '', partyRoleNameMs: '', displayOrder: 1, active: true };
+      f.innerHTML = `
+        <div class="form-row"><label class="lbl">Role Code</label><input id="fCode" class="inp" value="${esc(it.partyRoleCode)}" /></div>
+        <div class="form-row"><label class="lbl">Role Name (EN)</label><input id="fName" class="inp" value="${esc(it.partyRoleName)}" /></div>
+        <div class="form-row"><label class="lbl">Role Name (MS)</label><input id="fNameMs" class="inp" value="${esc(it.partyRoleNameMs || '')}" /></div>
+        <div class="form-row"><label class="lbl">Display Order</label><input id="fOrd" type="number" class="inp" value="${it.displayOrder}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;"><input type="checkbox" id="fActive" ${it.active ? 'checked' : ''} /> Active</label>`;
     }
   }
 
   async function saveItem() {
+    if (['case-courts','case-judges','case-languages','party-roles'].includes(activeTab)) {
+      let ep = '';
+      let payload = {};
+      if (activeTab === 'case-courts') { ep = 'courts'; payload = { id: editId, code: v('fCode'), name: v('fName'), displayOrder: n('fOrd'), active: c('fActive') }; }
+      else if (activeTab === 'case-judges') { ep = 'judges'; payload = { id: editId, name: v('fName'), active: c('fActive') }; }
+      else if (activeTab === 'case-languages') { ep = 'languages'; payload = { id: editId, code: v('fCode'), name: v('fName'), xmlLabel: v('fXml'), displayOrder: n('fOrd'), active: c('fActive') }; }
+      else { ep = 'party-roles'; payload = { id: editId, code: v('fCode'), name: v('fName'), nameMs: v('fNameMs'), displayOrder: n('fOrd'), active: c('fActive') }; }
+      const res = await fetch(`/api/v1/caselaw-lookups/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const e = await res.json(); return alert(e.message || 'Save failed.'); }
+      editId = null;
+      await loadAll();
+      document.getElementById('lkpMsg').textContent = 'Saved!';
+      return;
+    }
+
     let payload = {};
     if (activeTab === 'jurisdictions') {
       payload = { jurisdictionCode: v('fCode'), jurisdictionName: v('fName'), displayOrder: n('fOrd'), active: c('fActive') };
@@ -225,6 +330,13 @@
     editId = null;
     await loadAll();
     document.getElementById('lkpMsg').textContent = 'Saved!';
+  }
+
+  async function delCaseItem(ep, id) {
+    if (!confirm('Delete this case law lookup record?')) return;
+    const res = await fetch(`/api/v1/caselaw-lookups/${ep}/${id}`, { method: 'DELETE' });
+    if (!res.ok) return alert('Delete failed (record may be in use).');
+    await loadAll();
   }
 
   async function delItem(tab, id) {

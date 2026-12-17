@@ -41,9 +41,6 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 // Ensure Subsidiary (PU(A)/PU(B)) tables and indexes exist
                 await EnsureSubsidiarySchemaV1Async();
 
-                // Ensure Case Law (CLJU/ILRU/SMCU) tables and indexes exist
-                await EnsureCaseLawSchemaV1Async();
-
                 // Ensure all Main, Legal, and OCR menu screens are registered with default role permissions
                 await EnsureModuleScreensSeededAsync();
 
@@ -110,6 +107,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legislation", Name = "Legislation", Order = (short)30 },
                 new { Code = "ocr", Name = "OCR", Order = (short)40 },
                 new { Code = "lookup", Name = "Lookup", Order = (short)45 },
+                new { Code = "caselaw_lookup", Name = "Case Law Lookup", Order = (short)47 },
                 new { Code = "admin", Name = "Admin", Order = (short)50 },
             };
 
@@ -176,27 +174,6 @@ namespace XMLAutoTagger.Infrastructure.Persistence
             _logger.LogInformation("Subsidiary (PU(A)/PU(B)) V1 schema verified.");
         }
 
-        private async Task EnsureCaseLawSchemaV1Async()
-        {
-            var baseDir = AppContext.BaseDirectory;
-            var sqlPath = Path.Combine(baseDir, "Persistence", "Sql", "CaseLaw_Tables_V1.sql");
-            if (!File.Exists(sqlPath))
-            {
-                var devPath = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "XMLAutoTagger.Infrastructure", "Persistence", "Sql", "CaseLaw_Tables_V1.sql"));
-                if (File.Exists(devPath)) sqlPath = devPath;
-            }
-
-            if (!File.Exists(sqlPath))
-            {
-                _logger.LogWarning("CaseLaw_Tables_V1.sql not found at {SqlPath}; skipping schema sync.", sqlPath);
-                return;
-            }
-
-            var sql = await File.ReadAllTextAsync(sqlPath);
-            await _context.Database.ExecuteSqlRawAsync(sql);
-            _logger.LogInformation("Case Law V1 schema verified.");
-        }
-
         private async Task EnsureModuleScreensSeededAsync()
         {
             var desiredScreens = new[]
@@ -213,6 +190,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legal_judges", Name = "Browse by Judge", Group = "Legal", GroupOrder = (short)20, Icon = "ti-gavel", Route = "/Legal/Judges", Sort = (short)30, Parent = (string?)null },
                 new { Code = "legal_calendar", Name = "My Calendar", Group = "Legal", GroupOrder = (short)20, Icon = "ti-calendar", Route = "/Legal/Calendar", Sort = (short)40, Parent = (string?)null },
                 new { Code = "legal_converter", Name = "Legal PDF Converter", Group = "Legal", GroupOrder = (short)20, Icon = "ti-scale", Route = "/Legal/Converter", Sort = (short)50, Parent = (string?)null },
+                new { Code = "caselaw_tagger", Name = "Case Law Tagger", Group = "Legal", GroupOrder = (short)20, Icon = "ti-file-code", Route = "/CaseLaw/Tagger", Sort = (short)55, Parent = (string?)null },
                 new { Code = "caselaw_records", Name = "Case Law Records", Group = "Legal", GroupOrder = (short)20, Icon = "ti-files", Route = "/CaseLaw/Records", Sort = (short)60, Parent = (string?)null },
 
                 // Legislation (30)
@@ -234,6 +212,12 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "lkp_statuses", Name = "Extraction Statuses", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-flag", Route = "/Admin/Lookups?tab=statuses", Sort = (short)50, Parent = (string?)null },
                 new { Code = "lkp_subjects", Name = "Act Subjects", Group = "Lookup", GroupOrder = (short)45, Icon = "ti-bookmarks", Route = "/Admin/Lookups?tab=subjects", Sort = (short)60, Parent = (string?)null },
 
+                // Case Law Lookup (47)
+                new { Code = "cl_lkp_courts", Name = "Case Courts", Group = "Case Law Lookup", GroupOrder = (short)47, Icon = "ti-building-bank", Route = "/Admin/Lookups?tab=case-courts", Sort = (short)10, Parent = (string?)null },
+                new { Code = "cl_lkp_judges", Name = "Case Judges", Group = "Case Law Lookup", GroupOrder = (short)47, Icon = "ti-gavel", Route = "/Admin/Lookups?tab=case-judges", Sort = (short)20, Parent = (string?)null },
+                new { Code = "cl_lkp_languages", Name = "Case Languages", Group = "Case Law Lookup", GroupOrder = (short)47, Icon = "ti-language", Route = "/Admin/Lookups?tab=case-languages", Sort = (short)30, Parent = (string?)null },
+                new { Code = "cl_lkp_party_roles", Name = "Party Roles", Group = "Case Law Lookup", GroupOrder = (short)47, Icon = "ti-users-group", Route = "/Admin/Lookups?tab=party-roles", Sort = (short)40, Parent = (string?)null },
+
                 // Admin (50)
                 new { Code = "tagging_rules", Name = "Tagging rules", Group = "Admin", GroupOrder = (short)50, Icon = "ti-adjustments", Route = "#", Sort = (short)10, Parent = (string?)null },
                 new { Code = "audit_log", Name = "Audit log", Group = "Admin", GroupOrder = (short)50, Icon = "ti-history", Route = "/Audit", Sort = (short)20, Parent = (string?)null },
@@ -254,13 +238,16 @@ namespace XMLAutoTagger.Infrastructure.Persistence
             {
                 if (byCode.TryGetValue(item.Code, out var existing))
                 {
-                    existing.ScreenGroup = item.Group;
-                    existing.GroupOrder = item.GroupOrder;
+                    // Preserve user-customized ScreenGroup / GroupOrder / SortOrder from Menu Management
+                    if (string.IsNullOrWhiteSpace(existing.ScreenGroup))
+                        existing.ScreenGroup = item.Group;
+                    if (existing.GroupOrder <= 0)
+                        existing.GroupOrder = item.GroupOrder;
                     if (string.IsNullOrWhiteSpace(existing.RoutePath) || existing.RoutePath == "#")
                         existing.RoutePath = item.Route;
                     if (string.IsNullOrWhiteSpace(existing.IconName))
                         existing.IconName = item.Icon;
-                    if (existing.SortOrder == 100 || existing.SortOrder == 0)
+                    if (existing.SortOrder <= 0)
                         existing.SortOrder = item.Sort;
                     continue;
                 }
