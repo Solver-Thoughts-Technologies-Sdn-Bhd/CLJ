@@ -70,8 +70,8 @@
       <a href="/CaseLaw/Records" class="btn btn-xs btn-accent"><i class="ti ti-search"></i> Search All Cases</a>
     </div>
   </div>
-  <div class="card-body">
-    <table class="tbl">
+  <div class="card-body" style="overflow-x:auto;">
+    <table class="tbl" style="min-width:780px;">
       <thead>
         <tr>
           <th>Citation &amp; Title</th>
@@ -201,7 +201,7 @@
         return `<tr>
           <td>
             <a href="/CaseLaw/RecordDetail/${r.caseId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(r.documentId || r.caseNumber || 'Judgment')}</a>
-            <div style="font-size:11px;color:var(--tm);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title || '—')}</div>
+            <div style="font-size:11px;color:var(--tm);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title || '—')}</div>
           </td>
           <td><span class="badge badge-info">${esc(r.publicationType || 'CASE')}</span></td>
           <td style="font-size:11.5px;">${esc(r.court || '—')}</td>

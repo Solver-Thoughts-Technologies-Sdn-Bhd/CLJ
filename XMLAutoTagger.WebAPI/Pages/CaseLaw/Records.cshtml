@@ -91,25 +91,21 @@
     <div class="card-title"><i class="ti ti-gavel"></i> Stored Case Law Records</div>
     <span id="caseCount" style="font-size:12px;color:var(--tm);">Loading...</span>
   </div>
-  <div class="card-body">
-    <table class="tbl">
+  <div class="card-body" style="padding:0;">
+    <table class="tbl cl-tbl">
       <thead>
         <tr>
-          <th>Citation &amp; Title</th>
-          <th>Pub</th>
-          <th>Court</th>
-          <th>Lang</th>
-          <th>Ver</th>
-          <th>Parties / Tables</th>
-          <th>Status</th>
-          <th>Uploaded By</th>
-          <th>Created Date</th>
-          <th>Actions</th>
+          <th style="width:30%;">Citation &amp; Title</th>
+          <th style="width:20%;">Court</th>
+          <th style="width:9%;text-align:center;">Parties / Tables</th>
+          <th style="width:9%;">Status</th>
+          <th style="width:16%;">Uploaded</th>
+          <th style="width:16%;text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody id="caseBody">
         <tr>
-          <td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">
+          <td colspan="6" style="text-align:center;color:var(--tm);padding:28px;">
             <i class="ti ti-loader-2 case-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
             Loading Case Law records...
           </td>
@@ -120,6 +116,11 @@
 </div>
 
 <style>
+  .cl-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .cl-tbl th, .cl-tbl td { padding: 10px 10px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; }
+  .cl-title-sub { font-size: 11px; color: var(--tm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .cl-meta-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 4px; font-size: 10.5px; color: var(--tm); }
+  .cl-acts { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
   @@keyframes caseSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .case-spin { display: inline-block; animation: caseSpin 0.9s linear infinite; }
   .cl-filter-grid {
@@ -221,7 +222,7 @@
   async function loadCaseRecords() {
     const tbody = document.getElementById('caseBody');
     document.getElementById('caseCount').textContent = 'Loading...';
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:28px;">
       <i class="ti ti-loader-2 case-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i> Loading Case Law records...</td></tr>`;
 
     const p = buildFilterParams();
@@ -233,36 +234,43 @@
       document.getElementById('exportCount').textContent = String(count);
 
       if (!count) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">No Case Law records found matching your filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:28px;">No Case Law records found matching your filters.</td></tr>';
         return;
       }
       tbody.innerHTML = rows.map(r => {
         const dt = r.createdAt ? new Date(r.createdAt).toLocaleString('en-MY', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+        const langShort = (r.language || '').toUpperCase().startsWith('MALAY') ? 'BM' : ((r.language || '').toUpperCase().startsWith('ENG') ? 'EN' : (r.language || '—'));
         return `<tr>
           <td>
             <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(r.documentId || r.caseNumberDisplay || r.caseNumber || 'Judgment')}</a>
-            <div style="font-size:11px;color:var(--tm);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title || '—')}</div>
+            <div class="cl-title-sub" title="${esc(r.title || '')}">${esc(r.title || '—')}</div>
+            <div class="cl-meta-row">
+              <span class="badge badge-info" style="font-size:10px;padding:1px 6px;">${esc(r.publicationType)}</span>
+              <span>${esc(langShort)}</span>
+              <span>• v${r.versionNumber ?? 1}</span>
+            </div>
           </td>
-          <td><span class="badge badge-info">${esc(r.publicationType)}</span></td>
-          <td style="font-size:11px;">${esc(r.court || r.courtId || '—')}</td>
-          <td style="font-size:11px;">${esc(r.language || '—')}</td>
-          <td style="font-size:11px;">v${r.versionNumber ?? 1}</td>
-          <td style="font-size:11px;">${r.partyCount ?? 0} / ${r.extractedTableCount ?? 0}</td>
+          <td style="font-size:11px;line-height:1.35;">${esc(r.court || r.courtId || '—')}</td>
+          <td style="font-size:11.5px;text-align:center;white-space:nowrap;">${r.partyCount ?? 0} / ${r.extractedTableCount ?? 0}</td>
           <td style="font-size:11px;">${esc(r.statusName || 'Extracted')}</td>
-          <td style="font-size:11px;">${esc(r.createdByName || 'System')}</td>
-          <td style="font-size:11px;white-space:nowrap;">${esc(dt)}</td>
-          <td style="white-space:nowrap;">
-            <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" class="btn btn-xs btn-accent">View</a>
-            <a href="/api/v1/caselaw-records/${r.caseJudgmentId}/xml" class="btn btn-xs">XML</a>
-            <a href="/api/v1/caselaw-records/${r.caseJudgmentId}/pdf" class="btn btn-xs">PDF</a>
-            <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="deleteCase('${r.caseJudgmentId}')">Del</button>
+          <td style="font-size:11px;line-height:1.35;">
+            <div style="font-weight:500;">${esc(r.createdByName || 'System')}</div>
+            <div style="color:var(--tm);font-size:10.5px;">${esc(dt)}</div>
+          </td>
+          <td>
+            <div class="cl-acts">
+              <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" class="btn btn-xs btn-accent">View</a>
+              <a href="/api/v1/caselaw-records/${r.caseJudgmentId}/xml" class="btn btn-xs">XML</a>
+              <a href="/api/v1/caselaw-records/${r.caseJudgmentId}/pdf" class="btn btn-xs">PDF</a>
+              <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="deleteCase('${r.caseJudgmentId}')">Del</button>
+            </div>
           </td>
         </tr>`;
       }).join('');
     } catch {
       document.getElementById('caseCount').textContent = 'Error';
       document.getElementById('exportCount').textContent = '0';
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#dc2626;padding:24px;">Failed to load Case Law records.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:24px;">Failed to load Case Law records.</td></tr>';
     }
   }
 
