@@ -185,10 +185,10 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "publication", Name = "Publication", Group = "Main", GroupOrder = (short)10, Icon = "ti-world-upload", Route = "#", Sort = (short)40, Parent = (string?)null },
 
                 // Legal (20)
-                new { Code = "legal_dashboard", Name = "Legal Dashboard", Group = "Legal", GroupOrder = (short)20, Icon = "ti-chart-bar", Route = "/Legal/Dashboard", Sort = (short)10, Parent = (string?)null },
-                new { Code = "legal_search", Name = "Case Search", Group = "Legal", GroupOrder = (short)20, Icon = "ti-search", Route = "/Legal/Search", Sort = (short)20, Parent = (string?)null },
-                new { Code = "legal_judges", Name = "Browse by Judge", Group = "Legal", GroupOrder = (short)20, Icon = "ti-gavel", Route = "/Legal/Judges", Sort = (short)30, Parent = (string?)null },
-                new { Code = "legal_calendar", Name = "My Calendar", Group = "Legal", GroupOrder = (short)20, Icon = "ti-calendar", Route = "/Legal/Calendar", Sort = (short)40, Parent = (string?)null },
+                new { Code = "legal_dashboard", Name = "Legal Dashboard", Group = "Legal", GroupOrder = (short)20, Icon = "ti-chart-bar", Route = "/CaseLaw/Dashboard", Sort = (short)10, Parent = (string?)null },
+                new { Code = "legal_search", Name = "Case Search", Group = "Legal", GroupOrder = (short)20, Icon = "ti-search", Route = "/CaseLaw/Records", Sort = (short)20, Parent = (string?)null },
+                new { Code = "legal_judges", Name = "Browse by Judge", Group = "Legal", GroupOrder = (short)20, Icon = "ti-gavel", Route = "/CaseLaw/Judges", Sort = (short)30, Parent = (string?)null },
+                new { Code = "legal_calendar", Name = "My Calendar", Group = "Legal", GroupOrder = (short)20, Icon = "ti-calendar", Route = "/CaseLaw/Calendar", Sort = (short)40, Parent = (string?)null },
                 new { Code = "legal_converter", Name = "Legal PDF Converter", Group = "Legal", GroupOrder = (short)20, Icon = "ti-scale", Route = "/Legal/Converter", Sort = (short)50, Parent = (string?)null },
                 new { Code = "caselaw_tagger", Name = "Case Law Tagger", Group = "Legal", GroupOrder = (short)20, Icon = "ti-file-code", Route = "/CaseLaw/Tagger", Sort = (short)55, Parent = (string?)null },
                 new { Code = "caselaw_records", Name = "Case Law Records", Group = "Legal", GroupOrder = (short)20, Icon = "ti-files", Route = "/CaseLaw/Records", Sort = (short)60, Parent = (string?)null },
@@ -245,6 +245,14 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                         existing.GroupOrder = item.GroupOrder;
                     if (string.IsNullOrWhiteSpace(existing.RoutePath) || existing.RoutePath == "#")
                         existing.RoutePath = item.Route;
+                    else if (existing.ScreenCode.Equals("legal_dashboard", StringComparison.OrdinalIgnoreCase) && existing.RoutePath.Equals("/Legal/Dashboard", StringComparison.OrdinalIgnoreCase))
+                        existing.RoutePath = "/CaseLaw/Dashboard";
+                    else if (existing.ScreenCode.Equals("legal_search", StringComparison.OrdinalIgnoreCase) && existing.RoutePath.Equals("/Legal/Search", StringComparison.OrdinalIgnoreCase))
+                        existing.RoutePath = "/CaseLaw/Records";
+                    else if (existing.ScreenCode.Equals("legal_judges", StringComparison.OrdinalIgnoreCase) && existing.RoutePath.Equals("/Legal/Judges", StringComparison.OrdinalIgnoreCase))
+                        existing.RoutePath = "/CaseLaw/Judges";
+                    else if (existing.ScreenCode.Equals("legal_calendar", StringComparison.OrdinalIgnoreCase) && existing.RoutePath.Equals("/Legal/Calendar", StringComparison.OrdinalIgnoreCase))
+                        existing.RoutePath = "/CaseLaw/Calendar";
                     if (string.IsNullOrWhiteSpace(existing.IconName))
                         existing.IconName = item.Icon;
                     if (existing.SortOrder <= 0)

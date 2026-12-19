@@ -1,0 +1,223 @@
+@page "/CaseLaw/Judges"
+@model XMLAutoTagger.WebAPI.Pages.CaseLaw.JudgesModel
+@{
+    ViewData["Title"] = "Browse by Judge";
+    ViewData["PageHeading"] = "Browse by Judge";
+    ViewData["PageSubtitle"] = "Explore presiding judges, designations, courts, and linked case law judgments";
+    ViewData["ActivePage"] = "CaseLawJudges";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-gavel"></i> Filter Judges</div>
+    <a href="/CaseLaw/Records" class="btn btn-xs"><i class="ti ti-list-search"></i> All Case Records</a>
+  </div>
+  <div class="card-body">
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;">
+      <div style="flex:1;min-width:240px;">
+        <label class="cl-lbl" for="jSearch">JUDGE NAME</label>
+        <input id="jSearch" class="inp" placeholder="Search judge name..." />
+      </div>
+      <label class="cl-check">
+        <input type="checkbox" id="jWithCasesOnly" /> With Cases Only
+      </label>
+      <button type="button" class="btn btn-sm btn-accent" onclick="loadJudges()">
+        <i class="ti ti-search"></i> Search
+      </button>
+      <button type="button" class="btn btn-sm" onclick="resetJudgeSearch()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-users"></i> Judges Directory</div>
+    <span id="judgeCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body">
+    <div id="judgesContainer" class="judges-grid">
+      <div style="grid-column:1/-1;text-align:center;color:var(--tm);padding:28px;">
+        <i class="ti ti-loader-2 judge-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
+        Loading judges...
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  @@keyframes judgeSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .judge-spin { display: inline-block; animation: judgeSpin 0.9s linear infinite; }
+  .cl-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--tm, #64748b);
+    margin-bottom: 5px;
+  }
+  .cl-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--tx, #1e293b);
+    cursor: pointer;
+    height: 36px;
+    padding: 0 4px;
+  }
+  .judges-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .judge-card {
+    border: 1px solid var(--bd, #e2e8f0);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: var(--bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .judge-card:hover {
+    border-color: var(--ta, #1d4ed8);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+  .judge-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .judge-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--tx, #0f172a);
+    line-height: 1.3;
+  }
+  .judge-count-pill {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(29, 78, 216, 0.1);
+    color: #1d4ed8;
+    white-space: nowrap;
+  }
+  .judge-count-pill.zero {
+    background: #f1f5f9;
+    color: #64748b;
+  }
+  .judge-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .judge-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+  }
+  .judge-courts {
+    font-size: 11.5px;
+    color: var(--tm, #64748b);
+    line-height: 1.4;
+    min-height: 16px;
+  }
+  .judge-actions {
+    margin-top: auto;
+    padding-top: 6px;
+    border-top: 1px solid var(--bd, #f1f5f9);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+</style>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+  async function loadJudges() {
+    const container = document.getElementById('judgesContainer');
+    const q = document.getElementById('jSearch').value.trim();
+    const withCasesOnly = document.getElementById('jWithCasesOnly').checked;
+    document.getElementById('judgeCount').textContent = 'Loading...';
+    container.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--tm);padding:28px;">
+      <i class="ti ti-loader-2 judge-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i> Loading judges...</div>`;
+
+    try {
+      const url = '/api/v1/caselaw-records/judges-summary' + (q ? '?q=' + encodeURIComponent(q) : '');
+      const resp = await fetch(url);
+      let rows = await resp.json();
+      if (!Array.isArray(rows)) rows = [];
+      if (withCasesOnly) rows = rows.filter(r => (r.caseCount ?? 0) > 0);
+
+      document.getElementById('judgeCount').textContent = `${rows.length} judge(s)`;
+
+      if (!rows.length) {
+        container.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--tm);padding:28px;">No judges found matching your search.</div>';
+        return;
+      }
+
+      container.innerHTML = rows.map(j => {
+        const count = j.caseCount ?? 0;
+        const designations = Array.isArray(j.designations) ? j.designations.filter(Boolean) : [];
+        const courts = Array.isArray(j.courts) ? j.courts.filter(Boolean) : [];
+        const desHtml = designations.length
+          ? `<div class="judge-tags">${designations.map(d => `<span class="judge-tag">${esc(d)}</span>`).join('')}</div>`
+          : '';
+        const courtHtml = courts.length
+          ? `<div class="judge-courts"><i class="ti ti-building-bank" style="margin-right:4px;"></i>${courts.map(esc).join(' • ')}</div>`
+          : `<div class="judge-courts" style="font-style:italic;">No linked court yet</div>`;
+
+        return `<div class="judge-card">
+          <div class="judge-top">
+            <div class="judge-name">${esc(j.judgeName)}</div>
+            <span class="judge-count-pill ${count === 0 ? 'zero' : ''}">${count} ${count === 1 ? 'case' : 'cases'}</span>
+          </div>
+          ${desHtml}
+          ${courtHtml}
+          <div class="judge-actions">
+            <span style="font-size:11px;color:var(--tm);">Presiding / Coram</span>
+            <a href="/CaseLaw/Records?judgeId=${encodeURIComponent(j.judgeId)}" class="btn btn-xs btn-accent">
+              View Cases <i class="ti ti-arrow-right"></i>
+            </a>
+          </div>
+        </div>`;
+      }).join('');
+    } catch {
+      document.getElementById('judgeCount').textContent = 'Error';
+      container.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#dc2626;padding:24px;">Failed to load judges directory.</div>';
+    }
+  }
+
+  function resetJudgeSearch() {
+    document.getElementById('jSearch').value = '';
+    document.getElementById('jWithCasesOnly').checked = false;
+    loadJudges();
+  }
+
+  let judgeDebounce = null;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('jSearch').addEventListener('keyup', e => {
+      if (e.key === 'Enter') {
+        clearTimeout(judgeDebounce);
+        loadJudges();
+        return;
+      }
+      clearTimeout(judgeDebounce);
+      judgeDebounce = setTimeout(() => loadJudges(), 250);
+    });
+    document.getElementById('jWithCasesOnly').addEventListener('change', loadJudges);
+    loadJudges();
+  });
+</script>
+}

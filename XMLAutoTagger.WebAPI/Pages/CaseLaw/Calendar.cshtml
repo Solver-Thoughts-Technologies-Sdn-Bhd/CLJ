@@ -1,0 +1,310 @@
+@page "/CaseLaw/Calendar"
+@model XMLAutoTagger.WebAPI.Pages.CaseLaw.CalendarModel
+@{
+    ViewData["Title"] = "Case Law Calendar";
+    ViewData["PageHeading"] = "Case Law Calendar";
+    ViewData["PageSubtitle"] = "Monthly view of judgments by judgment date (or uploaded date when unavailable)";
+    ViewData["ActivePage"] = "CaseLawCalendar";
+}
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-calendar-event"></i> <span id="calMonthTitle">Loading...</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span id="calMonthSummary" style="font-size:12px;color:var(--tm);margin-right:6px;"></span>
+      <button type="button" class="btn btn-xs" onclick="changeMonth(-1)"><i class="ti ti-chevron-left"></i> Prev</button>
+      <button type="button" class="btn btn-xs" onclick="goToday()">Today</button>
+      <button type="button" class="btn btn-xs" onclick="changeMonth(1)">Next <i class="ti ti-chevron-right"></i></button>
+      <a href="/CaseLaw/Records" class="btn btn-xs btn-accent"><i class="ti ti-list-search"></i> All Records</a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="cal-weekdays">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div id="calGrid" class="cal-grid">
+      <div style="grid-column:1/-1;text-align:center;color:var(--tm);padding:32px;">
+        <i class="ti ti-loader-2 cal-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i>
+        Loading calendar...
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-file-text"></i> <span id="dayPanelTitle">Judgments in Month</span></div>
+    <span id="dayPanelCount" style="font-size:12px;color:var(--tm);">0 item(s)</span>
+  </div>
+  <div class="card-body">
+    <div id="dayPanelBody" style="color:var(--tm);font-size:13px;">Select a day on the calendar to inspect its judgments.</div>
+  </div>
+</div>
+
+<style>
+  @@keyframes calSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .cal-spin { display: inline-block; animation: calSpin 0.9s linear infinite; }
+  .cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .cal-weekdays > div {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--tm, #64748b);
+    padding: 4px 0;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cal-cell {
+    min-height: 92px;
+    border: 1px solid var(--bd, #e2e8f0);
+    border-radius: 8px;
+    padding: 7px 8px;
+    background: var(--bg, #ffffff);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: border-color .12s, background-color .12s;
+  }
+  .cal-cell:hover {
+    border-color: var(--ta, #1d4ed8);
+    background: #f8fafc;
+  }
+  .cal-cell.muted {
+    background: #f8fafc;
+    opacity: 0.45;
+    cursor: default;
+  }
+  .cal-cell.today {
+    border-color: #1d4ed8;
+    box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.25);
+  }
+  .cal-cell.selected {
+    border-color: #1d4ed8;
+    background: rgba(29, 78, 216, 0.05);
+  }
+  .cal-day-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--tx, #0f172a);
+  }
+  .cal-count {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(29, 78, 216, 0.12);
+    color: #1d4ed8;
+  }
+  .cal-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .cal-pill {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #fff;
+    background: #334155;
+  }
+  .cal-pill.CLJU { background: #1d4ed8; }
+  .cal-pill.ILRU { background: #0f766e; }
+  .cal-pill.SMCU { background: #7c3aed; }
+  .cal-pill.ARTICLE { background: #b45309; }
+  .cal-event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .cal-event-row {
+    border: 1px solid var(--bd, #e2e8f0);
+    border-radius: 8px;
+    padding: 11px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .cal-event-title {
+    font-weight: 600;
+    color: var(--ta, #1d4ed8);
+    text-decoration: none;
+    font-size: 13.5px;
+  }
+  .cal-event-meta {
+    font-size: 11.5px;
+    color: var(--tm, #64748b);
+    margin-top: 3px;
+  }
+</style>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  let curYear = new Date().getFullYear();
+  let curMonth = new Date().getMonth() + 1;
+  let monthEvents = [];
+  let selectedDate = null;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function iso(y, m, d) { return `${y}-${pad(m)}-${pad(d)}`; }
+
+  function changeMonth(delta) {
+    curMonth += delta;
+    if (curMonth < 1) { curMonth = 12; curYear--; }
+    if (curMonth > 12) { curMonth = 1; curYear++; }
+    selectedDate = null;
+    loadCalendar();
+  }
+
+  function goToday() {
+    const now = new Date();
+    curYear = now.getFullYear();
+    curMonth = now.getMonth() + 1;
+    selectedDate = iso(curYear, curMonth, now.getDate());
+    loadCalendar();
+  }
+
+  async function loadCalendar() {
+    document.getElementById('calMonthTitle').textContent = `${monthNames[curMonth - 1]} ${curYear}`;
+    document.getElementById('calMonthSummary').textContent = 'Loading...';
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--tm);padding:32px;">
+      <i class="ti ti-loader-2 cal-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i> Loading calendar...</div>`;
+
+    try {
+      const resp = await fetch(`/api/v1/caselaw-records/calendar?year=${curYear}&month=${curMonth}`);
+      const data = await resp.json();
+      monthEvents = Array.isArray(data.events) ? data.events : [];
+      document.getElementById('calMonthSummary').textContent = `${monthEvents.length} judgment(s) this month`;
+      renderGrid();
+      renderDayPanel();
+    } catch {
+      document.getElementById('calMonthSummary').textContent = 'Error';
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#dc2626;padding:24px;">Failed to load calendar events.</div>';
+    }
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('calGrid');
+    const byDate = {};
+    monthEvents.forEach(ev => {
+      const d = ev.eventDate;
+      if (!byDate[d]) byDate[d] = [];
+      byDate[d].push(ev);
+    });
+
+    const firstDay = new Date(curYear, curMonth - 1, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(curYear, curMonth, 0).getDate();
+    const now = new Date();
+    const todayIso = iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+    const cells = [];
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push('<div class="cal-cell muted"></div>');
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = iso(curYear, curMonth, d);
+      const list = byDate[dateStr] || [];
+      const pubCounts = {};
+      list.forEach(x => {
+        const k = x.publicationType || 'CASE';
+        pubCounts[k] = (pubCounts[k] || 0) + 1;
+      });
+      const pills = Object.entries(pubCounts)
+        .map(([k, c]) => `<span class="cal-pill ${esc(k)}">${esc(k)}${c > 1 ? ' ' + c : ''}</span>`)
+        .join('');
+
+      const cls = [
+        'cal-cell',
+        dateStr === todayIso ? 'today' : '',
+        dateStr === selectedDate ? 'selected' : ''
+      ].filter(Boolean).join(' ');
+
+      cells.push(`<div class="${cls}" onclick="selectDate('${dateStr}')">
+        <div class="cal-day-hdr">
+          <span>${d}</span>
+          ${list.length ? `<span class="cal-count">${list.length}</span>` : ''}
+        </div>
+        <div class="cal-pills">${pills}</div>
+      </div>`);
+    }
+
+    const totalCells = startWeekday + daysInMonth;
+    const rem = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+    for (let i = 0; i < rem; i++) {
+      cells.push('<div class="cal-cell muted"></div>');
+    }
+
+    grid.innerHTML = cells.join('');
+  }
+
+  function selectDate(dateStr) {
+    selectedDate = (selectedDate === dateStr) ? null : dateStr;
+    renderGrid();
+    renderDayPanel();
+  }
+
+  function renderDayPanel() {
+    const titleEl = document.getElementById('dayPanelTitle');
+    const countEl = document.getElementById('dayPanelCount');
+    const bodyEl = document.getElementById('dayPanelBody');
+
+    const list = selectedDate
+      ? monthEvents.filter(e => e.eventDate === selectedDate)
+      : monthEvents;
+
+    titleEl.textContent = selectedDate
+      ? `Judgments on ${selectedDate}`
+      : `All Judgments in ${monthNames[curMonth - 1]} ${curYear}`;
+    countEl.textContent = `${list.length} item(s)`;
+
+    if (!list.length) {
+      bodyEl.innerHTML = `<div style="color:var(--tm);padding:12px 0;">No judgments found for ${selectedDate || 'this month'}.</div>`;
+      return;
+    }
+
+    bodyEl.innerHTML = `<div class="cal-event-list">${list.map(e => `
+      <div class="cal-event-row">
+        <div style="min-width:0;flex:1;">
+          <a href="/CaseLaw/RecordDetail/${e.caseId}" class="cal-event-title">${esc(e.title || e.caseNumber || 'Case Judgment')}</a>
+          <div class="cal-event-meta">
+            <span class="cal-pill ${esc(e.publicationType || '')}" style="margin-right:6px;">${esc(e.publicationType || 'CASE')}</span>
+            ${esc(e.eventDate)} (${esc(e.dateSource || 'Date')})
+            ${e.caseNumber ? ' • ' + esc(e.caseNumber) : ''}
+            ${e.court ? ' • ' + esc(e.court) : ''}
+            ${e.statusName ? ' • ' + esc(e.statusName) : ''}
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <a href="/CaseLaw/RecordDetail/${e.caseId}" class="btn btn-xs btn-accent">View</a>
+          <a href="/api/v1/caselaw-records/${e.caseId}/xml" class="btn btn-xs">XML</a>
+        </div>
+      </div>`).join('')}</div>`;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadCalendar();
+  });
+</script>
+}

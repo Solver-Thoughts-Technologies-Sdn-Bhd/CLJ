@@ -1,0 +1,226 @@
+@page "/CaseLaw/Dashboard"
+@model XMLAutoTagger.WebAPI.Pages.CaseLaw.DashboardModel
+@{
+    ViewData["Title"] = "Case Law Dashboard";
+    ViewData["PageHeading"] = "Case Law Dashboard";
+    ViewData["PageSubtitle"] = "Live judgment ingestion metrics, publication series breakdown, statuses, and recent activity";
+    ViewData["ActivePage"] = "CaseLawDashboard";
+}
+
+<div class="cl-kpi-grid" style="margin-bottom:16px;">
+  <a href="/CaseLaw/Records" class="card cl-kpi-card">
+    <div class="cl-kpi-label">Total Case Judgments</div>
+    <div class="cl-kpi-val" id="kpiTotal" style="color:var(--ta);">—</div>
+    <div class="cl-kpi-sub">CLJU, ILRU &amp; SMCU stored records</div>
+  </a>
+  <a href="/CaseLaw/Records?mineOnly=true" class="card cl-kpi-card">
+    <div class="cl-kpi-label">Uploaded by Me</div>
+    <div class="cl-kpi-val" id="kpiMine" style="color:var(--tp, #7c3aed);">—</div>
+    <div class="cl-kpi-sub">Your converted case judgments</div>
+  </a>
+  <a href="/CaseLaw/Judges" class="card cl-kpi-card">
+    <div class="cl-kpi-label">Judges Indexed</div>
+    <div class="cl-kpi-val" id="kpiJudges" style="color:#0f766e;">—</div>
+    <div class="cl-kpi-sub" id="kpiJudgesSub">Loading linked judges...</div>
+  </a>
+  <a href="/CaseLaw/Calendar" class="card cl-kpi-card">
+    <div class="cl-kpi-label">This Month</div>
+    <div class="cl-kpi-val" id="kpiMonth" style="color:var(--tw, #d97706);">—</div>
+    <div class="cl-kpi-sub" id="kpiMonthSub">Current month judgments</div>
+  </a>
+</div>
+
+<div class="g2" style="gap:16px;margin-bottom:16px;">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-bookmarks"></i> Publication Series Breakdown</div>
+      <a href="/CaseLaw/Tagger" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Open Case Law Tagger</a>
+    </div>
+    <div class="card-body">
+      <table class="tbl">
+        <thead><tr><th>Series</th><th>Cases</th><th>Share</th></tr></thead>
+        <tbody id="seriesBody">
+          <tr><td colspan="3" style="text-align:center;color:var(--tm);padding:20px;">Loading series breakdown...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-chart-pie"></i> Status Breakdown</div>
+      <a href="/CaseLaw/Calendar" class="btn btn-xs"><i class="ti ti-calendar"></i> View Calendar</a>
+    </div>
+    <div class="card-body">
+      <table class="tbl">
+        <thead><tr><th>Status</th><th>Cases</th><th>Share</th></tr></thead>
+        <tbody id="statusBody">
+          <tr><td colspan="3" style="text-align:center;color:var(--tm);padding:20px;">Loading status breakdown...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-activity"></i> Recent Case Law Activity</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a href="/CaseLaw/Judges" class="btn btn-xs"><i class="ti ti-gavel"></i> Browse Judges</a>
+      <a href="/CaseLaw/Records" class="btn btn-xs btn-accent"><i class="ti ti-search"></i> Search All Cases</a>
+    </div>
+  </div>
+  <div class="card-body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Citation &amp; Title</th>
+          <th>Series</th>
+          <th>Court</th>
+          <th>Status</th>
+          <th>Uploaded By</th>
+          <th>Created Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="recentBody">
+        <tr><td colspan="7" style="text-align:center;color:var(--tm);padding:24px;">Loading recent Case Law records...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .cl-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .cl-kpi-card {
+    text-decoration: none;
+    color: inherit;
+    padding: 16px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .cl-kpi-card:hover {
+    border-color: var(--ta, #1d4ed8);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+  .cl-kpi-label {
+    font-size: 11px;
+    color: var(--tm);
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .cl-kpi-val {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 6px 0;
+    line-height: 1.1;
+  }
+  .cl-kpi-sub {
+    font-size: 11.5px;
+    color: var(--ts, var(--tm));
+  }
+  @@media (max-width: 1000px) {
+    .cl-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @@media (max-width: 560px) {
+    .cl-kpi-grid { grid-template-columns: 1fr; }
+  }
+</style>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+  function renderBars(rows, labelKey, linkFn, color) {
+    const total = Math.max(1, rows.reduce((sum, r) => sum + (r.count || 0), 0));
+    if (!rows.length) {
+      return '<tr><td colspan="3" style="text-align:center;color:var(--tm);padding:18px;">No records yet.</td></tr>';
+    }
+    return rows.map(r => {
+      const count = r.count || 0;
+      const pct = ((count * 100) / total).toFixed(1);
+      const label = esc(r[labelKey] || '—');
+      const href = linkFn(r);
+      return `<tr>
+        <td><a href="${href}" style="color:var(--tx, #0f172a);text-decoration:none;font-weight:600;">${label}</a></td>
+        <td>${count}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="flex:1;height:6px;background:var(--s3, #e2e8f0);border-radius:99px;overflow:hidden;">
+              <div style="width:${pct}%;height:100%;background:${color};"></div>
+            </div>
+            <span style="font-size:11px;color:var(--tm);width:40px;text-align:right;">${pct}%</span>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function loadDashboard() {
+    try {
+      const resp = await fetch('/api/v1/caselaw-records/dashboard-summary');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const d = await resp.json();
+
+      document.getElementById('kpiTotal').textContent = d.totalCases ?? 0;
+      document.getElementById('kpiMine').textContent = d.uploadedByMe ?? 0;
+      document.getElementById('kpiJudges').textContent = d.totalJudges ?? 0;
+      document.getElementById('kpiJudgesSub').textContent = `${d.judgesWithCases ?? 0} linked to active cases`;
+      document.getElementById('kpiMonth').textContent = d.thisMonthCount ?? 0;
+      document.getElementById('kpiMonthSub').textContent = d.monthLabel || 'Current month';
+
+      document.getElementById('seriesBody').innerHTML = renderBars(
+        d.bySeries || [],
+        'series',
+        r => '/CaseLaw/Records?publicationType=' + encodeURIComponent(r.series || ''),
+        'var(--ta, #1d4ed8)'
+      );
+
+      document.getElementById('statusBody').innerHTML = renderBars(
+        d.byStatus || [],
+        'statusName',
+        r => '/CaseLaw/Records?status=' + encodeURIComponent(r.statusCode || ''),
+        '#0f766e'
+      );
+
+      const recent = Array.isArray(d.recent) ? d.recent : [];
+      const recentBody = document.getElementById('recentBody');
+      if (!recent.length) {
+        recentBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--tm);padding:24px;">No Case Law records found yet. Convert a judgment PDF in Case Law Tagger.</td></tr>';
+        return;
+      }
+
+      recentBody.innerHTML = recent.map(r => {
+        const dt = r.createdAt
+          ? new Date(r.createdAt).toLocaleString('en-MY', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })
+          : '—';
+        return `<tr>
+          <td>
+            <a href="/CaseLaw/RecordDetail/${r.caseId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(r.documentId || r.caseNumber || 'Judgment')}</a>
+            <div style="font-size:11px;color:var(--tm);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title || '—')}</div>
+          </td>
+          <td><span class="badge badge-info">${esc(r.publicationType || 'CASE')}</span></td>
+          <td style="font-size:11.5px;">${esc(r.court || '—')}</td>
+          <td style="font-size:11.5px;">${esc(r.statusName || 'Imported')}</td>
+          <td style="font-size:11.5px;">${esc(r.uploadedBy || 'System')}</td>
+          <td style="font-size:11.5px;white-space:nowrap;">${esc(dt)}</td>
+          <td style="white-space:nowrap;">
+            <a href="/CaseLaw/RecordDetail/${r.caseId}" class="btn btn-xs btn-accent">View</a>
+            <a href="/api/v1/caselaw-records/${r.caseId}/xml" class="btn btn-xs">XML</a>
+          </td>
+        </tr>`;
+      }).join('');
+    } catch {
+      document.getElementById('seriesBody').innerHTML = '<tr><td colspan="3" style="text-align:center;color:#dc2626;padding:18px;">Failed to load series data.</td></tr>';
+      document.getElementById('statusBody').innerHTML = '<tr><td colspan="3" style="text-align:center;color:#dc2626;padding:18px;">Failed to load status data.</td></tr>';
+      document.getElementById('recentBody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:#dc2626;padding:24px;">Failed to load recent Case Law activity.</td></tr>';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+}

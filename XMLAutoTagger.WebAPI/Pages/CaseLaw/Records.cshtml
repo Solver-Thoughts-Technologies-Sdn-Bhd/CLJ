@@ -3,23 +3,52 @@
 @{
     ViewData["Title"] = "Case Law Records";
     ViewData["PageHeading"] = "Case Law Records (CLJU, ILRU & SMCU)";
-    ViewData["PageSubtitle"] = "Search, inspect, edit, and re-export court judgments stored in caselaw.*";
+    ViewData["PageSubtitle"] = "Search, filter, inspect, edit, and export court judgments";
     ViewData["ActivePage"] = "CaseLawRecords";
 }
 
 <div class="card" style="margin-bottom:16px;">
   <div class="card-hdr">
     <div class="card-title"><i class="ti ti-search"></i> Search Case Law Judgments</div>
-    <a href="/Legal/Converter" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Convert Case PDF</a>
+    <a href="/CaseLaw/Tagger" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Convert Case PDF</a>
   </div>
   <div class="card-body">
-    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto auto;gap:10px;align-items:end;">
+    <div class="cl-filter-grid">
       <div>
-        <label class="lbl">Keyword</label>
-        <input id="cQuery" class="inp" placeholder="Document ID, case number, party, court, judge..." />
+        <label class="cl-lbl" for="cQuery">KEYWORD</label>
+        <input id="cQuery" class="inp" placeholder="Case no., party, or judge..." />
       </div>
       <div>
-        <label class="lbl">Publication</label>
+        <label class="cl-lbl" for="cJudge">JUDGE</label>
+        <select id="cJudge" class="inp">
+          <option value="">All Judges</option>
+        </select>
+      </div>
+      <div>
+        <label class="cl-lbl" for="cStatus">STATUS</label>
+        <select id="cStatus" class="inp">
+          <option value="">All Statuses</option>
+        </select>
+      </div>
+      <div>
+        <label class="cl-lbl" for="cJurisdiction">JURISDICTION</label>
+        <select id="cJurisdiction" class="inp">
+          <option value="">All Jurisdictions</option>
+        </select>
+      </div>
+      <div>
+        <label class="cl-lbl" for="cFromYear">FROM YEAR</label>
+        <input id="cFromYear" type="number" class="inp" min="1900" max="2100" placeholder="e.g. 2020" />
+      </div>
+      <div>
+        <label class="cl-lbl" for="cToYear">TO YEAR</label>
+        <input id="cToYear" type="number" class="inp" min="1900" max="2100" placeholder="e.g. 2026" />
+      </div>
+    </div>
+
+    <div class="cl-filter-sub">
+      <div style="min-width:190px;">
+        <label class="cl-lbl" for="cPub">PUBLICATION</label>
         <select id="cPub" class="inp">
           <option value="">All (CLJU, ILRU, SMCU)</option>
           <option value="CLJU">CLJU</option>
@@ -28,26 +57,31 @@
           <option value="ARTICLE">ARTICLE</option>
         </select>
       </div>
-      <div>
-        <label class="lbl">Language</label>
+      <div style="min-width:160px;">
+        <label class="cl-lbl" for="cLang">LANGUAGE</label>
         <select id="cLang" class="inp">
           <option value="">All Languages</option>
           <option value="ENGLISH">English</option>
           <option value="MALAYSIAN">Malay</option>
         </select>
       </div>
-      <div>
-        <label class="lbl">Status</label>
-        <select id="cStatus" class="inp"><option value="">All Statuses</option></select>
+      <label class="cl-check">
+        <input type="checkbox" id="cMineOnly" /> My Uploads Only
+      </label>
+    </div>
+
+    <div class="cl-filter-actions">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn btn-sm btn-accent" onclick="loadCaseRecords()">
+          <i class="ti ti-search"></i> Search
+        </button>
+        <button type="button" class="btn btn-sm" onclick="resetFilters()">
+          Reset
+        </button>
       </div>
-      <div style="padding-bottom:6px;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
-          <input type="checkbox" id="cMineOnly" /> My Uploads Only
-        </label>
-      </div>
-      <div>
-        <button type="button" class="btn btn-sm btn-accent" onclick="loadCaseRecords()"><i class="ti ti-search"></i> Search</button>
-      </div>
+      <button type="button" id="btnExportCsv" class="btn btn-sm" onclick="exportCsv()">
+        <i class="ti ti-download"></i> Export CSV (<span id="exportCount">0</span>)
+      </button>
     </div>
   </div>
 </div>
@@ -88,18 +122,99 @@
 <style>
   @@keyframes caseSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .case-spin { display: inline-block; animation: caseSpin 0.9s linear infinite; }
+  .cl-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+  .cl-filter-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: end;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--bd, #e5e7eb);
+  }
+  .cl-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--tm, #64748b);
+    margin-bottom: 5px;
+  }
+  .cl-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--tx, #1e293b);
+    cursor: pointer;
+    height: 36px;
+    padding: 0 4px;
+  }
+  .cl-filter-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  @@media (max-width: 900px) {
+    .cl-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @@media (max-width: 600px) {
+    .cl-filter-grid { grid-template-columns: 1fr; }
+  }
 </style>
 
 @section Scripts {
 <script>
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  let initialJudgeName = '';
 
-  async function loadCaseStatuses() {
+  function buildFilterParams() {
+    const p = new URLSearchParams();
+    const q = document.getElementById('cQuery').value.trim();
+    const judgeId = document.getElementById('cJudge').value;
+    const st = document.getElementById('cStatus').value;
+    const jurisdictionId = document.getElementById('cJurisdiction').value;
+    const fromYear = document.getElementById('cFromYear').value.trim();
+    const toYear = document.getElementById('cToYear').value.trim();
+    const pub = document.getElementById('cPub').value;
+    const lang = document.getElementById('cLang').value;
+    const mine = document.getElementById('cMineOnly').checked;
+
+    if (q) p.set('q', q);
+    if (judgeId) p.set('judgeId', judgeId);
+    else if (initialJudgeName) p.set('judge', initialJudgeName);
+    if (st) p.set('status', st);
+    if (jurisdictionId) p.set('jurisdictionId', jurisdictionId);
+    if (fromYear) p.set('fromYear', fromYear);
+    if (toYear) p.set('toYear', toYear);
+    if (pub) p.set('publicationType', pub);
+    if (lang) p.set('language', lang);
+    if (mine) p.set('mineOnly', 'true');
+    return p;
+  }
+
+  async function loadFilterOptions() {
     try {
-      const r = await fetch('/api/v1/legislation-records/lookups');
+      const r = await fetch('/api/v1/caselaw-records/filter-options');
+      if (!r.ok) return;
       const d = await r.json();
-      const sel = document.getElementById('cStatus');
-      (d.statuses || []).forEach(st => sel.add(new Option(st.displayName, st.statusCode)));
+
+      const judgeSel = document.getElementById('cJudge');
+      (d.judges || []).forEach(j => judgeSel.add(new Option(j.judgeName, j.judgeId)));
+
+      const statusSel = document.getElementById('cStatus');
+      (d.statuses || []).forEach(st => statusSel.add(new Option(st.displayName, st.statusCode)));
+
+      const jurSel = document.getElementById('cJurisdiction');
+      (d.jurisdictions || []).forEach(j => jurSel.add(new Option(j.jurisdictionName, j.jurisdictionId)));
     } catch { }
   }
 
@@ -109,38 +224,30 @@
     tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">
       <i class="ti ti-loader-2 case-spin" style="font-size:18px;vertical-align:middle;margin-right:6px;color:var(--ta);"></i> Loading Case Law records...</td></tr>`;
 
-    const p = new URLSearchParams();
-    const q = document.getElementById('cQuery').value.trim();
-    const pub = document.getElementById('cPub').value;
-    const lang = document.getElementById('cLang').value;
-    const st = document.getElementById('cStatus').value;
-    const mine = document.getElementById('cMineOnly').checked;
-    if (q) p.set('q', q);
-    if (pub) p.set('publicationType', pub);
-    if (lang) p.set('language', lang);
-    if (st) p.set('status', st);
-    if (mine) p.set('mineOnly', 'true');
-
+    const p = buildFilterParams();
     try {
       const resp = await fetch('/api/v1/caselaw-records?' + p.toString());
       const rows = await resp.json();
-      document.getElementById('caseCount').textContent = `${rows.length} record(s)`;
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">No Case Law records found. Convert a judgment PDF in Legal PDF Converter to save it here.</td></tr>';
+      const count = Array.isArray(rows) ? rows.length : 0;
+      document.getElementById('caseCount').textContent = `${count} record(s)`;
+      document.getElementById('exportCount').textContent = String(count);
+
+      if (!count) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--tm);padding:28px;">No Case Law records found matching your filters.</td></tr>';
         return;
       }
       tbody.innerHTML = rows.map(r => {
         const dt = r.createdAt ? new Date(r.createdAt).toLocaleString('en-MY', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
         return `<tr>
           <td>
-            <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(r.documentId || r.caseNumberDisplay || 'Judgment')}</a>
+            <a href="/CaseLaw/RecordDetail/${r.caseJudgmentId}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(r.documentId || r.caseNumberDisplay || r.caseNumber || 'Judgment')}</a>
             <div style="font-size:11px;color:var(--tm);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title || '—')}</div>
           </td>
           <td><span class="badge badge-info">${esc(r.publicationType)}</span></td>
-          <td style="font-size:11px;">${esc(r.courtId || '—')}</td>
+          <td style="font-size:11px;">${esc(r.court || r.courtId || '—')}</td>
           <td style="font-size:11px;">${esc(r.language || '—')}</td>
-          <td style="font-size:11px;">v${r.versionNumber}</td>
-          <td style="font-size:11px;">${r.partyCount} / ${r.extractedTableCount}</td>
+          <td style="font-size:11px;">v${r.versionNumber ?? 1}</td>
+          <td style="font-size:11px;">${r.partyCount ?? 0} / ${r.extractedTableCount ?? 0}</td>
           <td style="font-size:11px;">${esc(r.statusName || 'Extracted')}</td>
           <td style="font-size:11px;">${esc(r.createdByName || 'System')}</td>
           <td style="font-size:11px;white-space:nowrap;">${esc(dt)}</td>
@@ -153,8 +260,30 @@
         </tr>`;
       }).join('');
     } catch {
+      document.getElementById('caseCount').textContent = 'Error';
+      document.getElementById('exportCount').textContent = '0';
       tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#dc2626;padding:24px;">Failed to load Case Law records.</td></tr>';
     }
+  }
+
+  function resetFilters() {
+    initialJudgeName = '';
+    document.getElementById('cQuery').value = '';
+    document.getElementById('cJudge').value = '';
+    document.getElementById('cStatus').value = '';
+    document.getElementById('cJurisdiction').value = '';
+    document.getElementById('cFromYear').value = '';
+    document.getElementById('cToYear').value = '';
+    document.getElementById('cPub').value = '';
+    document.getElementById('cLang').value = '';
+    document.getElementById('cMineOnly').checked = false;
+    history.replaceState({}, '', '/CaseLaw/Records');
+    loadCaseRecords();
+  }
+
+  function exportCsv() {
+    const p = buildFilterParams();
+    window.location.href = '/api/v1/caselaw-records/export-csv?' + p.toString();
   }
 
   async function deleteCase(id) {
@@ -163,11 +292,51 @@
     await loadCaseRecords();
   }
 
+  let debounceTimer = null;
+  function debouncedSearch() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => loadCaseRecords(), 250);
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
+    await loadFilterOptions();
+
     const qs = new URLSearchParams(location.search);
-    if (qs.get('mineOnly') === 'true') document.getElementById('cMineOnly').checked = true;
+    if (qs.get('q')) document.getElementById('cQuery').value = qs.get('q');
+    if (qs.get('judgeId')) document.getElementById('cJudge').value = qs.get('judgeId');
+    if (qs.get('judge')) {
+      const target = qs.get('judge').trim().toLowerCase();
+      const sel = document.getElementById('cJudge');
+      const match = Array.from(sel.options).find(o => o.text.trim().toLowerCase() === target);
+      if (match) sel.value = match.value;
+      else initialJudgeName = qs.get('judge').trim();
+    }
+    if (qs.get('status')) document.getElementById('cStatus').value = qs.get('status');
+    if (qs.get('jurisdictionId')) document.getElementById('cJurisdiction').value = qs.get('jurisdictionId');
+    if (qs.get('fromYear')) document.getElementById('cFromYear').value = qs.get('fromYear');
+    if (qs.get('toYear')) document.getElementById('cToYear').value = qs.get('toYear');
     if (qs.get('publicationType')) document.getElementById('cPub').value = qs.get('publicationType');
-    await loadCaseStatuses();
+    if (qs.get('language')) document.getElementById('cLang').value = qs.get('language');
+    if (qs.get('mineOnly') === 'true') document.getElementById('cMineOnly').checked = true;
+
+    ['cQuery', 'cFromYear', 'cToYear'].forEach(id => {
+      document.getElementById(id).addEventListener('keyup', e => {
+        if (e.key === 'Enter') {
+          clearTimeout(debounceTimer);
+          loadCaseRecords();
+          return;
+        }
+        debouncedSearch();
+      });
+    });
+
+    ['cJudge', 'cStatus', 'cJurisdiction', 'cPub', 'cLang', 'cMineOnly'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        clearTimeout(debounceTimer);
+        loadCaseRecords();
+      });
+    });
+
     await loadCaseRecords();
   });
 </script>

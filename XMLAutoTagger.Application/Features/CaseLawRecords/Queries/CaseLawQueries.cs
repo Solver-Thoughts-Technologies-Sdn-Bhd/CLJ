@@ -47,6 +47,33 @@ namespace XMLAutoTagger.Application.Features.CaseLawRecords.Queries
                 query = query.Where(c => c.Status != null && c.Status.CaseStatusCode.ToUpper() == st);
             }
 
+            if (f.JurisdictionId.HasValue)
+                query = query.Where(c => c.JurisdictionId == f.JurisdictionId.Value);
+
+            if (f.JudgeId.HasValue)
+                query = query.Where(c => c.Variants.Any(v => v.DeletedAt == null && v.Judges.Any(j => j.DeletedAt == null && j.JudgeId == f.JudgeId.Value)));
+
+            if (!string.IsNullOrWhiteSpace(f.JudgeName))
+            {
+                var jn = f.JudgeName.Trim().ToLower();
+                query = query.Where(c => c.Variants.Any(v => v.DeletedAt == null && v.Judges.Any(j => j.DeletedAt == null &&
+                    (j.JudgeRawText.ToLower().Contains(jn) || (j.Judge != null && j.Judge.JudgeName.ToLower().Contains(jn))))));
+            }
+
+            if (f.FromYear.HasValue)
+            {
+                var fromDate = new DateOnly(f.FromYear.Value, 1, 1);
+                var fromDt = new DateTime(f.FromYear.Value, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                query = query.Where(c => (c.JudgementDate != null && c.JudgementDate >= fromDate) || (c.JudgementDate == null && c.CreatedAt >= fromDt));
+            }
+
+            if (f.ToYear.HasValue)
+            {
+                var toDate = new DateOnly(f.ToYear.Value, 12, 31);
+                var toDt = new DateTime(f.ToYear.Value, 12, 31, 23, 59, 59, DateTimeKind.Utc);
+                query = query.Where(c => (c.JudgementDate != null && c.JudgementDate <= toDate) || (c.JudgementDate == null && c.CreatedAt <= toDt));
+            }
+
             if (!string.IsNullOrWhiteSpace(f.Query))
             {
                 var q = f.Query.Trim().ToLower();
@@ -56,6 +83,8 @@ namespace XMLAutoTagger.Application.Features.CaseLawRecords.Queries
                     (v.CitationText != null && v.CitationText.ToLower().Contains(q)) ||
                     (v.DocumentReference != null && v.DocumentReference.ToLower().Contains(q)) ||
                     (v.Title != null && v.Title.TitleText.ToLower().Contains(q)) ||
+                    v.Parties.Any(p => p.DeletedAt == null && p.PartyName.ToLower().Contains(q)) ||
+                    v.Judges.Any(j => j.DeletedAt == null && (j.JudgeRawText.ToLower().Contains(q) || (j.Judge != null && j.Judge.JudgeName.ToLower().Contains(q)))) ||
                     v.Paragraphs.Any(p => p.DeletedAt == null && p.Content.ToLower().Contains(q)))));
             }
 

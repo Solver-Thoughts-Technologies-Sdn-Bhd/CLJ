@@ -37,8 +37,13 @@ namespace XMLAutoTagger.Application.Features.CaseLawRecords
         public string? Query { get; set; }
         public string? PublicationType { get; set; }
         public string? CourtId { get; set; }
+        public Guid? JudgeId { get; set; }
+        public string? JudgeName { get; set; }
+        public Guid? JurisdictionId { get; set; }
         public string? Language { get; set; }
         public string? StatusCode { get; set; }
+        public int? FromYear { get; set; }
+        public int? ToYear { get; set; }
         public Guid? CreatedBy { get; set; }
         public int Limit { get; set; } = 100;
     }
