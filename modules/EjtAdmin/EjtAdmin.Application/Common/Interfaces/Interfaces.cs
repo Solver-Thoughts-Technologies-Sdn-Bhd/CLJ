@@ -5,7 +5,7 @@ using EjtAdmin.Domain.Enums;
 
 namespace EjtAdmin.Application.Common.Interfaces;
 
-/// <summary>Storage contract: In-Memory now; swap to PostgreSQL (ejt.*) later with zero Application/UI changes.</summary>
+/// <summary>Issue persistence and retrieval for the e-JT module.</summary>
 public interface IEjtIssueStore
 {
     Task<IReadOnlyList<EjtIssue>> GetAllAsync(EjtStatus? status = null, string? query = null, int? year = null);
@@ -15,7 +15,7 @@ public interface IEjtIssueStore
     Task<ServiceResult<EjtIssue>> DeleteAsync(int id);
 }
 
-/// <summary>Workflow contract: local transitions now; swap to shared workflow.* engine later.</summary>
+/// <summary>Atomic issue workflow transitions.</summary>
 public interface IEjtWorkflowAdapter
 {
     Task<ServiceResult<EjtIssue>> SubmitForReviewAsync(int id);

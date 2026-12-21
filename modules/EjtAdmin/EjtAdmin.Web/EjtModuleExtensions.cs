@@ -20,6 +20,7 @@ public static class EjtModuleExtensions
             return services;
 
         services.AddEjtAdminInfrastructure(configuration);
+        services.AddHostedService<EjtMailWorker>();
         return services;
     }
 

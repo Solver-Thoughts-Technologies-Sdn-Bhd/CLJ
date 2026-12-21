@@ -32,6 +32,7 @@
 
 @section Scripts {
 <script>
+  let revision;
   const issueId = @Model.Id;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 
@@ -48,6 +49,7 @@
     const r = await fetch('/api/v1/ejt/issues/' + issueId);
     if (!r.ok) { showMsg('Issue not found.', false); return; }
     const d = await r.json();
+    revision = d.revision;
     document.getElementById('hdrTitle').textContent = `${d.issueNo} — ${d.issueName}`;
     const b = document.getElementById('hdrStatus');
     b.textContent = d.status;
@@ -73,7 +75,7 @@ ${esc(d.caseNumber)} • ${esc(d.judgmentDate)}</div>
   }
 
   async function approveIssue() {
-    const r = await fetch(`/api/v1/ejt/issues/${issueId}/approve`, { method: 'POST' });
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/approve`, { method: 'POST', headers: { 'X-Ejt-Revision': revision } });
     const d = await r.json();
     if (!r.ok) { showMsg((d.errors || ['Approval failed.']).join(' '), false); return; }
     showMsg('Approved and locked! This issue is now unlocked in Email Blast.', true);
@@ -84,7 +86,7 @@ ${esc(d.caseNumber)} • ${esc(d.judgmentDate)}</div>
     const comment = document.getElementById('revComment').value.trim();
     const r = await fetch(`/api/v1/ejt/issues/${issueId}/request-changes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'X-Ejt-Revision': revision, 'Content-Type': 'application/json' },
       body: JSON.stringify({ comment })
     });
     const d = await r.json();

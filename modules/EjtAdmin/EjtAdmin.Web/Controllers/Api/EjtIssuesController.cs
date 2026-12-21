@@ -9,14 +9,16 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EjtAdmin.Web.Controllers.Api;
 
+[Microsoft.AspNetCore.Authorization.Authorize]
+[TypeFilter(typeof(EjtAccess))]
 [ApiController]
 [Route("api/v1/ejt")]
 public class EjtIssuesController : ControllerBase
 {
     private readonly IMediator _mediator;
-    private readonly IEjtIssueStore _store;
+    private readonly EjtAdmin.Infrastructure.Storage.PgEjtIssueStore _store;
 
-    public EjtIssuesController(IMediator mediator, IEjtIssueStore store)
+    public EjtIssuesController(IMediator mediator, EjtAdmin.Infrastructure.Storage.PgEjtIssueStore store)
     {
         _mediator = mediator;
         _store = store;
@@ -53,7 +55,7 @@ public class EjtIssuesController : ControllerBase
     [HttpPost("issues")]
     public async Task<IActionResult> Create([FromBody] CreateEjtRequest request, CancellationToken ct)
     {
-        var userName = Request.Cookies["user_name"] ?? User?.Identity?.Name ?? "User";
+        var userName = User.Identity?.Name ?? "User";
         var res = await _mediator.Send(new CreateEjtIssueCommand(request, userName), ct);
         return res.Succeeded
             ? Ok(res.Value)
@@ -76,6 +78,15 @@ public class EjtIssuesController : ControllerBase
             ? Ok(res.Value)
             : BadRequest(new { errors = res.Errors });
     }
+
+    [HttpPost("preview")]
+    public IActionResult Preview([FromBody] ExtractedEjtData data, [FromServices] IEjtHtmlSanitizer sanitizer) =>
+        Ok(new
+        {
+            sanitizedSubject = sanitizer.Sanitize(data.Subject),
+            sanitizedHeadnotes = sanitizer.Sanitize(data.Headnotes),
+            sanitizedJudgmentHtml = sanitizer.Sanitize(data.JudgmentHtml)
+        });
 
     [HttpPut("issues/{id:int}")]
     public async Task<IActionResult> SaveContent(int id, [FromBody] ExtractedEjtData data, CancellationToken ct)
@@ -125,8 +136,8 @@ public class EjtIssuesController : ControllerBase
     [HttpGet("issues/{id:int}/pdf")]
     public async Task<IActionResult> DownloadPdf(int id)
     {
-        var issue = await _store.GetByIdAsync(id);
-        if (issue?.PdfBytes is not { Length: > 0 }) return NotFound();
-        return File(issue.PdfBytes, "application/pdf", issue.OriginalFileName ?? $"ejt_{id}.pdf");
+        var issue = await _store.PdfAsync(id);
+        if (issue == null) return NotFound();
+        return File(issue.Value.Data, "application/pdf", issue.Value.Name);
     }
 }

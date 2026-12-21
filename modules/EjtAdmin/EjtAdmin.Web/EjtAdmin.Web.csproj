@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EjtAdmin.Application\EjtAdmin.Application.csproj" />
+    <ProjectReference Include="../../../XMLAutoTagger.Application/XMLAutoTagger.Application.csproj" />
     <ProjectReference Include="..\EjtAdmin.Infrastructure\EjtAdmin.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

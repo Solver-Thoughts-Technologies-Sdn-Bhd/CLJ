@@ -39,13 +39,13 @@ public class GetEjtIssueByIdHandler : IRequestHandler<GetEjtIssueByIdQuery, EjtI
         if (i is null) return null;
         var tpl = _templates.Find(i.TemplateId) ?? _templates.Find("standard");
         return new EjtIssueDetailDto(
-            i.Id, i.IssueDate, i.Year, i.IssueNo, i.IssueName, i.Note, i.Status.ToString(),
+            i.Id, i.Revision, i.IssueDate, i.Year, i.IssueNo, i.IssueName, i.Note, i.Status.ToString(),
             i.HasExtraction, i.Citation, i.CaseStatus, i.Title, i.Court, i.Judges, i.CaseNumber,
             i.JudgmentDate, i.Subject, i.Headnotes, i.JudgmentHtml,
             _sanitizer.Sanitize(i.Subject),
             _sanitizer.Sanitize(i.Headnotes),
             _sanitizer.Sanitize(i.JudgmentHtml),
-            i.OriginalFileName, i.PdfBytes is { Length: > 0 },
+            i.OriginalFileName, i.HasPdf || i.PdfBytes is { Length: > 0 },
             i.TemplateId, tpl?.CssClass ?? "jt-standard",
             i.ReviewerComment, i.CreatedByName, i.CreatedAt, i.UpdatedAt);
     }

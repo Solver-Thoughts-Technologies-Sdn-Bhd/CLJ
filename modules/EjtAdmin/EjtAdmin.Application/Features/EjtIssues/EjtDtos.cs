@@ -28,6 +28,10 @@ public class CreateEjtRequest
 
 public class ExtractedEjtData
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string[]? Warnings { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string[]? SubjectSections { get; set; }
     public string Citation { get; set; } = "";
     public string CaseStatus { get; set; } = "Active";
     public string Title { get; set; } = "";
@@ -54,6 +58,7 @@ public class ExtractionResult
 
 public record EjtIssueSummaryDto(
     int Id,
+    long Revision,
     DateTime IssueDate,
     int Year,
     string IssueNo,
@@ -70,6 +75,7 @@ public record EjtIssueSummaryDto(
 
 public record EjtIssueDetailDto(
     int Id,
+    long Revision,
     DateTime IssueDate,
     int Year,
     string IssueNo,
@@ -112,7 +118,7 @@ public record EjtDashboardSummaryDto(
 public static class EjtMappings
 {
     public static EjtIssueSummaryDto ToSummary(this EjtIssue i) => new(
-        i.Id, i.IssueDate, i.Year, i.IssueNo, i.IssueName, i.Status.ToString(),
+        i.Id, i.Revision, i.IssueDate, i.Year, i.IssueNo, i.IssueName, i.Status.ToString(),
         i.HasExtraction, i.Citation, i.Title, i.Court, i.TemplateId,
         i.ReviewerComment, i.CreatedByName, i.UpdatedAt);
 }

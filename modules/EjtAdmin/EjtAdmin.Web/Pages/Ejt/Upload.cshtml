@@ -72,6 +72,7 @@
 
 @section Scripts {
 <script>
+  let revision;
   const issueId = @Model.Id;
   let tplMap = {};
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -90,7 +91,7 @@
       document.getElementById('tab' + t).style.display = t === name ? 'block' : 'none';
       document.getElementById('tabBtn' + t).className = t === name ? 'btn btn-xs btn-accent' : 'btn btn-xs';
     });
-    if (name === 'Preview') renderPreview();
+    if (name === 'Preview') previewChanges();
   }
 
   function updatePreviewClass() {
@@ -99,11 +100,17 @@
     document.getElementById('previewFrame').className = 'ejt-pv ' + css;
   }
 
+  async function previewChanges() {
+    const r = await fetch('/api/v1/ejt/preview', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(collectData())
+    });
+    if (r.ok) renderPreview(await r.json());
+    else showMsg('Unable to preview changes.', false);
+  }
+
   function renderPreview(sanitized) {
     updatePreviewClass();
-    const subj = sanitized ? sanitized.sanitizedSubject : document.getElementById('fSubject').value;
-    const head = sanitized ? sanitized.sanitizedHeadnotes : document.getElementById('fHeadnotes').value;
-    const judg = sanitized ? sanitized.sanitizedJudgmentHtml : document.getElementById('fJudgment').value;
+    const { sanitizedSubject: subj, sanitizedHeadnotes: head, sanitizedJudgmentHtml: judg } = sanitized;
     document.getElementById('previewFrame').innerHTML = `
       <div class="ejt-pv-hdr">
         <div style="font-size:11.5px;color:#64748b;margin-bottom:4px;">${esc(document.getElementById('fCitation').value)} • ${esc(document.getElementById('fCaseStatus').value)}</div>
@@ -127,6 +134,7 @@ ${esc(document.getElementById('fCaseNumber').value)} • ${esc(document.getEleme
     const r = await fetch('/api/v1/ejt/issues/' + issueId);
     if (!r.ok) { showMsg('Issue not found.', false); return; }
     const d = await r.json();
+    revision = d.revision;
     document.getElementById('issueHeading').textContent = `${d.issueNo} — ${d.issueName}`;
     const b = document.getElementById('statusBadge');
     b.textContent = d.status;
@@ -166,7 +174,7 @@ ${esc(document.getElementById('fCaseNumber').value)} • ${esc(document.getEleme
     document.getElementById('extractStatus').textContent = 'Extracting with PdfPig...';
     const fd = new FormData();
     fd.append('file', file);
-    const r = await fetch(`/api/v1/ejt/issues/${issueId}/extract`, { method: 'POST', body: fd });
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/extract`, { method: 'POST', headers: { 'X-Ejt-Revision': revision }, body: fd });
     const d = await r.json();
     document.getElementById('extractStatus').textContent = '';
     if (!r.ok) { showMsg((d.errors || ['Extraction failed.']).join(' '), false); return; }
@@ -200,18 +208,19 @@ ${esc(document.getElementById('fCaseNumber').value)} • ${esc(document.getEleme
   async function saveDraft() {
     const r = await fetch(`/api/v1/ejt/issues/${issueId}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'X-Ejt-Revision': revision, 'Content-Type': 'application/json' },
       body: JSON.stringify(collectData())
     });
     const d = await r.json();
     if (!r.ok) { showMsg((d.errors || ['Save failed.']).join(' '), false); return false; }
+    revision = d.revision;
     showMsg('Draft saved.', true);
     return true;
   }
 
   async function submitForReview() {
     if (!await saveDraft()) return;
-    const r = await fetch(`/api/v1/ejt/issues/${issueId}/submit`, { method: 'POST' });
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/submit`, { method: 'POST', headers: { 'X-Ejt-Revision': revision } });
     const d = await r.json();
     if (!r.ok) { showMsg((d.errors || ['Submit failed.']).join(' '), false); return; }
     showMsg('Issue marked as In Review and sent to Approvals queue.', true);
