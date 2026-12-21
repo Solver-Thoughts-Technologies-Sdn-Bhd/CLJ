@@ -1,0 +1,98 @@
+@page "/Ejt/Approvals/{id:int}"
+@model EjtAdmin.Web.Pages.Ejt.ApprovalDetailModel
+@{
+    ViewData["Title"] = "Review e-JT Issue";
+    ViewData["PageHeading"] = "Team Leader Approval Review";
+    ViewData["PageSubtitle"] = "All HTML content is sanitized before rendering (XSS-safe)";
+    ViewData["ActivePage"] = "EjtApprovals";
+}
+
+<link rel="stylesheet" href="/_content/EjtAdmin.Web/css/ejt-preview.css" />
+
+<div id="msgBox" style="display:none;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-shield-check"></i> <span id="hdrTitle">Issue #@Model.Id</span> <span id="hdrStatus" class="badge" style="margin-left:8px;">Loading</span></div>
+    <a href="/Ejt/Approvals" class="btn btn-xs"><i class="ti ti-arrow-left"></i> Back to Queue</a>
+  </div>
+  <div class="card-body">
+    <div id="previewBox" class="ejt-pv jt-standard">Loading preview...</div>
+
+    <div id="actionArea" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--bd);">
+      <label style="display:block;font-size:11px;font-weight:700;color:var(--tm);margin-bottom:5px;">REVIEWER COMMENT (for Request Changes)</label>
+      <textarea id="revComment" class="inp" rows="2" placeholder="Optional comment when sending back to Draft..."></textarea>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button type="button" id="btnApprove" class="btn btn-sm btn-accent" style="background:#16a34a;border-color:#16a34a;" onclick="approveIssue()"><i class="ti ti-check"></i> Approve &amp; Lock</button>
+        <button type="button" id="btnReject" class="btn btn-sm" style="color:#b45309;border-color:#fcd34d;" onclick="requestChanges()"><i class="ti ti-arrow-back-up"></i> Request Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const issueId = @Model.Id;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+  function showMsg(text, ok) {
+    const el = document.getElementById('msgBox');
+    el.textContent = text;
+    el.style.display = 'block';
+    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.style.color = ok ? '#166534' : '#991b1b';
+  }
+
+  async function loadDetail() {
+    const r = await fetch('/api/v1/ejt/issues/' + issueId);
+    if (!r.ok) { showMsg('Issue not found.', false); return; }
+    const d = await r.json();
+    document.getElementById('hdrTitle').textContent = `${d.issueNo} — ${d.issueName}`;
+    const b = document.getElementById('hdrStatus');
+    b.textContent = d.status;
+    b.className = 'badge ejt-status-' + d.status;
+
+    const pv = document.getElementById('previewBox');
+    pv.className = 'ejt-pv ' + (d.templateCssClass || 'jt-standard');
+    pv.innerHTML = `
+      <div class="ejt-pv-hdr">
+        <div style="font-size:11.5px;color:#64748b;margin-bottom:4px;">${esc(d.citation)} • ${esc(d.caseStatus)} • Template: ${esc(d.templateId || 'standard')}</div>
+        <div class="ejt-pv-title">${esc(d.title)}</div>
+        <div class="ejt-pv-meta">${esc(d.court)}
+${esc(d.judges)}
+${esc(d.caseNumber)} • ${esc(d.judgmentDate)}</div>
+      </div>
+      <div>${d.sanitizedSubject || ''}</div>
+      <div>${d.sanitizedHeadnotes || ''}</div>
+      <div>${d.sanitizedJudgmentHtml || ''}</div>`;
+
+    const canReview = d.status === 'InReview';
+    document.getElementById('btnApprove').disabled = !canReview;
+    document.getElementById('btnReject').disabled = !canReview;
+  }
+
+  async function approveIssue() {
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/approve`, { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) { showMsg((d.errors || ['Approval failed.']).join(' '), false); return; }
+    showMsg('Approved and locked! This issue is now unlocked in Email Blast.', true);
+    await loadDetail();
+  }
+
+  async function requestChanges() {
+    const comment = document.getElementById('revComment').value.trim();
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/request-changes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ comment })
+    });
+    const d = await r.json();
+    if (!r.ok) { showMsg((d.errors || ['Request failed.']).join(' '), false); return; }
+    showMsg('Sent back to Draft with your reviewer comment.', true);
+    await loadDetail();
+  }
+
+  document.addEventListener('DOMContentLoaded', loadDetail);
+</script>
+}

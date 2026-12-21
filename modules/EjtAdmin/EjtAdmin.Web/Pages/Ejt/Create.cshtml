@@ -1,0 +1,80 @@
+@page "/Ejt/Create"
+@model EjtAdmin.Web.Pages.Ejt.CreateModel
+@{
+    ViewData["Title"] = "Create e-JT Issue";
+    ViewData["PageHeading"] = "Create New e-JT Issue";
+    ViewData["PageSubtitle"] = "Step 1 of 3 — Enter issue metadata, then upload and extract the CLJ judgment PDF";
+    ViewData["ActivePage"] = "EjtIssues";
+}
+
+<div class="card" style="max-width:760px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-file-plus"></i> Issue Metadata</div>
+    <a href="/Ejt/Issues" class="btn btn-xs"><i class="ti ti-arrow-left"></i> Back to Issues</a>
+  </div>
+  <div class="card-body">
+    <div id="errBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 12px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div>
+        <label class="ejt-lbl">ISSUE DATE *</label>
+        <input id="issueDate" type="date" class="inp" value="2026-10-29" />
+      </div>
+      <div>
+        <label class="ejt-lbl">YEAR *</label>
+        <input id="issueYear" type="number" class="inp" value="2026" min="2000" max="2100" />
+      </div>
+      <div>
+        <label class="ejt-lbl">ISSUE NO * (e.g. e-JT 16/2026)</label>
+        <input id="issueNo" class="inp" value="e-JT 16/2026" placeholder="e-JT 16/2026" />
+      </div>
+      <div>
+        <label class="ejt-lbl">ISSUE NAME *</label>
+        <input id="issueName" class="inp" value="[2026] CLJ JT (16)" placeholder="[2026] CLJ JT (16)" />
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <label class="ejt-lbl">EDITOR NOTE *</label>
+      <textarea id="issueNote" class="inp" rows="3" placeholder="Brief editor note for this issue...">Initial issue creation for CLJ JT judgment upload.</textarea>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button type="button" class="btn btn-sm btn-accent" onclick="createIssue()"><i class="ti ti-check"></i> Create Issue &amp; Continue</button>
+      <a href="/Ejt/Issues" class="btn btn-sm">Cancel</a>
+    </div>
+  </div>
+</div>
+
+<style>
+  .ejt-lbl { display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--tm);margin-bottom:5px; }
+</style>
+
+@section Scripts {
+<script>
+  document.getElementById('issueDate').addEventListener('change', e => {
+    if (e.target.value) document.getElementById('issueYear').value = e.target.value.substring(0, 4);
+  });
+
+  async function createIssue() {
+    const errBox = document.getElementById('errBox');
+    errBox.style.display = 'none';
+    const body = {
+      issueDate: document.getElementById('issueDate').value || null,
+      year: parseInt(document.getElementById('issueYear').value, 10) || null,
+      issueNo: document.getElementById('issueNo').value.trim(),
+      issueName: document.getElementById('issueName').value.trim(),
+      note: document.getElementById('issueNote').value.trim()
+    };
+    const r = await fetch('/api/v1/ejt/issues', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      errBox.innerHTML = (d.errors || ['Validation failed.']).join('<br/>');
+      errBox.style.display = 'block';
+      return;
+    }
+    window.location.href = '/Ejt/Upload/' + d.id;
+  }
+</script>
+}

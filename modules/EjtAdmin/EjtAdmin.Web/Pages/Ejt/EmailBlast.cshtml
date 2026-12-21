@@ -1,0 +1,62 @@
+@page "/Ejt/EmailBlast"
+@model EjtAdmin.Web.Pages.Ejt.EmailBlastModel
+@{
+    ViewData["Title"] = "e-JT Email Blast";
+    ViewData["PageHeading"] = "e-JT Email Blast";
+    ViewData["PageSubtitle"] = "Approved issues unlocked for distribution (demo only — emails are not sent yet)";
+    ViewData["ActivePage"] = "EjtEmailBlast";
+}
+
+<link rel="stylesheet" href="/_content/EjtAdmin.Web/css/ejt-preview.css" />
+
+<div id="blastMsg" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-mail-fast"></i> Approved Issues Ready for Email Blast</div>
+    <span id="ebCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <table class="tbl" style="width:100%;table-layout:fixed;">
+      <thead>
+        <tr>
+          <th style="width:16%;">Issue No</th>
+          <th style="width:32%;">Issue Name &amp; Title</th>
+          <th style="width:14%;">Issue Date</th>
+          <th style="width:12%;">Template</th>
+          <th style="width:12%;">Status</th>
+          <th style="width:14%;text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="ebBody"><tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  async function loadApproved() {
+    const r = await fetch('/api/v1/ejt/issues?status=Approved');
+    const rows = await r.json();
+    document.getElementById('ebCount').textContent = `${rows.length} approved issue(s)`;
+    document.getElementById('ebBody').innerHTML = rows.length ? rows.map(i => {
+      const dt = i.issueDate ? new Date(i.issueDate).toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+      return `<tr>
+        <td><strong>${esc(i.issueNo)}</strong></td>
+        <td><div style="font-weight:600;">${esc(i.issueName)}</div><div style="font-size:11px;color:var(--tm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(i.title || '—')}</div></td>
+        <td style="font-size:11.5px;">${esc(dt)}</td>
+        <td style="font-size:11.5px;">${esc(i.templateId || 'standard')}</td>
+        <td><span class="badge ejt-status-Approved">Approved</span></td>
+        <td style="text-align:right;"><button type="button" class="btn btn-xs btn-accent" onclick="demoBlast('${esc(i.issueNo)}')">Demo Send</button></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">No approved issues yet.</td></tr>';
+  }
+  function demoBlast(no) {
+    const el = document.getElementById('blastMsg');
+    el.textContent = `Demo only: Email blast queued for ${no}. (Plug into CommunicationEvents later to send real emails.)`;
+    el.style.display = 'block';
+  }
+  document.addEventListener('DOMContentLoaded', loadApproved);
+</script>
+}

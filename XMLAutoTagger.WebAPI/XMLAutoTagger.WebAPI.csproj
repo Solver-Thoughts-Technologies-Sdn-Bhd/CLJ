@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\XMLAutoTagger.Application\XMLAutoTagger.Application.csproj" />
     <ProjectReference Include="..\XMLAutoTagger.Infrastructure\XMLAutoTagger.Infrastructure.csproj" />
+    <ProjectReference Include="..\modules\EjtAdmin\EjtAdmin.Web\EjtAdmin.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,137 @@
+@page "/Ejt/Dashboard"
+@model EjtAdmin.Web.Pages.Ejt.DashboardModel
+@{
+    ViewData["Title"] = "e-JT Dashboard";
+    ViewData["PageHeading"] = "e-JT Admin Dashboard";
+    ViewData["PageSubtitle"] = "Issue lifecycle metrics, extraction progress, and approval status (in-memory store)";
+    ViewData["ActivePage"] = "EjtDashboard";
+}
+
+<link rel="stylesheet" href="/_content/EjtAdmin.Web/css/ejt-preview.css" />
+
+<div class="ejt-kpi-grid" style="margin-bottom:16px;">
+  <a href="/Ejt/Issues" class="card ejt-kpi-card">
+    <div class="ejt-kpi-label">Total Issues</div>
+    <div class="ejt-kpi-val" id="kTotal" style="color:var(--ta);">—</div>
+    <div class="ejt-kpi-sub">All e-JT issues</div>
+  </a>
+  <a href="/Ejt/Issues?status=Draft" class="card ejt-kpi-card">
+    <div class="ejt-kpi-label">Draft / New</div>
+    <div class="ejt-kpi-val" id="kDraft" style="color:#d97706;">—</div>
+    <div class="ejt-kpi-sub">Ready to extract or edit</div>
+  </a>
+  <a href="/Ejt/Approvals" class="card ejt-kpi-card">
+    <div class="ejt-kpi-label">In Review</div>
+    <div class="ejt-kpi-val" id="kReview" style="color:#6d28d9;">—</div>
+    <div class="ejt-kpi-sub">Pending Team Leader approval</div>
+  </a>
+  <a href="/Ejt/EmailBlast" class="card ejt-kpi-card">
+    <div class="ejt-kpi-label">Approved</div>
+    <div class="ejt-kpi-val" id="kApproved" style="color:#16a34a;">—</div>
+    <div class="ejt-kpi-sub">Locked &amp; ready for email blast</div>
+  </a>
+</div>
+
+<div class="g2" style="gap:16px;margin-bottom:16px;">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-chart-pie"></i> Status Breakdown</div>
+      <a href="/Ejt/Create" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Create Issue</a>
+    </div>
+    <div class="card-body">
+      <table class="tbl" style="width:100%;">
+        <thead><tr><th>Status</th><th style="width:80px;">Count</th><th>Share</th></tr></thead>
+        <tbody id="statusBody"><tr><td colspan="3" style="text-align:center;color:var(--tm);padding:18px;">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-bolt"></i> Quick Actions</div>
+    </div>
+    <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <a href="/Ejt/Create" class="btn btn-sm btn-accent" style="justify-content:center;"><i class="ti ti-plus"></i> New e-JT Issue</a>
+      <a href="/Ejt/Issues" class="btn btn-sm" style="justify-content:center;"><i class="ti ti-list"></i> Manage Issues</a>
+      <a href="/Ejt/Approvals" class="btn btn-sm" style="justify-content:center;"><i class="ti ti-checks"></i> Review Queue</a>
+      <a href="/Ejt/EmailBlast" class="btn btn-sm" style="justify-content:center;"><i class="ti ti-mail"></i> Email Blast</a>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-activity"></i> Recent e-JT Issues</div>
+    <a href="/Ejt/Issues" class="btn btn-xs">View All</a>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <table class="tbl" style="width:100%;table-layout:fixed;">
+      <thead>
+        <tr>
+          <th style="width:16%;">Issue No</th>
+          <th style="width:28%;">Issue Name / Citation</th>
+          <th style="width:14%;">Issue Date</th>
+          <th style="width:14%;">Status</th>
+          <th style="width:14%;">Template</th>
+          <th style="width:14%;text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="recentBody"><tr><td colspan="6" style="text-align:center;color:var(--tm);padding:20px;">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .ejt-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .ejt-kpi-card { text-decoration: none; color: inherit; padding: 16px; transition: border-color .15s, box-shadow .15s; }
+  .ejt-kpi-card:hover { border-color: var(--ta, #1d4ed8); box-shadow: 0 4px 12px rgba(15,23,42,.06); }
+  .ejt-kpi-label { font-size: 11px; color: var(--tm); text-transform: uppercase; font-weight: 700; letter-spacing: .04em; }
+  .ejt-kpi-val { font-size: 28px; font-weight: 700; margin: 6px 0; line-height: 1.1; }
+  .ejt-kpi-sub { font-size: 11.5px; color: var(--tm); }
+  @@media (max-width: 960px) { .ejt-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  async function loadEjtDashboard() {
+    const r = await fetch('/api/v1/ejt/dashboard-summary');
+    const d = await r.json();
+    document.getElementById('kTotal').textContent = d.total ?? 0;
+    document.getElementById('kDraft').textContent = d.draft ?? 0;
+    document.getElementById('kReview').textContent = d.inReview ?? 0;
+    document.getElementById('kApproved').textContent = d.approved ?? 0;
+
+    const total = Math.max(1, d.total ?? 0);
+    document.getElementById('statusBody').innerHTML = (d.byStatus || []).map(x => {
+      const pct = ((x.count * 100) / total).toFixed(1);
+      return `<tr>
+        <td><strong>${esc(x.status)}</strong></td>
+        <td>${x.count}</td>
+        <td><div style="display:flex;align-items:center;gap:8px;">
+          <div style="flex:1;height:6px;background:var(--s3,#e2e8f0);border-radius:99px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:var(--ta,#1d4ed8);"></div>
+          </div>
+          <span style="font-size:11px;color:var(--tm);width:40px;text-align:right;">${pct}%</span>
+        </div></td>
+      </tr>`;
+    }).join('');
+
+    const recent = d.recent || [];
+    document.getElementById('recentBody').innerHTML = recent.length ? recent.map(i => {
+      const dt = i.issueDate ? new Date(i.issueDate).toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+      const href = i.status === 'InReview' ? `/Ejt/Approvals/${i.id}` : `/Ejt/Upload/${i.id}`;
+      const label = i.status === 'InReview' ? 'Review' : (i.status === 'Approved' ? 'View' : 'Edit');
+      return `<tr>
+        <td style="font-weight:600;">${esc(i.issueNo)}</td>
+        <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(i.issueName)}</td>
+        <td style="font-size:11.5px;">${esc(dt)}</td>
+        <td><span class="badge ejt-status-${esc(i.status)}">${esc(i.status)}</span></td>
+        <td style="font-size:11.5px;">${esc(i.templateId || '—')}</td>
+        <td style="text-align:right;"><a href="${href}" class="btn btn-xs btn-accent">${label}</a></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:20px;">No issues yet.</td></tr>';
+  }
+  document.addEventListener('DOMContentLoaded', loadEjtDashboard);
+</script>
+}

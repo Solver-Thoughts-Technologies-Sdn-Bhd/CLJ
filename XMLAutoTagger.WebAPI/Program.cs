@@ -1,3 +1,4 @@
+using EjtAdmin.Web;
 using XMLAutoTagger.Application;
 using XMLAutoTagger.Infrastructure;
 using XMLAutoTagger.Infrastructure.Persistence;
@@ -10,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddEjtAdminModule(builder.Configuration);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -95,6 +97,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapRazorPages();
+app.MapEjtAdminModule();
 
 app.MapGet("/", (HttpContext context) =>
 {

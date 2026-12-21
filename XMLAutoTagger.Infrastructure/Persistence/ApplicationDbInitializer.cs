@@ -108,6 +108,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "ocr", Name = "OCR", Order = (short)40 },
                 new { Code = "lookup", Name = "Lookup", Order = (short)45 },
                 new { Code = "caselaw_lookup", Name = "Case Law Lookup", Order = (short)47 },
+                new { Code = "ejt_admin", Name = "e-JT Admin", Order = (short)35 },
                 new { Code = "admin", Name = "Admin", Order = (short)50 },
             };
 
@@ -199,6 +200,12 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "pdf_tagging", Name = "Gazette & Act Tagger", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-file-code", Route = "/PdfTagging", Sort = (short)30, Parent = (string?)null },
                 new { Code = "legislation_records", Name = "Principal Act Records", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-database", Route = "/Legislation/Records", Sort = (short)40, Parent = (string?)null },
                 new { Code = "subsidiary_records", Name = "Subsidiary (PU(A)/PU(B))", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-files", Route = "/Subsidiary/Records", Sort = (short)45, Parent = (string?)null },
+
+                // e-JT Admin (35) - Plug-and-play module
+                new { Code = "ejt_dashboard", Name = "e-JT Dashboard", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-layout-dashboard", Route = "/Ejt/Dashboard", Sort = (short)10, Parent = (string?)null },
+                new { Code = "ejt_issues", Name = "e-JT Issues", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-books", Route = "/Ejt/Issues", Sort = (short)20, Parent = (string?)null },
+                new { Code = "ejt_approvals", Name = "e-JT Approvals", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-checks", Route = "/Ejt/Approvals", Sort = (short)30, Parent = (string?)null },
+                new { Code = "ejt_email_blast", Name = "Email Blast", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-mail-fast", Route = "/Ejt/EmailBlast", Sort = (short)40, Parent = (string?)null },
 
                 // OCR (40)
                 new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "OCR", GroupOrder = (short)40, Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = (short)10, Parent = (string?)null },

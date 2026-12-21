@@ -1,0 +1,139 @@
+@page "/Ejt/Issues"
+@model EjtAdmin.Web.Pages.Ejt.IssuesModel
+@{
+    ViewData["Title"] = "e-JT Issues";
+    ViewData["PageHeading"] = "e-JT Issues";
+    ViewData["PageSubtitle"] = "Create issues, upload CLJ JT PDFs, extract judgment HTML, and submit for review";
+    ViewData["ActivePage"] = "EjtIssues";
+}
+
+<link rel="stylesheet" href="/_content/EjtAdmin.Web/css/ejt-preview.css" />
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-search"></i> Search e-JT Issues</div>
+    <a href="/Ejt/Create" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Create New Issue</a>
+  </div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end;">
+      <div>
+        <label class="ejt-lbl" for="qInput">KEYWORD</label>
+        <input id="qInput" class="inp" placeholder="Issue no., citation, title, court..." />
+      </div>
+      <div>
+        <label class="ejt-lbl" for="statusSel">STATUS</label>
+        <select id="statusSel" class="inp">
+          <option value="">All Statuses</option>
+          <option value="New">New</option>
+          <option value="Draft">Draft</option>
+          <option value="InReview">In Review</option>
+          <option value="Approved">Approved</option>
+        </select>
+      </div>
+      <div>
+        <label class="ejt-lbl" for="yearInput">YEAR</label>
+        <input id="yearInput" type="number" class="inp" placeholder="e.g. 2026" />
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sm btn-accent" onclick="loadIssues()"><i class="ti ti-search"></i> Search</button>
+        <button type="button" class="btn btn-sm" onclick="resetIssues()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-books"></i> Issues List</div>
+    <span id="issueCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <table class="tbl ejt-tbl">
+      <thead>
+        <tr>
+          <th style="width:16%;">Issue No</th>
+          <th style="width:28%;">Issue Name &amp; Title</th>
+          <th style="width:12%;">Issue Date</th>
+          <th style="width:12%;">Status</th>
+          <th style="width:12%;">Template</th>
+          <th style="width:20%;text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="issuesBody"><tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .ejt-lbl { display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--tm);margin-bottom:5px; }
+  .ejt-tbl { width:100%;table-layout:fixed;border-collapse:collapse; }
+  .ejt-tbl th, .ejt-tbl td { padding:10px;vertical-align:middle;word-wrap:break-word; }
+</style>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  let timer = null;
+  function debounceLoad() { clearTimeout(timer); timer = setTimeout(loadIssues, 250); }
+
+  async function loadIssues() {
+    const p = new URLSearchParams();
+    const q = document.getElementById('qInput').value.trim();
+    const st = document.getElementById('statusSel').value;
+    const yr = document.getElementById('yearInput').value.trim();
+    if (q) p.set('q', q);
+    if (st) p.set('status', st);
+    if (yr) p.set('year', yr);
+
+    const r = await fetch('/api/v1/ejt/issues?' + p.toString());
+    const rows = await r.json();
+    document.getElementById('issueCount').textContent = `${rows.length} issue(s)`;
+
+    document.getElementById('issuesBody').innerHTML = rows.length ? rows.map(i => {
+      const dt = i.issueDate ? new Date(i.issueDate).toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+      const noteBadge = i.reviewerComment ? `<div style="font-size:10.5px;color:#b45309;margin-top:2px;">⚠ ${esc(i.reviewerComment)}</div>` : '';
+      const editBtn = i.status === 'InReview'
+        ? `<button type="button" class="btn btn-xs" onclick="alert('This issue is in the review stage and cannot be edited until the Team Leader sends it back.')">In Review</button>`
+        : `<a href="/Ejt/Upload/${i.id}" class="btn btn-xs btn-accent">${i.status === 'Approved' ? 'View' : (i.hasExtraction ? 'Edit' : 'Upload PDF')}</a>`;
+      const reviewBtn = i.status === 'InReview' ? `<a href="/Ejt/Approvals/${i.id}" class="btn btn-xs">Review</a>` : '';
+      return `<tr>
+        <td><strong>${esc(i.issueNo)}</strong><div style="font-size:10.5px;color:var(--tm);">Year ${i.year}</div></td>
+        <td>
+          <div style="font-weight:600;">${esc(i.issueName)}</div>
+          <div style="font-size:11px;color:var(--tm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(i.title || 'PDF not extracted yet')}</div>
+          ${noteBadge}
+        </td>
+        <td style="font-size:11.5px;">${esc(dt)}</td>
+        <td><span class="badge ejt-status-${esc(i.status)}">${esc(i.status)}</span></td>
+        <td style="font-size:11.5px;">${esc(i.templateId || '—')}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          ${editBtn} ${reviewBtn}
+          <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="delIssue(${i.id})">Del</button>
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">No issues match your filter.</td></tr>';
+  }
+
+  function resetIssues() {
+    document.getElementById('qInput').value = '';
+    document.getElementById('statusSel').value = '';
+    document.getElementById('yearInput').value = '';
+    loadIssues();
+  }
+
+  async function delIssue(id) {
+    if (!confirm('Delete this issue from the in-memory store?')) return;
+    await fetch('/api/v1/ejt/issues/' + id, { method: 'DELETE' });
+    loadIssues();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('status')) document.getElementById('statusSel').value = qs.get('status');
+    document.getElementById('qInput').addEventListener('keyup', debounceLoad);
+    document.getElementById('yearInput').addEventListener('keyup', debounceLoad);
+    document.getElementById('statusSel').addEventListener('change', loadIssues);
+    loadIssues();
+  });
+</script>
+}

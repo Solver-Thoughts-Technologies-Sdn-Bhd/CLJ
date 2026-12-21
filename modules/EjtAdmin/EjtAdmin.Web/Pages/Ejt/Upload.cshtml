@@ -1,0 +1,223 @@
+@page "/Ejt/Upload/{id:int}"
+@model EjtAdmin.Web.Pages.Ejt.UploadModel
+@{
+    ViewData["Title"] = "Upload & Extract e-JT PDF";
+    ViewData["PageHeading"] = "Upload & Extract e-JT Judgment";
+    ViewData["PageSubtitle"] = "Step 2 of 3 — Extract CLJ JT PDF with PdfPig, edit fields, choose template, and submit for review";
+    ViewData["ActivePage"] = "EjtIssues";
+}
+
+<link rel="stylesheet" href="/_content/EjtAdmin.Web/css/ejt-preview.css" />
+
+<div id="msgBox" style="display:none;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+<div id="warnBox" style="display:none;background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-file-upload"></i> <span id="issueHeading">Issue #@Model.Id</span> <span id="statusBadge" class="badge" style="margin-left:8px;">Loading</span></div>
+    <div style="display:flex;gap:8px;">
+      <a href="/Ejt/Issues" class="btn btn-xs"><i class="ti ti-arrow-left"></i> Back</a>
+      <a id="pdfDlBtn" href="#" class="btn btn-xs" style="display:none;"><i class="ti ti-download"></i> Original PDF</a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+      <input id="pdfFile" type="file" accept=".pdf" class="inp" style="max-width:360px;" />
+      <button type="button" id="btnExtract" class="btn btn-sm btn-accent" onclick="extractPdf()"><i class="ti ti-wand"></i> Convert to HTML</button>
+      <span id="extractStatus" style="font-size:12px;color:var(--tm);"></span>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-edit"></i> Extracted Metadata &amp; Template</div>
+    <select id="tplSel" class="inp" style="width:230px;" onchange="updatePreviewClass()"></select>
+  </div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+      <div><label class="ejt-lbl">CITATION</label><input id="fCitation" class="inp" /></div>
+      <div><label class="ejt-lbl">CASE STATUS</label><input id="fCaseStatus" class="inp" value="Active" /></div>
+      <div><label class="ejt-lbl">JUDGMENT DATE</label><input id="fJudgmentDate" class="inp" /></div>
+      <div style="grid-column:span 2;"><label class="ejt-lbl">TITLE</label><input id="fTitle" class="inp" /></div>
+      <div><label class="ejt-lbl">CASE NUMBER</label><input id="fCaseNumber" class="inp" /></div>
+      <div><label class="ejt-lbl">COURT</label><input id="fCourt" class="inp" /></div>
+      <div style="grid-column:span 2;"><label class="ejt-lbl">JUDGES (one per line)</label><textarea id="fJudges" class="inp" rows="2"></textarea></div>
+    </div>
+
+    <div style="display:flex;gap:6px;margin:16px 0 10px;border-bottom:1px solid var(--bd);padding-bottom:8px;">
+      <button type="button" class="btn btn-xs btn-accent" id="tabBtnSubject" onclick="showTab('Subject')">Subject HTML</button>
+      <button type="button" class="btn btn-xs" id="tabBtnHeadnotes" onclick="showTab('Headnotes')">Headnotes HTML</button>
+      <button type="button" class="btn btn-xs" id="tabBtnJudgment" onclick="showTab('Judgment')">Judgment HTML</button>
+      <button type="button" class="btn btn-xs" id="tabBtnPreview" onclick="showTab('Preview')">Rendered Preview</button>
+    </div>
+
+    <div id="tabSubject"><textarea id="fSubject" class="inp" rows="8" style="font-family:monospace;font-size:12px;"></textarea></div>
+    <div id="tabHeadnotes" style="display:none;"><textarea id="fHeadnotes" class="inp" rows="10" style="font-family:monospace;font-size:12px;"></textarea></div>
+    <div id="tabJudgment" style="display:none;"><textarea id="fJudgment" class="inp" rows="12" style="font-family:monospace;font-size:12px;"></textarea></div>
+    <div id="tabPreview" style="display:none;">
+      <div id="previewFrame" class="ejt-pv jt-standard"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button type="button" id="btnSave" class="btn btn-sm" onclick="saveDraft()"><i class="ti ti-device-floppy"></i> Save Draft</button>
+      <button type="button" id="btnSubmit" class="btn btn-sm btn-accent" onclick="submitForReview()"><i class="ti ti-send"></i> Mark as In Review</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .ejt-lbl { display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--tm);margin-bottom:4px; }
+</style>
+
+@section Scripts {
+<script>
+  const issueId = @Model.Id;
+  let tplMap = {};
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+  function showMsg(text, ok) {
+    const el = document.getElementById('msgBox');
+    el.textContent = text;
+    el.style.display = 'block';
+    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.style.color = ok ? '#166534' : '#991b1b';
+  }
+
+  function showTab(name) {
+    ['Subject','Headnotes','Judgment','Preview'].forEach(t => {
+      document.getElementById('tab' + t).style.display = t === name ? 'block' : 'none';
+      document.getElementById('tabBtn' + t).className = t === name ? 'btn btn-xs btn-accent' : 'btn btn-xs';
+    });
+    if (name === 'Preview') renderPreview();
+  }
+
+  function updatePreviewClass() {
+    const tpl = document.getElementById('tplSel').value || 'standard';
+    const css = tplMap[tpl] || 'jt-standard';
+    document.getElementById('previewFrame').className = 'ejt-pv ' + css;
+  }
+
+  function renderPreview(sanitized) {
+    updatePreviewClass();
+    const subj = sanitized ? sanitized.sanitizedSubject : document.getElementById('fSubject').value;
+    const head = sanitized ? sanitized.sanitizedHeadnotes : document.getElementById('fHeadnotes').value;
+    const judg = sanitized ? sanitized.sanitizedJudgmentHtml : document.getElementById('fJudgment').value;
+    document.getElementById('previewFrame').innerHTML = `
+      <div class="ejt-pv-hdr">
+        <div style="font-size:11.5px;color:#64748b;margin-bottom:4px;">${esc(document.getElementById('fCitation').value)} • ${esc(document.getElementById('fCaseStatus').value)}</div>
+        <div class="ejt-pv-title">${esc(document.getElementById('fTitle').value)}</div>
+        <div class="ejt-pv-meta">${esc(document.getElementById('fCourt').value)}
+${esc(document.getElementById('fJudges').value)}
+${esc(document.getElementById('fCaseNumber').value)} • ${esc(document.getElementById('fJudgmentDate').value)}</div>
+      </div>
+      <div>${subj || ''}</div>
+      <div>${head || ''}</div>
+      <div>${judg || ''}</div>`;
+  }
+
+  async function loadAll() {
+    const tr = await fetch('/api/v1/ejt/templates');
+    const tpls = await tr.json();
+    const sel = document.getElementById('tplSel');
+    sel.innerHTML = '';
+    tpls.forEach(t => { tplMap[t.id] = t.cssClass; sel.add(new Option(t.name, t.id)); });
+
+    const r = await fetch('/api/v1/ejt/issues/' + issueId);
+    if (!r.ok) { showMsg('Issue not found.', false); return; }
+    const d = await r.json();
+    document.getElementById('issueHeading').textContent = `${d.issueNo} — ${d.issueName}`;
+    const b = document.getElementById('statusBadge');
+    b.textContent = d.status;
+    b.className = 'badge ejt-status-' + d.status;
+
+    if (d.hasPdf) {
+      const dl = document.getElementById('pdfDlBtn');
+      dl.href = `/api/v1/ejt/issues/${issueId}/pdf`;
+      dl.style.display = 'inline-flex';
+    }
+
+    document.getElementById('fCitation').value = d.citation || '';
+    document.getElementById('fCaseStatus').value = d.caseStatus || 'Active';
+    document.getElementById('fJudgmentDate').value = d.judgmentDate || '';
+    document.getElementById('fTitle').value = d.title || '';
+    document.getElementById('fCaseNumber').value = d.caseNumber || '';
+    document.getElementById('fCourt').value = d.court || '';
+    document.getElementById('fJudges').value = d.judges || '';
+    document.getElementById('fSubject').value = d.subject || '';
+    document.getElementById('fHeadnotes').value = d.headnotes || '';
+    document.getElementById('fJudgment').value = d.judgmentHtml || '';
+    if (d.templateId) sel.value = d.templateId;
+    renderPreview(d);
+
+    const locked = d.status === 'InReview' || d.status === 'Approved';
+    ['btnExtract','btnSave','btnSubmit'].forEach(id => document.getElementById(id).disabled = locked);
+    if (d.reviewerComment) {
+      const w = document.getElementById('warnBox');
+      w.textContent = 'Reviewer Comment: ' + d.reviewerComment;
+      w.style.display = 'block';
+    }
+  }
+
+  async function extractPdf() {
+    const file = document.getElementById('pdfFile').files[0];
+    if (!file) { showMsg('Please choose a PDF file first.', false); return; }
+    document.getElementById('extractStatus').textContent = 'Extracting with PdfPig...';
+    const fd = new FormData();
+    fd.append('file', file);
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/extract`, { method: 'POST', body: fd });
+    const d = await r.json();
+    document.getElementById('extractStatus').textContent = '';
+    if (!r.ok) { showMsg((d.errors || ['Extraction failed.']).join(' '), false); return; }
+    if (d.warnings && d.warnings.length) {
+      const w = document.getElementById('warnBox');
+      w.innerHTML = '<strong>Parser Warnings:</strong> ' + d.warnings.map(esc).join(' • ');
+      w.style.display = 'block';
+    } else {
+      document.getElementById('warnBox').style.display = 'none';
+    }
+    showMsg('PDF extracted successfully and saved as Draft.', true);
+    await loadAll();
+  }
+
+  function collectData() {
+    return {
+      citation: document.getElementById('fCitation').value.trim(),
+      caseStatus: document.getElementById('fCaseStatus').value.trim(),
+      title: document.getElementById('fTitle').value.trim(),
+      court: document.getElementById('fCourt').value.trim(),
+      judges: document.getElementById('fJudges').value,
+      caseNumber: document.getElementById('fCaseNumber').value.trim(),
+      judgmentDate: document.getElementById('fJudgmentDate').value.trim(),
+      subject: document.getElementById('fSubject').value,
+      headnotes: document.getElementById('fHeadnotes').value,
+      judgmentHtml: document.getElementById('fJudgment').value,
+      templateId: document.getElementById('tplSel').value || 'standard'
+    };
+  }
+
+  async function saveDraft() {
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(collectData())
+    });
+    const d = await r.json();
+    if (!r.ok) { showMsg((d.errors || ['Save failed.']).join(' '), false); return false; }
+    showMsg('Draft saved.', true);
+    return true;
+  }
+
+  async function submitForReview() {
+    if (!await saveDraft()) return;
+    const r = await fetch(`/api/v1/ejt/issues/${issueId}/submit`, { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) { showMsg((d.errors || ['Submit failed.']).join(' '), false); return; }
+    showMsg('Issue marked as In Review and sent to Approvals queue.', true);
+    await loadAll();
+  }
+
+  document.addEventListener('DOMContentLoaded', loadAll);
+</script>
+}

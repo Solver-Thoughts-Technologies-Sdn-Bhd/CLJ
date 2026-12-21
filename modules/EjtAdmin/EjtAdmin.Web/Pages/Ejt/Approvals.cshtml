@@ -1,0 +1,66 @@
+@page "/Ejt/Approvals"
+@model EjtAdmin.Web.Pages.Ejt.ApprovalsModel
+@{
+    ViewData["Title"] = "e-JT Approvals";
+    ViewData["PageHeading"] = "e-JT Approvals Queue";
+    ViewData["PageSubtitle"] = "Review submitted e-JT issues, inspect sanitized HTML preview, approve or request changes";
+    ViewData["ActivePage"] = "EjtApprovals";
+}
+
+<link rel="stylesheet" href="/_content/EjtAdmin.Web/css/ejt-preview.css" />
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-body" style="display:flex;gap:10px;align-items:center;">
+    <input id="qApp" class="inp" placeholder="Search issues waiting for review..." style="flex:1;" />
+    <a href="/Ejt/Issues" class="btn btn-sm">All Issues</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-checks"></i> Pending Team Leader Review</div>
+    <span id="appCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <table class="tbl" style="width:100%;table-layout:fixed;">
+      <thead>
+        <tr>
+          <th style="width:16%;">Issue No</th>
+          <th style="width:32%;">Issue Name &amp; Title</th>
+          <th style="width:18%;">Court</th>
+          <th style="width:12%;">Template</th>
+          <th style="width:10%;">Status</th>
+          <th style="width:12%;text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="appBody"><tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  let timer = null;
+  async function loadApprovals() {
+    const q = document.getElementById('qApp').value.trim();
+    const p = new URLSearchParams({ status: 'InReview' });
+    if (q) p.set('q', q);
+    const r = await fetch('/api/v1/ejt/issues?' + p.toString());
+    const rows = await r.json();
+    document.getElementById('appCount').textContent = `${rows.length} pending`;
+    document.getElementById('appBody').innerHTML = rows.length ? rows.map(i => `<tr>
+      <td><strong>${esc(i.issueNo)}</strong></td>
+      <td><div style="font-weight:600;">${esc(i.issueName)}</div><div style="font-size:11px;color:var(--tm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(i.title || '—')}</div></td>
+      <td style="font-size:11.5px;">${esc(i.court || '—')}</td>
+      <td style="font-size:11.5px;">${esc(i.templateId || '—')}</td>
+      <td><span class="badge ejt-status-InReview">InReview</span></td>
+      <td style="text-align:right;"><a href="/Ejt/Approvals/${i.id}" class="btn btn-xs btn-accent">View &amp; Review</a></td>
+    </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">No issues currently pending review.</td></tr>';
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('qApp').addEventListener('keyup', () => { clearTimeout(timer); timer = setTimeout(loadApprovals, 250); });
+    loadApprovals();
+  });
+</script>
+}
