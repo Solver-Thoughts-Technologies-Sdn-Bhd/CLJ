@@ -1,0 +1,109 @@
+@page "/StateLegislation"
+@model IndexModel
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "State Legislation Tagger";
+    ViewData["PageSubtitle"] = "Convert state enactments to XML";
+}
+@section TopbarActions {
+    <a class="btn btn-sm" href="/StateLegislation/Records">State Records</a>
+}
+<div class="card">
+    <div class="card-hdr"><strong>Tag a state PDF</strong></div>
+    <form id="state-form" method="post" enctype="multipart/form-data" class="card-body">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px">
+            <div>
+                <label class="form-label" for="kind">Document type</label>
+                <select id="kind" name="kind" class="form-select">
+                    <option value="STATEENACTMENT">Enactment</option>
+                    <option value="STATEAMENDING">Enactment Enhancement</option>
+                    <option disabled>Constitution (awaiting sample XML)</option>
+                    <option disabled>Subsidiary (coming soon)</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="stateCode">State</label>
+                <select id="stateCode" name="stateCode" class="form-select" required>
+                    <option value="">Select state</option>
+                    @foreach (var s in StateDocument.States) { <option value="@s.Key">@s.Value</option> }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="language">Language</label>
+                <select id="language" name="language" class="form-select">
+                    <option value="ENGLISH">English</option><option value="MALAY">Bahasa Melayu</option>
+                </select>
+            </div>
+        </div>
+        <p class="info-box" id="rules"></p>
+        <label class="form-label" for="pdf">Source PDF (up to 50 MB)</label>
+        <input class="form-input" type="file" id="pdf" name="pdf" accept=".pdf" required />
+        <div style="margin:18px 0;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <button class="btn btn-accent" type="submit">Generate XML</button>
+            @if (Model.CanSave)
+            {
+                <label><input type="checkbox" name="save" value="true" /> Save all generated documents to State Records</label>
+            }
+        </div>
+    </form>
+</div>
+<p id="feedback" role="status" style="white-space:pre-wrap"></p>
+<div id="output"></div>
+<script>
+(() => {
+    const form = document.getElementById('state-form');
+    const feedback = document.getElementById('feedback');
+    const output = document.getElementById('output');
+    function resetPreview() {
+        output.replaceChildren();
+        feedback.textContent = '';
+        document.getElementById('rules').textContent = (form.elements.kind.value === 'STATEAMENDING'
+            ? 'Amending enactments only, such as Enakmen A88.'
+            : 'Principal enactments only, such as Enactment 21.') + ' Schedule tables require manual review.';
+    }
+    form.addEventListener('change', resetPreview);
+    resetPreview();
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const data = new FormData(form);
+        resetPreview();
+        feedback.textContent = 'Processing PDF…';
+        for (const field of form.elements) field.disabled = true;
+        try {
+            const response = await fetch(form.action, {method:'POST', body:data});
+            if (!response.ok) {
+                feedback.textContent = response.status === 400 ? await response.text() : 'Unable to process this request. Check your permissions.';
+                return;
+            }
+            const result = await response.json();
+            feedback.textContent = [result.message, ...result.validationWarnings, ...result.notes].join('\n');
+            for (const doc of result.documents) {
+                const card = document.createElement('section');
+                card.className = 'card';
+                const body = document.createElement('div');
+                body.className = 'card-body';
+                const title = document.createElement('h3');
+                title.textContent = doc.number + ' · ' + doc.title;
+                const button = document.createElement('button');
+                button.className = 'btn btn-accent';
+                button.textContent = 'Download ' + doc.fileName;
+                button.onclick = () => {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(new Blob([doc.xml], {type:'application/xml'}));
+                    link.download = doc.fileName;
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                };
+                const warnings = document.createElement('p');
+                warnings.textContent = doc.warnings.join(' ');
+                const preview = document.createElement('pre');
+                preview.style.cssText = 'max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
+                preview.textContent = doc.xml;
+                body.append(title, button, warnings, preview);
+                card.append(body);
+                output.append(card);
+            }
+        } catch { feedback.textContent = 'Request interrupted. Check State Records before retrying a save.'; }
+        finally { for (const field of form.elements) field.disabled = false; }
+    });
+})();
+</script>

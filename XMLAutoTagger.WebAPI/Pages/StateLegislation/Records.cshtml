@@ -1,0 +1,113 @@
+@page "/StateLegislation/Records"
+@model RecordsModel
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "State Records";
+    ViewData["PageSubtitle"] = "State legislation archive";
+}
+@section TopbarActions {
+    <a class="btn btn-accent btn-sm" href="/StateLegislation">Tag a PDF</a>
+}
+@if (Model.MissingSchema)
+{
+    <p class="warn-box">The state archive is unavailable. Ask your administrator to check State_Legislation_Tables_V1.sql.</p>
+}
+else if (Model.Selected is { } doc)
+{
+    <div class="card">
+        <div class="card-hdr">
+            <a asp-page="./Records">All records</a>
+            <strong>@doc.Name</strong>
+            <div>
+                <a class="btn" asp-page-handler="Download" asp-route-id="@doc.Id">Download XML</a>
+                <a class="btn" asp-page-handler="Download" asp-route-id="@doc.Id" asp-route-pdf="true">Original PDF</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <p>@doc.Source · @doc.Status.Replace('_',' ') · Revision @doc.Revision</p>
+            @if (doc.Warnings.Length > 0) { <p class="warn-box" style="white-space:pre-wrap">@doc.Warnings</p> }
+            <pre style="max-height:52vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere">@doc.Xml</pre>
+            @if (Model.CanEdit)
+            {
+                <form method="post" asp-page-handler="Review" asp-route-id="@doc.Id">
+                    <input type="hidden" name="revision" value="@doc.Revision" />
+                    <label class="form-label" for="title">Document title (also updates XML)</label>
+                    <input class="form-input form-row" id="title" name="title" maxlength="2000" value="@doc.Title" />
+                    <label class="form-label" for="note">Review notes</label>
+                    <textarea class="form-textarea form-row" id="note" name="note" maxlength="4000">@doc.Note</textarea>
+                    <button class="btn btn-accent" name="decision" value="REVIEWED">Mark reviewed</button>
+                    <button class="btn" name="decision" value="NEEDS_REVIEW">Needs review</button>
+                    <button class="btn btn-danger" name="decision" value="DELETE" onclick="return confirm('Remove this document from State Records?')">Delete</button>
+                </form>
+            }
+            else { <p>@doc.Note</p> }
+        </div>
+    </div>
+}
+else
+{
+    <form method="get">
+        <div class="card">
+            <div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px">
+                <div>
+                    <label class="form-label" asp-for="StateCode">State</label>
+                    <select class="form-select" asp-for="StateCode">
+                        <option value="">All states</option>
+                        @foreach (var s in StateDocument.States) { <option value="@s.Key">@s.Value</option> }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Kind">Document type</label>
+                    <select class="form-select" asp-for="Kind">
+                        <option value="">All types</option>
+                        @foreach (var t in StateDocument.Types) { <option value="@t.Key">@t.Value</option> }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Language"></label>
+                    <select class="form-select" asp-for="Language">
+                        <option value="">All languages</option><option value="ENGLISH">English</option><option value="MALAY">Bahasa Melayu</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Status"></label>
+                    <select class="form-select" asp-for="Status">
+                        <option value="">All statuses</option><option value="NEEDS_REVIEW">Needs review</option><option value="REVIEWED">Reviewed</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Year"></label>
+                    <input class="form-input" asp-for="Year" min="1000" max="9999" placeholder="Any year" />
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Search">Title or number</label>
+                    <input class="form-input" asp-for="Search" />
+                </div>
+                <div style="align-self:end">
+                    <button class="btn btn-accent">Search</button>
+                    <a class="btn" asp-page="./Records">Reset</a>
+                </div>
+            </div>
+        </div>
+        <div class="card" style="overflow:auto">
+            <table style="width:100%;text-align:left;border-spacing:14px">
+                <thead><tr><th>Document</th><th>State</th><th>Type</th><th>Year</th><th>Language</th><th>Status</th><th>Added (UTC)</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows.Take(RecordsModel.PageSize))
+                {
+                    <tr>
+                        <td><a asp-page="./Records" asp-route-id="@r.Id">@r.Number · @r.Title</a></td>
+                        <td>@StateDocument.States.GetValueOrDefault(r.Code,r.Code)</td>
+                        <td>@StateDocument.Types.GetValueOrDefault(r.Kind,r.Kind)</td>
+                        <td>@r.Year</td><td>@r.Language</td><td>@r.Status.Replace('_',' ')</td><td>@r.Created.ToString("dd MMM yyyy")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            @if (!Model.Rows.Any()) { <p class="card-body">No state records match these filters.</p> }
+            <div class="card-body">
+                @if (Model.Offset > 0) { <button class="btn" name="Offset" value="@(Model.Offset - RecordsModel.PageSize)">Previous</button> }
+                @if (Model.Rows.Count > RecordsModel.PageSize) { <button class="btn" name="Offset" value="@(Model.Offset + RecordsModel.PageSize)">Next</button> }
+            </div>
+        </div>
+    </form>
+}
