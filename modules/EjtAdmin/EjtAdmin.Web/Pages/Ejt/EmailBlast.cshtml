@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "e-JT Email Blast";
     ViewData["PageHeading"] = "e-JT Email Blast";
-    ViewData["PageSubtitle"] = "Approved issues unlocked for distribution (demo only — emails are not sent yet)";
+    ViewData["PageSubtitle"] = "Send approved issues using the configured email account";
     ViewData["ActivePage"] = "EjtEmailBlast";
 }
 
@@ -33,6 +33,18 @@
   </div>
 </div>
 
+<dialog id="composeDialog" style="max-width:500px;width:90%;border:1px solid var(--bd);border-radius:10px">
+  <form id="composeForm">
+    <h3 id="subject"></h3>
+    <label for="addresses">Recipients (one email address per line, up to 100)</label>
+    <textarea id="addresses" class="form-textarea" required style="min-height:140px"></textarea>
+    <p>Each recipient receives the approved judgment in a separate email.</p>
+    <button type="button" class="btn" onclick="document.getElementById('composeDialog').close()">Cancel</button>
+    <button id="send" class="btn btn-accent">Queue for delivery</button>
+  </form>
+</dialog>
+<div class="card"><div class="card-hdr">Recent deliveries <button class="btn" onclick="loadStatus()">Refresh</button></div>
+<div id="deliveryStatus" class="card-body" style="white-space:pre-wrap"></div></div>
 @section Scripts {
 <script>
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -48,15 +60,47 @@
         <td style="font-size:11.5px;">${esc(dt)}</td>
         <td style="font-size:11.5px;">${esc(i.templateId || 'standard')}</td>
         <td><span class="badge ejt-status-Approved">Approved</span></td>
-        <td style="text-align:right;"><button type="button" class="btn btn-xs btn-accent" onclick="demoBlast('${esc(i.issueNo)}')">Demo Send</button></td>
+        <td style="text-align:right;"><button type="button" class="btn btn-xs btn-accent" onclick="compose(${i.id},this)">Recipients</button></td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">No approved issues yet.</td></tr>';
   }
-  function demoBlast(no) {
-    const el = document.getElementById('blastMsg');
-    el.textContent = `Demo only: Email blast queued for ${no}. (Plug into CommunicationEvents later to send real emails.)`;
-    el.style.display = 'block';
+  const dialog = document.getElementById('composeDialog');
+  const feedback = document.getElementById('blastMsg');
+  let issueId, requestKey;
+  function compose(id, button) {
+    issueId = id;
+    requestKey = crypto.randomUUID?.() ?? 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const n = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+      return (c === 'x' ? n : (n & 3) | 8).toString(16);
+    });
+    document.getElementById('subject').textContent = button.closest('tr').cells[0].querySelector('strong').textContent;
+    document.getElementById('addresses').value = '';
+    dialog.showModal();
   }
+  async function loadStatus() {
+    const r = await fetch('/api/v1/ejt/mail');
+    if (r.ok) document.getElementById('deliveryStatus').textContent = (await r.json()).map(row =>
+      [row.issue, new Date(row.queued).toLocaleString(), row.status, row.count].join(' · ')).join('\n') || 'No deliveries yet.';
+  }
+  document.getElementById('composeForm').onsubmit = async event => {
+    event.preventDefault();
+    const recipients = document.getElementById('addresses').value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+    if (!recipients.length || !confirm('Send ' + document.getElementById('subject').textContent + ' to ' + recipients.length + ' address(es)?')) return;
+    const send = document.getElementById('send');
+    send.disabled = true;
+    try {
+      const r = await fetch('/api/v1/ejt/mail', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({issueId,requestKey,recipients})});
+      if (!r.ok) { alert(r.status === 400 ? await r.text() : 'Unable to queue. Check your access and delivery history.'); return; }
+      const data = await r.json();
+      feedback.textContent = data.queued ? data.queued + ' deliveries queued. Refresh to check status.' : 'This request was already queued.';
+      feedback.style.display = 'block';
+      dialog.close();
+      await loadStatus();
+    } catch { alert('Check delivery history before submitting again.'); }
+    finally { send.disabled = false; }
+  };
   document.addEventListener('DOMContentLoaded', loadApproved);
+  document.addEventListener('DOMContentLoaded', loadStatus);
 </script>
 }

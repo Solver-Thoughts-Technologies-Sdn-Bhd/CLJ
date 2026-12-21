@@ -60,7 +60,10 @@ public class ExtractEjtPdfHandler : IRequestHandler<ExtractEjtPdfCommand, Servic
         result.Data.TemplateId ??= "standard";
 
         // Auto-save extracted draft so preview/PDF download work immediately
-        await _store.SaveContentAsync(cmd.Id, result.Data, cmd.FileName, cmd.PdfBytes);
+        result.Data.SubjectSections = result.SubjectSections.ToArray();
+        result.Data.Warnings = result.Warnings.ToArray();
+        var saved = await _store.SaveContentAsync(cmd.Id, result.Data, cmd.FileName, cmd.PdfBytes);
+        if (!saved.Succeeded) return ServiceResult<ExtractionResult>.Fail(saved.Errors);
         return ServiceResult<ExtractionResult>.Ok(result);
     }
 }

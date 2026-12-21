@@ -108,7 +108,7 @@
         <td style="font-size:11.5px;">${esc(i.templateId || '—')}</td>
         <td style="text-align:right;white-space:nowrap;">
           ${editBtn} ${reviewBtn}
-          <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="delIssue(${i.id})">Del</button>
+          <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="delIssue(${i.id}, ${i.revision})">Del</button>
         </td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--tm);padding:24px;">No issues match your filter.</td></tr>';
@@ -121,9 +121,10 @@
     loadIssues();
   }
 
-  async function delIssue(id) {
-    if (!confirm('Delete this issue from the in-memory store?')) return;
-    await fetch('/api/v1/ejt/issues/' + id, { method: 'DELETE' });
+  async function delIssue(id, revision) {
+    if (!confirm('Remove this issue from e-JT?')) return;
+    const response = await fetch('/api/v1/ejt/issues/' + id, { method: 'DELETE', headers: { 'X-Ejt-Revision': revision } });
+    if (!response.ok) alert((await response.json()).errors.join(' '));
     loadIssues();
   }
 

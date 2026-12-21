@@ -6,6 +6,8 @@ public class EjtIssue
 {
     // Issue metadata
     public int Id { get; set; }
+    public long Revision { get; set; }
+    public bool HasPdf { get; set; }
     public DateTime IssueDate { get; set; }
     public int Year { get; set; }
     public string IssueNo { get; set; } = "";
