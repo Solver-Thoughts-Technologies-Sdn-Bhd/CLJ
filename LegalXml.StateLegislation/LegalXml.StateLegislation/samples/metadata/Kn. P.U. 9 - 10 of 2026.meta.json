@@ -1,0 +1,277 @@
+{
+  "documents": [
+    {
+      "instrumentNumber": "Kn. P.U. 9/2026",
+      "language": "ENGLISH",
+      "documentId": "MY_DE_SBL_2026_009",
+      "rootElement": "MY_DE_SBL_2026_009",
+      "stateApplied": "",
+      "principalActDfn": "",
+      "principalActNo": "ACT 171",
+      "principalActTitle": "LOCAL GOVERNMENT ACT 1976",
+      "websiteList": "CLJPRIME",
+      "type": "BYL",
+      "subject": "LOCAL GOVERNMENT",
+      "category": "CLJCOM",
+      "country": "MALAYSIA",
+      "extractionOverrides": {
+        "listOfAmendments": "<LISTOFAMENDMENTS>\r\n<p align=\"center\"><b>LIST OF AMENDMENTS</b></p>\r\n\r\n<table align=\"center\" width=\"641\" cellpadding=\"0\" cellspacing=\"0\">\r\n<col width=\"160\"/>\r\n<col width=\"305\"/>\r\n<col width=\"176\"/>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Amending law</b></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Short title</b></p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>In force from</b></p> \r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><br/>\r\n</p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\">- NIL -</p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><br/>\r\n</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n<p align=\"center\"><b>List of laws or Parts thereof superseded</b></p>\r\n\r\n<p>The Control and Supervision of Food Establishments (Kota Bharu Municipal Council) By-Laws 1987 [<i>Kn. P.U. 11/1987</i>].</p>\r\n</LISTOFAMENDMENTS>",
+        "schedules": [
+          {
+            "scheduleNumber": 1,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>FIRST SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 4(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">APPLICATION FORM</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_009_1stSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 2,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>SECOND SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[By-laws 7]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LICENCE FORM</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_009_2ndSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 3,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>THIRD SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 4(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LICENCE PROCESSING FEE</p>\r\n\r\n<table align=\"center\" width=\"317\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"34\"/>\r\n\r\n<col width=\"97\"/>\r\n\r\n<col width=\"19\"/>\r\n\r\n<col width=\"127\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(a)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Form</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM5.00; and</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(b)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Business</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM70.00; or</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(c)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Industrial</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\" sdval=\"100\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM100.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 4,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>FOURTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Subparagraph 4(5)(b) and Paragraph 15(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LICENCE FEE</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_009_4thSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 5,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>FIFTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[By-laws 5 and 6]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LIST OF CERTAIN FOOD ESTABLISHMENTS</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_009_5thSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 6,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>SIXTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[By-laws 17]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">REPLACEMENT OF LICENCE FEE</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Replacement\r\nof licence fee</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM5.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 7,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>SEVENTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 21(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FOOD HANDLER CARD FEE</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Food handler card fee</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM30.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 8,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>EIGHTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 73(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">REMOVE AND STORAGE FEE</p>\r\n\r\n<table align=\"center\" width=\"609\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"66\"/>\r\n\r\n<col width=\"245\"/>\r\n\r\n<col width=\"28\"/>\r\n\r\n<col width=\"230\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(a)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nMoves any article or thing</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 until RM700.00 for each item</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(b)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nFees for storage or keeping any article or thing</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 until RM200.00 per day for each article or thing stored</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          }
+        ],
+        "gazetteDateFallback": "21 May 2026",
+        "excludedSectionNumbers": [],
+        "partTitleOverrides": {},
+        "additionalSectionMarkup": [],
+        "definitionExcludePatterns": [],
+        "suppressedParagraphStartPatterns": [
+          "^\\(2\\)\\s+Any person arrested under these By-Laws"
+        ],
+        "additionalParagraphMarkupBySection": {
+          "74.": [
+            "(2) Any person arrested under these By-Laws shall be detained and shall be brought before a Magistrate Court within twenty four hours unless his name and address are sooner ascertained."
+          ]
+        },
+        "plainPartTitleNumbers": [],
+        "preserveSpaceBeforeEmDash": false,
+        "unquotedSubClauseStartPatterns": []
+      }
+    },
+    {
+      "instrumentNumber": "Kn. P.U. 10/2026",
+      "language": "ENGLISH",
+      "documentId": "MY_DE_SBL_2026_010",
+      "rootElement": "MY_DE_SOI_2026_010",
+      "stateApplied": "",
+      "principalActDfn": "",
+      "principalActNo": "ACT 171",
+      "principalActTitle": "LOCAL GOVERNMENT ACT 1976",
+      "websiteList": "CLJPRIME",
+      "type": "BYL",
+      "subject": "LOCAL GOVERNMENT",
+      "category": "CLJCOM",
+      "country": "MALAYSIA",
+      "extractionOverrides": {
+        "listOfAmendments": "<LISTOFAMENDMENTS>\r\n<p align=\"center\"><b>LIST OF AMENDMENTS</b></p>\r\n\r\n<table align=\"center\" width=\"641\" cellpadding=\"0\" cellspacing=\"0\">\r\n<col width=\"160\"/>\r\n<col width=\"305\"/>\r\n<col width=\"176\"/>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Amending law</b></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Short title</b></p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>In force from</b></p> \r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><br/>\r\n</p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\">- NIL -</p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><br/>\r\n</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n<p align=\"center\"><b>List of laws or Parts thereof superseded</b></p>\r\n\r\n<p>The Control and Supervision of Food Establishments (Kota Bharu District Council) By-Laws 1990 [<i>Kel. P.U. 50/1990</i>].</p>\r\n</LISTOFAMENDMENTS>",
+        "schedules": [
+          {
+            "scheduleNumber": 1,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>FIRST SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 4(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">APPLICATION FORM</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_010_1stSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 2,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>SECOND SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[By-laws 7]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LICENCE FORM</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_010_2ndSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 3,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>THIRD SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 4(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LICENCE PROCESSING FEE</p>\r\n\r\n<table align=\"center\" width=\"317\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"34\"/>\r\n\r\n<col width=\"97\"/>\r\n\r\n<col width=\"19\"/>\r\n\r\n<col width=\"127\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(a)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Form</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM5.00; and</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(b)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Business</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM70.00; or</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(c)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Industrial</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\" sdval=\"100\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM100.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 4,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>FOURTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Subparagraph 4(5)(b) and Paragraph 15(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LICENCE FEE</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_010_4thSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 5,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>FIFTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[By-laws 5 and 6]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">LIST OF CERTAIN FOOD ESTABLISHMENTS</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DE_SBL_2026_010_5thSchedule.pdf\">Access the full Schedule by clicking here</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 6,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>SIXTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[By-laws 17]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">REPLACEMENT OF LICENCE FEE</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Replacement\r\nof licence fee</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM5.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 7,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>SEVENTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 21(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FOOD HANDLER CARD FEE</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Food handler card fee</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM30.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 8,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>EIGHTH SCHEDULE</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 73(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">REMOVE AND STORAGE FEE</p>\r\n\r\n<table align=\"center\" width=\"609\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"66\"/>\r\n\r\n<col width=\"245\"/>\r\n\r\n<col width=\"28\"/>\r\n\r\n<col width=\"230\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(a)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nMoves any article or thing</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 until RM700.00 for each item</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(b)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nFees for storage or keeping any article or thing</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 until RM200.00 per day for each article or thing stored</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          }
+        ],
+        "gazetteDateFallback": "21 May 2026",
+        "excludedSectionNumbers": [
+          75,
+          76,
+          77
+        ],
+        "partTitleOverrides": {},
+        "additionalSectionMarkup": [
+          {
+            "afterSectionNumber": 74,
+            "markup": "<SECTION>\n<p><b><SNO>73.</SNO> <ST>Forfeiture if there is no prosecution</ST></b></p>\n\n<p>(1) When there is no prosecution with regard to any things seized under these By-Laws, thing shall be taken and deemed to be forfeited at the expiration of one calendar month from the date it was seizure unless a claim thereto is made before the expiration of such period.</p>\n\n<p>(2) Any person asserting that he is the owner of any things seized under these By-Laws and that the things in not liable to forfeiture may, either personally or by his agent authorized in writing, give notice in writing to the Council that he claims the thing seized.</p>\n\n<p>(3) When the Council receive the notice under paragraph (2), the Council may direct that the thing is to be released to the claimant, subject to proof of the ownership or refer the matter to the Magistrate.</p>\n\n<p>(4) If the Council ordered its release, the claimant seized shall comply with any conditions set by the Council of sanctions and the payment of any fees include the cost of seizure and storage costs as the Sixth Schedule before the claimed item is released.</p>\n\n<p>(5) A Magistrate to whom reference is made under paragraph (3) shall issue a summon requiring&amp;mdash;</p>\n\n<blockquote><p><i>(a)</i> the person claiming that he is the owner of the thing seized; and</p>\n\n<p><i>(b)</i> the person from whom the thing was seized,</p></blockquote>\n\n<p>to appear before him on the day appointed in the summon.</p>\n\n<p>(6) On the day appointed under paragraph (5), and after it has been proven that the summons has been properly served to each of the person mentioned in subparagraphs (5)<i>(a)</i> and (5)<i>(b)</i>, the Magistrate shall proceed to examine the matter, even if any of those person is not present.</p>\n\n<p>(7) If, after the examination conducted under paragraph (6) in respect of a thing, the Magistrate is satisfied that&amp;mdash;</p>\n\n<blockquote><p><i>(a)</i> an offence against any provision of these By-Laws has been committed; and</p>\n\n<p><i>(b)</i> such thing is the subject matter of or has been used in the commission of the offence,</p></blockquote>\n\n<p>the Magistrate shall order the forfeiture of the thing, but if the Magistrate is not so satisfied, he shall order that the thing be released and delivered to the person who in his opinion has a right to such thing.</p>\n</SECTION>\r\n\r\n<SECTION>\n<p><b><SNO>74.</SNO> <ST>No costs or compensations arising from seizure may be obtained</ST></b></p>\n\n<p>No person shall, in any proceedings before any court in respect of any things seized in the exercise or purported exercise of any power conferred under these By-Laws, be entitled to the costs of such proceedings or to any compensations or other relief unless such seizure was made without reasonable cause.</p>\n\n<p>(2) Any person arrested under these By-Laws shall be detained and shall be brought before a Magistrate Court within twenty four hours unless his name and address are sooner ascertained.</p>\n</SECTION>\r\n"
+          }
+        ],
+        "definitionExcludePatterns": [
+          {
+            "instrumentNumber": "Kn. P.U. 10/2026",
+            "language": "ENGLISH",
+            "pattern": "^authorized officer$"
+          }
+        ],
+        "suppressedParagraphStartPatterns": [],
+        "additionalParagraphMarkupBySection": {},
+        "plainPartTitleNumbers": [
+          "PART IV"
+        ],
+        "preserveSpaceBeforeEmDash": false,
+        "unquotedSubClauseStartPatterns": []
+      }
+    },
+    {
+      "instrumentNumber": "Kn. P.U. 9/2026",
+      "language": "MALAYSIAN",
+      "documentId": "MY_DM_SBL_2026_009",
+      "rootElement": "MY_DM_SBL_2026_009",
+      "stateApplied": "",
+      "principalActDfn": "",
+      "principalActNo": "AKTA 171",
+      "principalActTitle": "AKTA KERAJAAN TEMPATAN 1976",
+      "websiteList": "CLJPRIME",
+      "type": "BYL",
+      "subject": "LOCAL GOVERNMENT",
+      "category": "CLJCOM",
+      "country": "MALAYSIA",
+      "extractionOverrides": {
+        "listOfAmendments": "<LISTOFAMENDMENTS>\r\n<p align=\"center\"><b>SENARAI PINDAAN</b></p>\r\n\r\n<table align=\"center\" border=\"0\" cellspacing=\"0\" cellpadding=\"5\" style=\"border-collapse: collapse\" bordercolor=\"#111111\">\r\n<tbody>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Undang-undang yang meminda</b></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Tajuk ringkas</b></p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Berkuat kuasa dari</b></p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\">- TIADA -</p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n</tr>\r\n</tbody>\r\n</table>\r\n\r\n<p align=\"center\"><b>Senarai Undang-Undang atau Bahagiannya yang dimansuhkan</b></p>\r\n\r\n<p>Undang-Undang Kecil Pengawalan dan Penyeliaan Establisymen Makanan (Majlis Perbandaran Kota Bharu) 1987 [<i>Kn. P.U. 11/1987</i>].</p>\r\n</LISTOFAMENDMENTS>",
+        "schedules": [
+          {
+            "scheduleNumber": 1,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL PERTAMA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Perenggan 4(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">BORANG PEMOHONAN</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_009_JadualPertama.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 2,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KEDUA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Undang-undang kecil 7]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">BENTUK LESEN</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_009_JadualKedua.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 3,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KETIGA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Perenggan 4(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI PEMPROSESAN LESEN</p>\r\n\r\n<table align=\"center\" width=\"317\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"34\"/>\r\n\r\n<col width=\"97\"/>\r\n\r\n<col width=\"19\"/>\r\n\r\n<col width=\"127\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(a)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Borang</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM5.00; dan</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(b)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Perniagaan</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM70.00; atau</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(c)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Perindustrian</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\" sdval=\"100\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM100.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 4,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KEEMPAT</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Subperenggan 4(5)(b) and Paragraph 15(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">BAYARAN LESEN</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_009_JadualKeempat.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 5,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KELIMA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Undang-undang kecil 5 dan 6]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">SENARAI ESTABLISYMEN MAKANAN TERTENTU</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_009_JadualKelima.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 6,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KEENAM</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Undang-undang kecil 17]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI PENGGANTIAN LESEN</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Fi penggantian lesen</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM5.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 7,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KETUJUH</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Perenggan 21(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI KAD PENGENDALI MAKANAN</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Fi kad pengendali makanan</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM30.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 8,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KELAPAN</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 73(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI MEMINDAH DAN MENYIMPAN</p>\r\n\r\n<table align=\"center\" width=\"609\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"66\"/>\r\n\r\n<col width=\"245\"/>\r\n\r\n<col width=\"28\"/>\r\n\r\n<col width=\"230\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(a)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nMemindahkan apa-apa barang atau benda</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 hingga RM700.00 bagi setiap barang</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(b)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nBayaran menyetor atau menyimpan apa-apa barang atau benda</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 hingga RM200.00 sehari bagi setiap barang yang disimpan</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          }
+        ],
+        "gazetteDateFallback": "21 Mei 2026",
+        "excludedSectionNumbers": [],
+        "partTitleOverrides": {},
+        "additionalSectionMarkup": [],
+        "definitionExcludePatterns": [],
+        "suppressedParagraphStartPatterns": [],
+        "additionalParagraphMarkupBySection": {},
+        "plainPartTitleNumbers": [],
+        "preserveSpaceBeforeEmDash": true,
+        "unquotedSubClauseStartPatterns": []
+      }
+    },
+    {
+      "instrumentNumber": "Kn. P.U. 10/2026",
+      "language": "MALAYSIAN",
+      "documentId": "MY_DM_SBL_2026_010",
+      "rootElement": "MY_DM_SOI_2026_010",
+      "stateApplied": "",
+      "principalActDfn": "",
+      "principalActNo": "AKTA 171",
+      "principalActTitle": "AKTA KERAJAAN TEMPATAN 1976",
+      "websiteList": "CLJPRIME",
+      "type": "BYL",
+      "subject": "LOCAL GOVERNMENT",
+      "category": "CLJCOM",
+      "country": "MALAYSIA",
+      "extractionOverrides": {
+        "listOfAmendments": "<LISTOFAMENDMENTS>\r\n<p align=\"center\"><b>SENARAI PINDAAN</b></p>\r\n\r\n<table align=\"center\" border=\"0\" cellspacing=\"0\" cellpadding=\"5\" style=\"border-collapse: collapse\" bordercolor=\"#111111\">\r\n<tbody>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Undang-undang yang meminda</b></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Tajuk ringkas</b></p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Berkuat kuasa dari</b></p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\">- TIADA -</p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n</tr>\r\n</tbody>\r\n</table>\r\n\r\n<p align=\"center\"><b>Senarai Undang-Undang atau Bahagiannya yang dimansuhkan</b></p>\r\n\r\n<p>Undang-Undang Kecil Pengawalan dan Penyeliaan Establisymen Makanan (Majlis Daerah Kota Bharu) 1990 [<i>Kel.P.U. 50/1990</i>].</p>\r\n</LISTOFAMENDMENTS>",
+        "schedules": [
+          {
+            "scheduleNumber": 1,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL PERTAMA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Perenggan 4(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">BORANG PEMOHONAN</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_010_JadualPertama.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 2,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KEDUA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Undang-undang kecil 7]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">BENTUK LESEN</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_010_JadualKedua.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 3,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KETIGA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Perenggan 4(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI PEMPROSESAN LESEN</p>\r\n\r\n<table align=\"center\" width=\"317\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"34\"/>\r\n\r\n<col width=\"97\"/>\r\n\r\n<col width=\"19\"/>\r\n\r\n<col width=\"127\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(a)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Borang</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM5.00; dan</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(b)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Perniagaan</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\"><p>RM70.00; atau</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"34\" style=\"border: none; padding: 0cm\"><p><i>(c)</i></p>\r\n</td>\r\n<td width=\"97\" style=\"border: none; padding: 0cm\"><p>Perindustrian</p>\r\n</td>\r\n<td width=\"19\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"127\" style=\"border: none; padding: 0cm\" sdval=\"100\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM100.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 4,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KEEMPAT</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Subperenggan 4(5)(b) and Paragraph 15(1)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">BAYARAN LESEN</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_010_JadualKeempat.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 5,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KELIMA</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Undang-undang kecil 5 dan 6]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">SENARAI ESTABLISYMEN MAKANAN TERTENTU</p>\r\n\r\n<p align=\"center\"><i><a href=\"legislation/MY_DM_SBL_2026_010_JadualKelima.pdf\">Klik pautan ini untuk paparan Jadual lengkap</a></i></p>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 6,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KEENAM</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Undang-undang kecil 17]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI PENGGANTIAN LESEN</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Fi penggantian lesen</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM5.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 7,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KETUJUH</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Perenggan 21(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI KAD PENGENDALI MAKANAN</p>\r\n\r\n<table align=\"center\" width=\"359\" cellpadding=\"0\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"236\"/>\r\n\r\n<col width=\"29\"/>\r\n\r\n<col width=\"94\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"236\" style=\"border: none; padding: 0cm\"><p>Fi kad pengendali makanan</p>\r\n</td>\r\n<td width=\"29\" style=\"border: none; padding: 0cm\"><p>:</p>\r\n</td>\r\n<td width=\"94\" style=\"border: none; padding: 0cm\" sdval=\"5\" sdnum=\"17417;0;[$RM-4409]#,##0.00;[RED]-[$RM-4409]#,##0.00\"><p>\r\nRM30.00</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          },
+          {
+            "scheduleNumber": 8,
+            "markup": "<SCHEDULE>\r\n\r\n<p align=\"center\"><SCHEDULENO><SCHEDULETITLE>JADUAL KELAPAN</SCHEDULETITLE></SCHEDULENO></p>\r\n\r\n<p align=\"center\"><SECTIONREFERENCE>[Paragraph 73(4)]</SECTIONREFERENCE></p>\r\n\r\n<p align=\"center\">FI MEMINDAH DAN MENYIMPAN</p>\r\n\r\n<table align=\"center\" width=\"609\" cellpadding=\"5\" cellspacing=\"0\" style=\"page-break-before: always; page-break-inside: avoid\">\r\n<col width=\"66\"/>\r\n\r\n<col width=\"245\"/>\r\n\r\n<col width=\"28\"/>\r\n\r\n<col width=\"230\"/>\r\n\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(a)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nMemindahkan apa-apa barang atau benda</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 hingga RM700.00 bagi setiap barang</p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"66\" style=\"border: none; padding: 0cm\"><p align=\"center\" style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n<i>(b)</i></p>\r\n</td>\r\n<td width=\"245\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nBayaran menyetor atau menyimpan apa-apa barang atau benda</p>\r\n</td>\r\n<td width=\"28\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\n:</p>\r\n</td>\r\n<td width=\"230\" style=\"border: none; padding: 0cm\"><p style=\"margin-left: 0.3cm; margin-right: 0.3cm; margin-top: 0.06cm\">\r\nRM10.00 hingga RM200.00 sehari bagi setiap barang yang disimpan</p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</SCHEDULE>"
+          }
+        ],
+        "gazetteDateFallback": "21 Mei 2026",
+        "excludedSectionNumbers": [],
+        "partTitleOverrides": {},
+        "additionalSectionMarkup": [],
+        "definitionExcludePatterns": [],
+        "suppressedParagraphStartPatterns": [],
+        "additionalParagraphMarkupBySection": {},
+        "plainPartTitleNumbers": [],
+        "preserveSpaceBeforeEmDash": false,
+        "unquotedSubClauseStartPatterns": [
+          "^\\(5\\)\\s+Apabila pemohonan itu diluluskan, Majlis hendaklah mengeluarkan lesen yang tertakluk kepada"
+        ]
+      }
+    }
+  ]
+}

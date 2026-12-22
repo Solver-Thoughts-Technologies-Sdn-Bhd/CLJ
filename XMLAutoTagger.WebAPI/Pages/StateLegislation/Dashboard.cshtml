@@ -1,0 +1,201 @@
+@page "/StateLegislation/Dashboard"
+@model DashboardModel
+@{
+    ViewData["Title"] = "State Legislation Dashboard";
+    ViewData["PageHeading"] = "State Legislation Dashboard";
+    ViewData["PageSubtitle"] = "Live state enactment, amendment, and subsidiary metrics from PostgreSQL";
+}
+@section TopbarActions {
+    <a class="btn btn-sm" href="/StateLegislation/Records"><i class="ti ti-database"></i> State Records</a>
+    <a class="btn btn-sm btn-accent" href="/StateLegislation"><i class="ti ti-plus"></i> Tag State PDF</a>
+}
+
+<style>
+  .sd-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .sd-kpi-card { text-decoration: none; color: inherit; padding: 16px; transition: border-color .15s, box-shadow .15s; }
+  .sd-kpi-card:hover { border-color: var(--ta, #1d4ed8); box-shadow: 0 4px 12px rgba(15,23,42,.06); }
+  .sd-kpi-lbl { font-size: 11px; color: var(--tm); text-transform: uppercase; font-weight: 700; letter-spacing: .04em; }
+  .sd-kpi-val { font-size: 28px; font-weight: 700; margin: 6px 0; line-height: 1.1; }
+  .sd-kpi-sub { font-size: 11.5px; color: var(--tm); }
+  .sd-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .sd-tbl th {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--tm); padding: 9px 12px; border-bottom: 1px solid var(--bd); text-align: left;
+  }
+  .sd-tbl td {
+    padding: 10px 12px; border-bottom: 0.5px solid var(--bd); vertical-align: middle;
+    word-wrap: break-word; overflow-wrap: anywhere;
+  }
+  .sd-status { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .sd-status-REVIEWED { background: #dcfce7; color: #166534; }
+  .sd-status-NEEDS_REVIEW { background: #fef3c7; color: #92400e; }
+  .sd-type-pill { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--s2); color: var(--tx); margin-left: 5px; }
+  @@media (max-width: 960px) { .sd-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @@media (max-width: 560px) { .sd-kpi-grid { grid-template-columns: 1fr; } }
+</style>
+
+@if (Model.MissingSchema)
+{
+    <div class="card"><div class="card-body">
+        <p style="color:#b45309;margin:0;">The state archive schema is unavailable. Please run <code>State_Install.sql</code>.</p>
+    </div></div>
+}
+else
+{
+    <div class="sd-kpi-grid">
+        <a href="/StateLegislation/Records" class="card sd-kpi-card">
+            <div class="sd-kpi-lbl">Total State Records</div>
+            <div class="sd-kpi-val" style="color:var(--ta);">@Model.TotalRecords</div>
+            <div class="sd-kpi-sub">Active enactments &amp; instruments</div>
+        </a>
+        <a href="/StateLegislation/Records?Status=NEEDS_REVIEW" class="card sd-kpi-card">
+            <div class="sd-kpi-lbl">Needs Review</div>
+            <div class="sd-kpi-val" style="color:#d97706;">@Model.NeedsReview</div>
+            <div class="sd-kpi-sub">Pending QA / editorial check</div>
+        </a>
+        <a href="/StateLegislation/Records?Status=REVIEWED" class="card sd-kpi-card">
+            <div class="sd-kpi-lbl">Reviewed</div>
+            <div class="sd-kpi-val" style="color:#16a34a;">@Model.Reviewed</div>
+            <div class="sd-kpi-sub">Verified and ready</div>
+        </a>
+        <a href="/StateLegislation/Records" class="card sd-kpi-card">
+            <div class="sd-kpi-lbl">Sections Indexed</div>
+            <div class="sd-kpi-val" style="color:#0f766e;">@Model.TotalSections</div>
+            <div class="sd-kpi-sub">@Model.TotalSchedules schedule(s) stored</div>
+        </a>
+    </div>
+
+    <div class="g2" style="gap:16px;margin-bottom:16px;">
+        <div class="card">
+            <div class="card-hdr">
+                <div class="card-title"><i class="ti ti-category"></i> By Document Type</div>
+                <a href="/StateLegislation" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Tag State PDF</a>
+            </div>
+            <div class="card-body">
+                <table class="tbl" style="width:100%;">
+                    <thead><tr><th>Type</th><th style="width:70px;">Count</th><th>Share</th></tr></thead>
+                    <tbody>
+                    @{ var totalK = Math.Max(1, Model.ByKind.Sum(x => x.Count)); }
+                    @if (!Model.ByKind.Any())
+                    {
+                        <tr><td colspan="3" style="text-align:center;color:var(--tm);padding:18px;">No records yet.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model.ByKind)
+                        {
+                            var label = StateDocument.Types.GetValueOrDefault(item.Key, item.Key);
+                            var pct = (item.Count * 100.0 / totalK).ToString("0.0");
+                            <tr>
+                                <td><a href="/StateLegislation/Records?Kind=@item.Key" style="font-weight:600;color:var(--tx);text-decoration:none;">@label</a></td>
+                                <td>@item.Count</td>
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:8px;">
+                                        <div style="flex:1;height:6px;background:var(--s3,#e2e8f0);border-radius:99px;overflow:hidden;">
+                                            <div style="width:@pct%;height:100%;background:var(--ta,#1d4ed8);"></div>
+                                        </div>
+                                        <span style="font-size:11px;color:var(--tm);width:40px;text-align:right;">@pct%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-hdr">
+                <div class="card-title"><i class="ti ti-map-pin"></i> By State</div>
+                <a href="/StateLegislation/Records" class="btn btn-xs">View All</a>
+            </div>
+            <div class="card-body">
+                <table class="tbl" style="width:100%;">
+                    <thead><tr><th>State</th><th style="width:70px;">Count</th><th>Share</th></tr></thead>
+                    <tbody>
+                    @{ var totalS = Math.Max(1, Model.ByState.Sum(x => x.Count)); }
+                    @if (!Model.ByState.Any())
+                    {
+                        <tr><td colspan="3" style="text-align:center;color:var(--tm);padding:18px;">No records yet.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model.ByState)
+                        {
+                            var label = StateDocument.States.GetValueOrDefault(item.Key, item.Key);
+                            var pct = (item.Count * 100.0 / totalS).ToString("0.0");
+                            <tr>
+                                <td><a href="/StateLegislation/Records?StateCode=@item.Key" style="font-weight:600;color:var(--tx);text-decoration:none;">@label</a></td>
+                                <td>@item.Count</td>
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:8px;">
+                                        <div style="flex:1;height:6px;background:var(--s3,#e2e8f0);border-radius:99px;overflow:hidden;">
+                                            <div style="width:@pct%;height:100%;background:#0f766e;"></div>
+                                        </div>
+                                        <span style="font-size:11px;color:var(--tm);width:40px;text-align:right;">@pct%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-hdr">
+            <div class="card-title"><i class="ti ti-activity"></i> Recent State Legislation</div>
+            <a href="/StateLegislation/Records" class="btn btn-xs">Search All Records</a>
+        </div>
+        <div class="card-body" style="padding:0;">
+            <table class="sd-tbl">
+                <thead>
+                    <tr>
+                        <th style="width:32%;">Number &amp; Title</th>
+                        <th style="width:12%;">State</th>
+                        <th style="width:10%;">Lang</th>
+                        <th style="width:7%;">Ver</th>
+                        <th style="width:13%;">Status</th>
+                        <th style="width:11%;">Added</th>
+                        <th style="width:15%;text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Recent.Any())
+                {
+                    <tr><td colspan="7" style="text-align:center;color:var(--tm);padding:24px;">No state legislation records saved yet.</td></tr>
+                }
+                else
+                {
+                    @foreach (var r in Model.Recent)
+                    {
+                        var stName = StateDocument.States.GetValueOrDefault(r.Code, r.Code);
+                        var tpName = StateDocument.Types.GetValueOrDefault(r.Kind, r.Kind);
+                        <tr>
+                            <td>
+                                <div>
+                                    <a href="/StateLegislation/Records?id=@r.Id" style="font-weight:700;color:var(--ta);text-decoration:none;">@r.Number</a>
+                                    <span class="sd-type-pill">@tpName</span>
+                                </div>
+                                <div style="font-size:11px;color:var(--tm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@r.Title">@r.Title</div>
+                            </td>
+                            <td style="font-size:12px;">@stName</td>
+                            <td style="font-size:11px;font-weight:600;">@r.Language</td>
+                            <td style="font-size:11.5px;color:var(--tm);">v@(r.Revision)</td>
+                            <td><span class="sd-status sd-status-@r.Status">@r.Status.Replace('_', ' ')</span></td>
+                            <td style="font-size:11.5px;white-space:nowrap;">@r.Created.ToString("dd MMM yyyy")</td>
+                            <td style="text-align:right;white-space:nowrap;">
+                                <a href="/StateLegislation/Records?id=@r.Id" class="btn btn-xs btn-accent">Forms</a>
+                                <a href="/StateLegislation/Records?handler=Download&amp;id=@r.Id" class="btn btn-xs">XML</a>
+                            </td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

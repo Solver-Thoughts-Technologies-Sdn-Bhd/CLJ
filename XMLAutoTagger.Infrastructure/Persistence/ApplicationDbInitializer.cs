@@ -201,6 +201,9 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "legislation_records", Name = "Principal Act Records", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-database", Route = "/Legislation/Records", Sort = (short)40, Parent = (string?)null },
                 new { Code = "subsidiary_records", Name = "Subsidiary (PU(A)/PU(B))", Group = "Legislation", GroupOrder = (short)30, Icon = "ti-files", Route = "/Subsidiary/Records", Sort = (short)45, Parent = (string?)null },
 
+                // State Legislation (32)
+                new { Code = "state_dashboard", Name = "State Dashboard", Group = "State Legislation", GroupOrder = (short)32, Icon = "ti-layout-dashboard", Route = "/StateLegislation/Dashboard", Sort = (short)5, Parent = (string?)null },
+
                 // e-JT Admin (35) - Plug-and-play module
                 new { Code = "ejt_dashboard", Name = "e-JT Dashboard", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-layout-dashboard", Route = "/Ejt/Dashboard", Sort = (short)10, Parent = (string?)null },
                 new { Code = "ejt_issues", Name = "e-JT Issues", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-books", Route = "/Ejt/Issues", Sort = (short)20, Parent = (string?)null },

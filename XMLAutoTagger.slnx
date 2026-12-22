@@ -11,5 +11,10 @@
     <Project Path="modules/EjtAdmin/EjtAdmin.Infrastructure/EjtAdmin.Infrastructure.csproj" />
     <Project Path="modules/EjtAdmin/EjtAdmin.Web/EjtAdmin.Web.csproj" />
   </Folder>
+  <Folder Name="/modules/StateLegislation/">
+    <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Contracts/LegalXml.Contracts.csproj" />
+    <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Parsers/LegalXml.Parsers.csproj" />
+    <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Infrastructure/LegalXml.Infrastructure.csproj" />
+  </Folder>
   <Project Path="XMLAutoTagger.Tests/XMLAutoTagger.Tests.csproj" />
 </Solution>

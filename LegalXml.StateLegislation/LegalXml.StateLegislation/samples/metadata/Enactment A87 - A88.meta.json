@@ -1,0 +1,18 @@
+{
+  "variants": [
+    {
+      "language": "ENGLISH",
+      "documentId": "MY_BE_SOB_2025_A88",
+      "stateApplied": "B",
+      "principalActDfn": "MY_BE_SOA_2010_0007",
+      "principalActNo": "ENACTMENT 7",
+      "principalActTitle": "CIVIL LIST ENACTMENT 1959 (REVISED 2010)",
+      "instrumentNumber": "Enactment A88"
+    },
+    {
+      "language": "MALAYSIAN",
+      "documentId": "MY_BM_SOB_2025_A88",
+      "instrumentNumber": "Enakmen A88"
+    }
+  ]
+}

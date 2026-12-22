@@ -1,0 +1,32 @@
+{
+  "sampleSize": 6000,
+  "malaysianMarkers": [
+    "Warta Kerajaan",
+    "UNDANG-UNDANG NEGERI",
+    "Enakmen",
+    "DITERBITKAN DENGAN KUASA",
+    "Tarikh Perkenan Diraja",
+    "Tarikh penyiaran",
+    "DIPERBUAT",
+    "bahagian",
+    "jadUal",
+    "Undang-Undang Kecil",
+    "Peruntukan Diraja",
+    "kuat kuasa",
+    "seperti yang berikut",
+    "maka dengan ini"
+  ],
+  "englishMarkers": [
+    "LAWS OF THE STATE",
+    "GOVERNMENT OF SELANGOR GAZETTE",
+    "Enactment",
+    "Date of Royal Assent",
+    "Date of publication",
+    "ENACTED",
+    "Part",
+    "SCHEDULE",
+    "By-Laws",
+    "In exercise of the powers",
+    "comes into operation"
+  ]
+}

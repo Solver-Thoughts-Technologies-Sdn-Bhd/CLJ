@@ -2,108 +2,497 @@
 @model IndexModel
 @{
     ViewData["Title"] = ViewData["PageHeading"] = "State Legislation Tagger";
-    ViewData["PageSubtitle"] = "Convert state enactments to XML";
+    ViewData["PageSubtitle"] = "Select document type, state & language, validate against parser rules, and generate SOA / SOB / SBL XML";
 }
 @section TopbarActions {
-    <a class="btn btn-sm" href="/StateLegislation/Records">State Records</a>
+    <a class="btn btn-sm" href="/StateLegislation/Records"><i class="ti ti-database"></i> State Records</a>
 }
-<div class="card">
-    <div class="card-hdr"><strong>Tag a state PDF</strong></div>
-    <form id="state-form" method="post" enctype="multipart/form-data" class="card-body">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px">
-            <div>
-                <label class="form-label" for="kind">Document type</label>
-                <select id="kind" name="kind" class="form-select">
-                    <option value="STATEENACTMENT">Enactment</option>
-                    <option value="STATEAMENDING">Enactment Enhancement</option>
-                    <option disabled>Constitution (awaiting sample XML)</option>
-                    <option disabled>Subsidiary (coming soon)</option>
-                </select>
-            </div>
-            <div>
-                <label class="form-label" for="stateCode">State</label>
-                <select id="stateCode" name="stateCode" class="form-select" required>
-                    <option value="">Select state</option>
-                    @foreach (var s in StateDocument.States) { <option value="@s.Key">@s.Value</option> }
-                </select>
-            </div>
-            <div>
-                <label class="form-label" for="language">Language</label>
-                <select id="language" name="language" class="form-select">
-                    <option value="ENGLISH">English</option><option value="MALAY">Bahasa Melayu</option>
-                </select>
-            </div>
-        </div>
-        <p class="info-box" id="rules"></p>
-        <label class="form-label" for="pdf">Source PDF (up to 50 MB)</label>
-        <input class="form-input" type="file" id="pdf" name="pdf" accept=".pdf" required />
-        <div style="margin:18px 0;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-            <button class="btn btn-accent" type="submit">Generate XML</button>
-            @if (Model.CanSave)
-            {
-                <label><input type="checkbox" name="save" value="true" /> Save all generated documents to State Records</label>
-            }
-        </div>
-    </form>
+
+<style>
+  .sc-card {
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .sc-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .sc-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--tm);
+    margin-bottom: 6px;
+  }
+  .sc-rules {
+    margin: 10px 0 16px;
+    font-size: 11.5px;
+    color: var(--ts);
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 9px 12px;
+  }
+  .sc-drop {
+    border: 2px dashed var(--bds);
+    border-radius: 8px;
+    padding: 28px 18px;
+    text-align: center;
+    cursor: pointer;
+    background: var(--s2);
+    transition: all .15s;
+    position: relative;
+    margin-bottom: 14px;
+  }
+  .sc-drop:hover, .sc-drop.dragover { border-color: var(--ta); background: var(--bga); }
+  .sc-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .sc-file-bar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--s2);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    margin-bottom: 14px;
+  }
+  .sc-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .sc-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-radius: 8px 8px 0 0;
+    border-bottom: none;
+  }
+  .sc-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--bd); background: var(--sf); padding: 0 12px; }
+  .sc-tab {
+    padding: 9px 16px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ts);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sc-tab.active { color: var(--ta); border-bottom-color: var(--ta); }
+  .sc-pane {
+    display: none;
+    background: var(--sf);
+    border: 0.5px solid var(--bd);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    padding: 18px;
+  }
+  .sc-pane.active { display: block; }
+  .sc-xml-area {
+    width: 100%;
+    height: 540px;
+    background: #181818;
+    color: #e6e6e6;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 14px;
+    border: none;
+    border-radius: 6px;
+    resize: vertical;
+  }
+  .sc-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    height: 680px;
+  }
+  .sc-split-box {
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .sc-split-hdr {
+    padding: 8px 12px;
+    background: var(--s2);
+    border-bottom: 1px solid var(--bd);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .gt-html-paper {
+    background: #fff;
+    color: #111;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 32px 40px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 13.5px;
+    line-height: 1.65;
+  }
+  .gt-html-paper h2 { font-size: 17px; margin: 0 0 8px; color: #0f172a; }
+  .gt-html-paper h3 { font-size: 14px; margin: 16px 0 6px; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  .gt-html-paper p { margin: 0 0 8px; }
+  .gt-html-paper table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12px; }
+  .gt-html-paper th, .gt-html-paper td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
+  .sc-banner { display:none; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 12.5px; white-space: pre-wrap; }
+  @@media (max-width: 960px) { .sc-split { grid-template-columns: 1fr; height: auto; } }
+</style>
+
+<div class="sc-card">
+  <form id="state-form" method="post" enctype="multipart/form-data">
+    <div class="sc-grid-3">
+      <div>
+        <label class="sc-lbl" for="kind">DOCUMENT TYPE</label>
+        <select id="kind" name="kind" class="inp">
+          <option value="STATEENACTMENT">Enactment (STATE.1 / SOA)</option>
+          <option value="STATEAMENDING">Amending Enactment (STATE.2 / SOB)</option>
+          <option value="STATESUBSIDIARY">Subsidiary / By-Laws (STATE.4 / SBL)</option>
+          <option disabled>Constitution (awaiting sample XML)</option>
+        </select>
+      </div>
+      <div>
+        <label class="sc-lbl" for="stateCode">STATE</label>
+        <select id="stateCode" name="stateCode" class="inp" required>
+          <option value="">Select state...</option>
+          @foreach (var s in StateDocument.States) { <option value="@s.Key">@s.Value</option> }
+        </select>
+      </div>
+      <div>
+        <label class="sc-lbl" for="language">LANGUAGE TO EXTRACT</label>
+        <select id="language" name="language" class="inp">
+          <option value="AUTO">Auto-Detect</option>
+          <option value="ENGLISH">English</option>
+          <option value="MALAY">Malay (Bahasa Malaysia)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sc-rules" id="rulesBox"></div>
+
+    <div style="margin-bottom:14px;">
+      <label class="sc-lbl" for="metadata">METADATA JSON SIDECAR (OPTIONAL — auto-loads for bundled samples)</label>
+      <input class="inp" type="file" id="metadata" name="metadata" accept=".json" style="max-width:420px;" />
+    </div>
+
+    <label class="sc-lbl">STEP 3: UPLOAD PDF (MAX 50 MB)</label>
+    <div id="dropZone" class="sc-drop">
+      <input type="file" id="pdf" name="pdf" accept=".pdf" required />
+      <i class="ti ti-cloud-upload" style="font-size:32px;color:var(--ta);"></i>
+      <div style="font-weight:600;margin-top:6px;">Click to browse or drag &amp; drop State Legislation PDF here</div>
+      <div style="font-size:11.5px;color:var(--tm);margin-top:3px;">Supports State Enactments (SOA), Amending Enactments (SOB), and Subsidiary / By-Laws (SBL) (.pdf)</div>
+    </div>
+
+    <div id="fileBar" class="sc-file-bar">
+      <i class="ti ti-file-type-pdf" style="font-size:20px;color:#dc2626;"></i>
+      <div style="flex:1;min-width:0;">
+        <div id="fileName" style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+        <div id="fileSize" style="font-size:11px;color:var(--tm);"></div>
+      </div>
+      <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="clearFile()"><i class="ti ti-trash"></i> Remove</button>
+    </div>
+
+    <div class="sc-actions">
+      <button type="button" id="btnPreview" class="btn btn-sm btn-accent" onclick="runConvert(false)">
+        <i class="ti ti-eye"></i> Validate, Convert &amp; Preview
+      </button>
+      @if (Model.CanSave)
+      {
+        <button type="button" id="btnSave" class="btn btn-sm" style="background:#0f172a;color:#fff;border-color:#0f172a;" onclick="runConvert(true)">
+          <i class="ti ti-device-floppy"></i> Convert &amp; Save
+        </button>
+      }
+      <button type="button" id="btnDownloadTop" class="btn btn-sm" onclick="downloadCurrentXml()" disabled>
+        <i class="ti ti-download"></i> Download XML
+      </button>
+      <span id="spinText" style="font-size:12px;color:var(--tm);display:none;"><i class="ti ti-loader-2"></i> Processing PDF…</span>
+    </div>
+  </form>
 </div>
-<p id="feedback" role="status" style="white-space:pre-wrap"></p>
-<div id="output"></div>
+
+<div id="statusBanner" class="sc-banner"></div>
+<div id="warnBanner" class="sc-banner" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;"></div>
+
+<div id="resultsWrap" style="display:none;">
+  <div class="sc-status-bar">
+    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;">
+      <span><strong>TYPE:</strong> <span id="resType" class="badge badge-info">SOA</span></span>
+      <span><strong>PARSER:</strong> <span id="resParser" style="color:var(--ts);">—</span></span>
+      <span><strong>INSTRUMENTS:</strong> <span id="resCount">0</span></span>
+      <span><strong>ELAPSED:</strong> <span id="resElapsed">0.0s</span></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select id="docSelect" class="inp" style="max-width:300px;font-size:12px;" onchange="selectDoc()"></select>
+      <button type="button" class="btn btn-xs btn-accent" onclick="downloadCurrentXml()"><i class="ti ti-download"></i> Download XML</button>
+    </div>
+  </div>
+
+  <div class="sc-tabs">
+    <div class="sc-tab active" data-tab="xml" onclick="switchTab('xml')"><i class="ti ti-code"></i> XML View</div>
+    <div class="sc-tab" data-tab="html" onclick="switchTab('html')"><i class="ti ti-file-text"></i> HTML View</div>
+    <div class="sc-tab" data-tab="split" onclick="switchTab('split')"><i class="ti ti-layout-columns"></i> PDF vs XML View</div>
+  </div>
+
+  <div id="pane-xml" class="sc-pane active">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+      <button type="button" class="btn btn-xs" onclick="copyXml()"><i class="ti ti-copy"></i> Copy XML</button>
+    </div>
+    <textarea id="xmlArea" class="sc-xml-area" readonly></textarea>
+  </div>
+
+  <div id="pane-html" class="sc-pane">
+    <div id="htmlPaper" class="gt-html-paper"></div>
+  </div>
+
+  <div id="pane-split" class="sc-pane">
+    <div class="sc-split">
+      <div class="sc-split-box">
+        <div class="sc-split-hdr">
+          <span>Original PDF</span>
+          <span id="pdfHdrName" style="font-weight:400;color:var(--tm);font-size:11px;"></span>
+        </div>
+        <iframe id="pdfFrame" style="flex:1;width:100%;border:none;background:#f1f5f9;"></iframe>
+      </div>
+      <div class="sc-split-box">
+        <div class="sc-split-hdr">
+          <span>Generated Output</span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" id="splitBtnXml" class="btn btn-xs btn-accent" onclick="setSplitMode('xml')">XML</button>
+            <button type="button" id="splitBtnHtml" class="btn btn-xs" onclick="setSplitMode('html')">HTML</button>
+          </div>
+        </div>
+        <textarea id="splitXmlArea" class="sc-xml-area" style="flex:1;height:100%;border-radius:0;" readonly></textarea>
+        <div id="splitHtmlArea" style="display:none;flex:1;overflow:auto;padding:16px;background:#f8fafc;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (() => {
-    const form = document.getElementById('state-form');
-    const feedback = document.getElementById('feedback');
-    const output = document.getElementById('output');
-    function resetPreview() {
-        output.replaceChildren();
-        feedback.textContent = '';
-        document.getElementById('rules').textContent = (form.elements.kind.value === 'STATEAMENDING'
-            ? 'Amending enactments only, such as Enakmen A88.'
-            : 'Principal enactments only, such as Enactment 21.') + ' Schedule tables require manual review.';
+  const form = document.getElementById('state-form');
+  const dropZone = document.getElementById('dropZone');
+  const pdfInput = document.getElementById('pdf');
+  let docs = [];
+  let pdfBlobUrl = null;
+  let currentDoc = null;
+
+  function updateRules() {
+    const v = form.elements.kind.value;
+    document.getElementById('rulesBox').textContent =
+      v === 'STATEAMENDING'
+        ? 'Amending State Enactment (SOB). Uses LegalXml golden parser first (e.g. Enactment A87 - A88.pdf), with automatic fallback to shared EnactmentParser for other states (e.g. MY_KE_SOB_2026_A67.pdf, MY_NE_SOB_2025_A44.pdf).'
+        : v === 'STATESUBSIDIARY'
+        ? 'State Subsidiary / By-Laws (SBL). Uses LegalXml golden parser with ScheduleTableExtractor (e.g. Kn. P.U. 9 - 10 of 2026.pdf).'
+        : 'Principal State Enactment (SOA). Uses LegalXml golden parser first (e.g. Sel. Enactment 23.pdf), with automatic fallback to shared EnactmentParser for other states (e.g. MY_AE_SOA_2026_021.pdf).';
+  }
+  form.elements.kind.addEventListener('change', updateRules);
+  updateRules();
+
+  ['dragenter','dragover'].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
+  dropZone.addEventListener('drop', e => {
+    if (e.dataTransfer.files.length) {
+      pdfInput.files = e.dataTransfer.files;
+      showFile(pdfInput.files[0]);
     }
-    form.addEventListener('change', resetPreview);
-    resetPreview();
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
-        const data = new FormData(form);
-        resetPreview();
-        feedback.textContent = 'Processing PDF…';
-        for (const field of form.elements) field.disabled = true;
-        try {
-            const response = await fetch(form.action, {method:'POST', body:data});
-            if (!response.ok) {
-                feedback.textContent = response.status === 400 ? await response.text() : 'Unable to process this request. Check your permissions.';
-                return;
-            }
-            const result = await response.json();
-            feedback.textContent = [result.message, ...result.validationWarnings, ...result.notes].join('\n');
-            for (const doc of result.documents) {
-                const card = document.createElement('section');
-                card.className = 'card';
-                const body = document.createElement('div');
-                body.className = 'card-body';
-                const title = document.createElement('h3');
-                title.textContent = doc.number + ' · ' + doc.title;
-                const button = document.createElement('button');
-                button.className = 'btn btn-accent';
-                button.textContent = 'Download ' + doc.fileName;
-                button.onclick = () => {
-                    const link = document.createElement('a');
-                    link.href = URL.createObjectURL(new Blob([doc.xml], {type:'application/xml'}));
-                    link.download = doc.fileName;
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-                };
-                const warnings = document.createElement('p');
-                warnings.textContent = doc.warnings.join(' ');
-                const preview = document.createElement('pre');
-                preview.style.cssText = 'max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
-                preview.textContent = doc.xml;
-                body.append(title, button, warnings, preview);
-                card.append(body);
-                output.append(card);
-            }
-        } catch { feedback.textContent = 'Request interrupted. Check State Records before retrying a save.'; }
-        finally { for (const field of form.elements) field.disabled = false; }
-    });
+  });
+  pdfInput.addEventListener('change', () => {
+    if (pdfInput.files.length) showFile(pdfInput.files[0]);
+  });
+
+  function showFile(file) {
+    if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl);
+    pdfBlobUrl = URL.createObjectURL(file);
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('fileSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('pdfHdrName').textContent = file.name;
+    document.getElementById('pdfFrame').src = pdfBlobUrl;
+    dropZone.style.display = 'none';
+    document.getElementById('fileBar').style.display = 'flex';
+  }
+
+  window.clearFile = () => {
+    pdfInput.value = '';
+    if (pdfBlobUrl) { URL.revokeObjectURL(pdfBlobUrl); pdfBlobUrl = null; }
+    document.getElementById('pdfFrame').src = '';
+    dropZone.style.display = 'block';
+    document.getElementById('fileBar').style.display = 'none';
+    document.getElementById('resultsWrap').style.display = 'none';
+    const dlTop = document.getElementById('btnDownloadTop');
+    if (dlTop) dlTop.disabled = true;
+    docs = [];
+    currentDoc = null;
+  };
+
+  function showBanner(id, text, bg, border, color) {
+    const el = document.getElementById(id);
+    if (!text) { el.style.display = 'none'; return; }
+    el.textContent = text;
+    el.style.display = 'block';
+    if (bg) el.style.background = bg;
+    if (border) el.style.border = border;
+    if (color) el.style.color = color;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function xmlToHtmlPaper(xmlStr) {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlStr, 'application/xml');
+      const err = doc.querySelector('parsererror');
+      if (err) return '<pre>' + esc(xmlStr) + '</pre>';
+      const leg = doc.querySelector('LEGISLATION') || doc.documentElement;
+      const parts = [];
+      const title = leg.querySelector('TITLE')?.textContent?.trim() || doc.documentElement.tagName;
+      const lang = leg.querySelector('LANGUAGE')?.textContent?.trim() || '';
+      const num = leg.querySelector('ACTNO, ENACTMENTNO, PUNO')?.textContent?.trim() || '';
+      parts.push(`<h2>${esc(title)}</h2>`);
+      if (lang || num) parts.push(`<div style="font-size:12px;color:#64748b;margin-bottom:12px;">${esc([num, lang].filter(Boolean).join(' • '))}</div>`);
+      const pre = leg.querySelector('PREAMBLE');
+      if (pre) parts.push(`<h3>Preamble</h3><p>${esc(pre.textContent.trim())}</p>`);
+      const sections = leg.querySelectorAll('SECTION');
+      if (sections.length) {
+        parts.push(`<h3>Sections (${sections.length})</h3>`);
+        sections.forEach(s => {
+          const sno = s.querySelector('SNO')?.textContent?.trim() || '';
+          const st = s.querySelector('ST')?.textContent?.trim() || '';
+          parts.push(`<div style="margin-bottom:12px;"><strong>${esc(sno)} ${esc(st)}</strong><div style="margin-top:3px;">${esc(s.textContent.replace(sno,'').replace(st,'').trim())}</div></div>`);
+        });
+      }
+      const schedules = leg.querySelectorAll('SCHEDULE');
+      if (schedules.length) {
+        parts.push(`<h3>Schedules (${schedules.length})</h3>`);
+        schedules.forEach((sch, idx) => {
+          parts.push(`<div style="margin-bottom:12px;background:#f8fafc;padding:10px 12px;border:1px solid #e2e8f0;border-radius:6px;"><strong>Schedule ${idx+1}</strong><div style="font-size:12px;margin-top:4px;white-space:pre-wrap;">${esc(sch.textContent.trim().substring(0, 4000))}</div></div>`);
+        });
+      }
+      return parts.join('');
+    } catch {
+      return '<pre>' + esc(xmlStr) + '</pre>';
+    }
+  }
+
+  window.switchTab = name => {
+    document.querySelectorAll('.sc-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.sc-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+  };
+
+  window.setSplitMode = mode => {
+    document.getElementById('splitXmlArea').style.display = mode === 'xml' ? 'block' : 'none';
+    document.getElementById('splitHtmlArea').style.display = mode === 'html' ? 'block' : 'none';
+    document.getElementById('splitBtnXml').className = mode === 'xml' ? 'btn btn-xs btn-accent' : 'btn btn-xs';
+    document.getElementById('splitBtnHtml').className = mode === 'html' ? 'btn btn-xs btn-accent' : 'btn btn-xs';
+  };
+
+  window.selectDoc = () => {
+    const idx = parseInt(document.getElementById('docSelect').value, 10) || 0;
+    currentDoc = docs[idx] || null;
+    if (!currentDoc) return;
+    document.getElementById('xmlArea').value = currentDoc.xml;
+    document.getElementById('splitXmlArea').value = currentDoc.xml;
+    const html = xmlToHtmlPaper(currentDoc.xml);
+    document.getElementById('htmlPaper').innerHTML = html;
+    document.getElementById('splitHtmlArea').innerHTML = `<div class="gt-html-paper" style="padding:20px 24px;">${html}</div>`;
+  };
+
+  window.downloadCurrentXml = () => {
+    if (!currentDoc) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([currentDoc.xml], { type: 'application/xml' }));
+    a.download = currentDoc.fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+  };
+
+  window.copyXml = async () => {
+    if (!currentDoc) return;
+    await navigator.clipboard.writeText(currentDoc.xml);
+    showBanner('statusBanner', `Copied ${currentDoc.fileName} to clipboard.`, '#f0fdf4', '1px solid #bbf7d0', '#166534');
+  };
+
+  window.runConvert = async save => {
+    if (!pdfInput.files.length) {
+      showBanner('statusBanner', 'Please choose a PDF file first.', '#fef2f2', '1px solid #fecaca', '#991b1b');
+      return;
+    }
+    if (!form.elements.stateCode.value) {
+      showBanner('statusBanner', 'Please select the issuing State.', '#fef2f2', '1px solid #fecaca', '#991b1b');
+      return;
+    }
+    showBanner('statusBanner', '', '', '', '');
+    showBanner('warnBanner', '', '', '', '');
+    document.getElementById('spinText').style.display = 'inline';
+    document.getElementById('btnPreview').disabled = true;
+    const saveBtn = document.getElementById('btnSave');
+    if (saveBtn) saveBtn.disabled = true;
+
+    const fd = new FormData(form);
+    if (save) fd.set('save', 'true'); else fd.delete('save');
+
+    const t0 = performance.now();
+    try {
+      const resp = await fetch(form.action, { method: 'POST', body: fd });
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(2) + 's';
+      if (!resp.ok) {
+        const err = resp.status === 400 ? await resp.text() : 'Unable to process this request. Check your permissions.';
+        showBanner('statusBanner', err, '#fef2f2', '1px solid #fecaca', '#991b1b');
+        document.getElementById('resultsWrap').style.display = 'none';
+        return;
+      }
+      const data = await resp.json();
+      docs = data.documents || [];
+      showBanner('statusBanner', data.message, save ? '#f0fdf4' : '#eff6ff', save ? '1px solid #bbf7d0' : '1px solid #bfdbfe', save ? '#166534' : '#1e40af');
+      const warnLines = [...(data.validationWarnings || []), ...(data.notes || [])].filter(Boolean);
+      showBanner('warnBanner', warnLines.join('\n'));
+
+      const k = form.elements.kind.value;
+      document.getElementById('resType').textContent = k === 'STATEAMENDING' ? 'SOB' : (k === 'STATESUBSIDIARY' ? 'SBL' : 'SOA');
+      document.getElementById('resParser').textContent = data.parserUsed || 'LegalXml';
+      document.getElementById('resCount').textContent = docs.length;
+      document.getElementById('resElapsed').textContent = elapsed;
+
+      const sel = document.getElementById('docSelect');
+      sel.innerHTML = '';
+      docs.forEach((d, i) => sel.add(new Option(`${d.fileName} (${d.language})`, String(i))));
+      document.getElementById('resultsWrap').style.display = 'block';
+      selectDoc();
+      switchTab('split');
+      const dlTop = document.getElementById('btnDownloadTop');
+      if (dlTop) dlTop.disabled = !currentDoc;
+    } catch {
+      showBanner('statusBanner', 'Request interrupted. Check State Records before retrying a save.', '#fef2f2', '1px solid #fecaca', '#991b1b');
+    } finally {
+      document.getElementById('spinText').style.display = 'none';
+      document.getElementById('btnPreview').disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  };
 })();
 </script>

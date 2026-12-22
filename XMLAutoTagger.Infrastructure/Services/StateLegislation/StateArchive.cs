@@ -40,6 +40,33 @@ public static class StateArchive
                     VALUES ({id},{Field("PRINCIPALACTNO")},{Field("PRINCIPALACTTITLE")},{Field("PRINCIPALACTDFN")})
                     """, ct);
 
+            if (item.Kind == "STATESUBSIDIARY")
+                await db.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO state.subsidiary(legislation_id,parent_reference)
+                    VALUES ({id},{Field("PRINCIPALACTDFN")})
+                    ON CONFLICT (legislation_id) DO NOTHING
+                    """, ct);
+
+            // Persist schedules & schedule tables when present
+            var scheduleNodes = leg.Elements("SCHEDULE").ToList();
+            for (var si = 0; si < scheduleNodes.Count; si++)
+            {
+                var sch = scheduleNodes[si];
+                var schOrd = si + 1;
+                await db.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO state.schedules(legislation_id,ordinal,content)
+                    VALUES ({id},{schOrd},{sch.ToString()})
+                    """, ct);
+                var tableNodes = sch.Descendants("table").Concat(sch.Descendants("TABLE")).ToList();
+                for (var ti = 0; ti < tableNodes.Count; ti++)
+                {
+                    await db.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO state.schedule_tables(legislation_id,schedule_ordinal,ordinal,content)
+                        VALUES ({id},{schOrd},{ti + 1},{tableNodes[ti].ToString()})
+                        """, ct);
+                }
+            }
+
             // Expand whole sets at once instead of issuing one command per paragraph.
             var sections = leg.Elements("SECTION").Select((section, index) => new
             {

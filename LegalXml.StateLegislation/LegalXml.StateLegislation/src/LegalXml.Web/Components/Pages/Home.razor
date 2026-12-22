@@ -1,0 +1,649 @@
+@page "/"
+@rendermode InteractiveServer
+@using System.IO.Compression
+@using System.Text
+@using System.Text.Json
+@using LegalXml.Contracts
+@using LegalXml.Web.Services
+@inject ExtractionRunner Runner
+@inject IJSRuntime JS
+
+<PageTitle>LegalXML · Article &amp; OCR Extractor</PageTitle>
+
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="LegalXML home">
+            <span class="brand-mark">LX</span>
+            <span class="brand-copy"><strong>LegalXML</strong><small>Publishing system</small></span>
+        </a>
+
+        <div class="sidebar-scroll">
+            <div class="nav-caption">MAIN</div>
+            <button class="nav-link active" type="button">
+                <span class="nav-icon">▤</span><span>Article &amp; OCR Extractor</span>
+            </button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">▦</span><span>Dashboard</span></button>
+            <button class="nav-link muted" type="button" disabled title="Not included in this local build"><span class="nav-icon">⇧</span><span>Intake queue</span></button>
+            <button class="nav-link muted" type="button" disabled title="Not included in this local build"><span class="nav-icon">◇</span><span>Tag review</span></button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">⬡</span><span>QC results</span></button>
+            <button class="nav-link muted" type="button" disabled title="Not included in this local build"><span class="nav-icon">◎</span><span>Publication</span></button>
+
+            <div class="nav-caption section-caption">LEGAL</div>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">▥</span><span>Legal Dashboard</span></button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">⌕</span><span>Case Search</span></button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">⚖</span><span>Browse by Judge</span></button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">▣</span><span>My Calendar</span></button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">▤</span><span>Legal PDF Converter</span></button>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">▣</span><span>Legislation</span></button>
+
+            <div class="nav-caption section-caption">ADMIN</div>
+            <button class="nav-link muted" type="button" disabled><span class="nav-icon">⚙</span><span>Tagging rules</span></button>
+        </div>
+
+        <div class="sidebar-user">
+            <span class="avatar avatar-small">LX</span>
+            <span class="profile-copy"><strong>Local workspace</strong><small>Administrator</small></span>
+            <span class="profile-state" title="Ready"></span>
+        </div>
+    </aside>
+
+    <div class="workspace">
+        <header class="topbar">
+            <div class="topbar-title">
+                <strong>Article &amp; OCR Extractor</strong>
+                <span>Upload legal PDFs to extract page-demarcated XML</span>
+            </div>
+            <div class="topbar-actions">
+                <button class="icon-button" type="button" title="Notifications" aria-label="Notifications"><span class="bell-icon">♧</span><i></i></button>
+                <button class="icon-button" type="button" title="Reset workspace" aria-label="Reset workspace" @onclick="ResetWorkspace">⟳</button>
+                <span class="topbar-separator"></span>
+                <span class="avatar">LX</span>
+                <span class="account-copy"><strong>System Administrator</strong><small>Administrator</small></span>
+                <span class="logout-chip" aria-label="Local session">Local</span>
+            </div>
+        </header>
+
+        <main class="page-content">
+            <section class="studio-card" aria-labelledby="studio-title">
+                <div class="studio-intro">
+                    <div>
+                        <h1 id="studio-title">Legal PDF to XML Extraction Studio</h1>
+                        <p>Select a legislation profile, upload a text-based PDF, and compile structured XML for review.</p>
+                    </div>
+                    <span class="studio-version"><span class="status-dot"></span> STATE PARSERS</span>
+                </div>
+
+                <div class="settings-row">
+                    <label class="setting-field">
+                        <span>Legislation profile</span>
+                        <select @bind="_taxonomyCode" aria-label="Legislation profile">
+                            @foreach (var taxonomy in ExtractionRunner.Taxonomies)
+                            {
+                                <option value="@taxonomy.Code">@taxonomy.Code · @taxonomy.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="setting-field setting-language">
+                        <span>Language output</span>
+                        <select @bind="_languageMode" aria-label="Language output">
+                            <option value="@LanguageMode.Auto">Auto-detect</option>
+                            <option value="@LanguageMode.English">English</option>
+                            <option value="@LanguageMode.Malaysian">Bahasa Malaysia</option>
+                        </select>
+                    </label>
+                    <span class="settings-note">Rules are loaded from the selected STATE profile.</span>
+                </div>
+
+                <div class="choice-grid">
+                    <section class="choice-section" aria-labelledby="pdf-type-heading">
+                        <div class="step-label" id="pdf-type-heading"><span class="step-mini-icon">▧</span> STEP 1: SELECT PDF TYPE</div>
+                        <div class="choice-stack">
+                            <button type="button" class='choice-card @ChoiceClass("text-image")' @onclick='() => SelectPdfType("text-image")' aria-pressed="@(_pdfType == "text-image")">
+                                <span class="choice-radio"></span>
+                                <span class="choice-content"><span class="choice-title">Text with image <em class="pill pill-blue">Recommended</em></span><small>Searchable text with figures; figure extraction is not enabled here.</small></span>
+                            </button>
+                            <button type="button" class='choice-card @ChoiceClass("raw-text")' @onclick='() => SelectPdfType("raw-text")' aria-pressed="@(_pdfType == "raw-text")">
+                                <span class="choice-radio"></span>
+                                <span class="choice-content"><span class="choice-title">Raw text PDF <em class="pill pill-green">Vector</em></span><small>Selectable text pages without embedded images.</small></span>
+                            </button>
+                            <button type="button" class='choice-card @ChoiceClass("image")' @onclick='() => SelectPdfType("image")' aria-pressed="@(_pdfType == "image")">
+                                <span class="choice-radio"></span>
+                                <span class="choice-content"><span class="choice-title">Image PDF <em class="pill pill-amber">Scanned</em></span><small>Scanned pages require an OCR engine not enabled in this build.</small></span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="choice-section" aria-labelledby="engine-heading">
+                        <div class="step-label" id="engine-heading"><span class="step-mini-icon">⚙</span> STEP 2: SELECT MODEL TYPE</div>
+                        <div class="choice-stack">
+                            <button type="button" class="choice-card selected" aria-pressed="true">
+                                <span class="choice-radio"></span>
+                                <span class="choice-content"><span class="choice-title">Instant extraction <em class="pill pill-green">&lt; 0.1s / page</em></span><small>PdfPig vector text stream; preserves digital text and font runs.</small></span>
+                            </button>
+                            <button type="button" class="choice-card disabled-choice" disabled title="OCR integration is not configured">
+                                <span class="choice-radio"></span>
+                                <span class="choice-content"><span class="choice-title">Tesseract OCR <em class="pill pill-slate">Not configured</em></span><small>Local OCR fallback for scanned documents.</small></span>
+                            </button>
+                            <button type="button" class="choice-card disabled-choice" disabled title="OCR integration is not configured">
+                                <span class="choice-radio"></span>
+                                <span class="choice-content"><span class="choice-title">Paddle OCR <em class="pill pill-slate">Not configured</em></span><small>Neural OCR fallback for complex scans.</small></span>
+                            </button>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="upload-section">
+                    <div class="step-label"><span class="step-mini-icon">⇧</span> STEP 3: UPLOAD PDF DOCUMENT</div>
+                    <div class="dropzone @( HasSourcePdf ? "has-file" : "") @( _pdfType == "image" ? "dropzone-warning" : "")">
+                        <InputFile OnChange="OnPdfSelected" accept=".pdf,application/pdf" class="file-input-cover" aria-label="Choose PDF document" />
+                        @if (_pdfFile is null && _samplePdfPath is null)
+                        {
+                            <svg class="upload-cloud" viewBox="0 0 48 48" aria-hidden="true"><path d="M15 35h-2a8 8 0 0 1-.8-16A12 12 0 0 1 35 17a9 9 0 0 1 1 18h-3M24 39V23m0 0-6 6m6-6 6 6" /></svg>
+                            <strong>Click to browse or drag &amp; drop PDF here</strong>
+                            <small>Supports searchable legal PDFs (.pdf) · Max 100 MB</small>
+                        }
+                        else if (_pdfFile is not null)
+                        {
+                            <span class="file-ready-icon">✓</span>
+                            <strong>@_pdfFile.Name</strong>
+                            <small>@FormatBytes(_pdfFile.Size) · Ready to extract · Click to replace</small>
+                        }
+                        else
+                        {
+                            <span class="file-ready-icon">✓</span>
+                            <strong>@Path.GetFileName(_samplePdfPath)</strong>
+                            <small>Included demo file · Ready to extract</small>
+                        }
+                    </div>
+                    @if (_pdfType == "image")
+                    {
+                        <div class="inline-notice warning-notice"><span>!</span> Image-only PDFs cannot be processed until OCR is configured. Choose a text-based PDF or provide a searchable PDF.</div>
+                    }
+                    @if (HasSourcePdf && _bundledMetadataName is not null && _metadataFile is null)
+                    {
+                        <div class="inline-notice success-notice"><span>✓</span> Matching sample intake metadata detected: <strong>@_bundledMetadataName</strong></div>
+                    }
+                    else if (HasSourcePdf && _metadataFile is null && _taxonomyCode == TaxonomyCodes.StateSubsidiary)
+                    {
+                        <div class="inline-notice info-notice"><span>i</span> STATE.4 derives document details from the PDF and generates a deterministic ID when intake metadata is omitted. A sidecar is optional.</div>
+                    }
+                    else if (HasSourcePdf && _metadataFile is null)
+                    {
+                        <div class="inline-notice info-notice"><span>i</span> This parser needs intake metadata for document IDs. Add a JSON sidecar below if this is not a bundled sample.</div>
+                    }
+
+                    <div class="sample-row">
+                        <span>Try included sample:</span>
+                        <button type="button" disabled="@_isProcessing" @onclick='() => RunSampleAsync("Kn. P.U. 9 - 10 of 2026.pdf", TaxonomyCodes.StateSubsidiary)'>P.U. 9–10 · STATE.4</button>
+                        <button type="button" disabled="@_isProcessing" @onclick='() => RunSampleAsync("Sel. Enactment 23.pdf", TaxonomyCodes.StateEnactment)'>Enactment 23 · STATE.1</button>
+                        <button type="button" disabled="@_isProcessing" @onclick='() => RunSampleAsync("Enactment A87 - A88.pdf", TaxonomyCodes.StateAmendingEnactment)'>A88 · STATE.2</button>
+                    </div>
+
+                    <details class="metadata-disclosure">
+                        <summary><span>Advanced intake metadata</span><span class="summary-note">@(_taxonomyCode == TaxonomyCodes.StateSubsidiary ? "Optional for STATE.4" : "Optional for recognized sample PDFs")</span></summary>
+                        <div class="metadata-body">
+                            @if (_taxonomyCode == TaxonomyCodes.StateSubsidiary)
+                            {
+                                <p>STATE.4 derives language, state, year, and document type from the PDF. Upload a sidecar only to supply optional metadata or extraction overrides; it is deleted after this run.</p>
+                            }
+                            else
+                            {
+                                <p>Upload a metadata sidecar JSON containing a <code>variants</code> array. The sidecar is used only for this run and is deleted afterward.</p>
+                            }
+                            <label class="metadata-upload">
+                                <span class="metadata-icon">{ }</span>
+                                <span><strong>@(_metadataFile?.Name ?? "Choose metadata JSON")</strong><small>@(_metadataFile is null ? "Document IDs and intake fields" : FormatBytes(_metadataFile.Size))</small></span>
+                                <InputFile OnChange="OnMetadataSelected" accept=".json,application/json" />
+                            </label>
+                            @if (_metadataError is not null)
+                            {
+                                <div class="field-error">@_metadataError</div>
+                            }
+                        </div>
+                    </details>
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="alert alert-error" role="alert"><span class="alert-icon">!</span><div><strong>Extraction could not start</strong><p>@_error</p></div><button type="button" aria-label="Dismiss" @onclick="() => _error = null">×</button></div>
+                }
+
+                <div class="action-row">
+                    <div class="privacy-note"><span class="lock-icon">▣</span> Files are processed locally by this service and removed after extraction.</div>
+                    @if (_isProcessing)
+                    {
+                        <button class="button button-quiet" type="button" @onclick="CancelExtraction">Cancel</button>
+                    }
+                    <button class="button button-primary" type="button" disabled="@(!HasSourcePdf || _isProcessing || _pdfType == "image")" @onclick="StartExtractionAsync">
+                        @if (_isProcessing)
+                        {
+                            <span class="button-spinner"></span><span>Extracting…</span>
+                        }
+                        else
+                        {
+                            <span class="play-icon">▶</span><span>Start Extraction</span>
+                        }
+                    </button>
+                </div>
+            </section>
+
+            @if (_isProcessing || _hasFinished)
+            {
+                <section class="progress-card" aria-live="polite" aria-labelledby="progress-title">
+                    <div class="progress-heading">
+                        <div>
+                            <h2 id="progress-title">@ProgressHeading</h2>
+                            <p>@ProgressDetail</p>
+                        </div>
+                        <div class="progress-number"><strong>@CurrentPercent%</strong><small>Elapsed: @ElapsedLabel</small></div>
+                    </div>
+                    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@CurrentPercent"><span style="width:@($"{CurrentPercent}%")"></span></div>
+                    <div class="progress-steps">
+                        @for (var i = 0; i < ExtractionProgress.DefaultSteps.Length; i++)
+                        {
+                            var stepIndex = i;
+                            <div class="progress-step @StepCss(stepIndex)">
+                                <span class="step-status-icon">@StepIcon(stepIndex)</span>
+                                <div><strong>@ExtractionProgress.DefaultSteps[stepIndex]</strong><p>@StepDescription(stepIndex)</p></div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (_result is not null)
+            {
+                <section class="results-card" aria-labelledby="results-title">
+                    <div class="results-header">
+                        <div>
+                            <div class="eyebrow">EXTRACTION OUTPUT</div>
+                            <h2 id="results-title">@(_result.HasOutput ? "Documents ready for review" : "No XML documents produced")</h2>
+                            <p>@(_result.HasOutput ? $"{_result.Documents.Count} XML document(s) compiled from {_sourceFileName ?? "the uploaded PDF"}." : (_result.ErrorMessage ?? "Review diagnostics and metadata, then try again."))</p>
+                        </div>
+                        @if (_result.HasOutput)
+                        {
+                            <button class="button button-outline" type="button" @onclick="DownloadZipAsync"><span>⇩</span> Download ZIP</button>
+                        }
+                    </div>
+
+                    @if (_result.HasOutput)
+                    {
+                        <div class="document-workbench">
+                            <div class="document-list" role="tablist" aria-label="Extracted documents">
+                                @foreach (var document in _result.Documents)
+                                {
+                                    <button class="document-tab @(_selectedDocumentId == document.DocumentId ? "selected" : "")" type="button" role="tab" aria-selected="@(_selectedDocumentId == document.DocumentId)" @onclick="() => SelectDocument(document.DocumentId)">
+                                        <span class="document-tab-icon">&lt;/&gt;</span>
+                                        <span class="document-tab-copy"><strong>@document.DocumentId</strong><small>@LanguageLabel(document.Language) · @document.InstrumentNumber</small></span>
+                                        <span class="tab-arrow">›</span>
+                                    </button>
+                                }
+                            </div>
+                            @if (SelectedDocument is { } selected)
+                            {
+                                <div class="xml-panel" role="tabpanel">
+                                    <div class="xml-toolbar"><div><strong>@($"{selected.DocumentId}.xml")</strong><span>@LanguageLabel(selected.Language) · PDF pages @selected.SourcePages.First–@selected.SourcePages.Last</span></div><button class="button button-small" type="button" @onclick="() => DownloadXmlAsync(selected)">⇩ Download XML</button></div>
+                                    <pre class="xml-preview"><code>@selected.Xml</code></pre>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (_result.Diagnostics.Count > 0)
+                    {
+                        <div class="diagnostics-block">
+                            <div class="diagnostics-heading"><strong>Diagnostics</strong><span>@_result.Diagnostics.Count item(s)</span></div>
+                            @foreach (var diagnostic in _result.Diagnostics)
+                            {
+                                <div class="diagnostic-row @DiagnosticClass(diagnostic.Severity)">
+                                    <span class="diagnostic-tag">@diagnostic.Severity</span>
+                                    <span class="diagnostic-message">@diagnostic.Message</span>
+                                    @if (diagnostic.PageNumber is not null)
+                                    {
+                                        <span class="diagnostic-page">Page @diagnostic.PageNumber</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+
+            <footer class="page-footer"><span>LegalXML · State legislation extraction</span><span>Text-layer extraction only · OCR backends are not enabled</span></footer>
+        </main>
+    </div>
+</div>
+
+@code {
+    private const long MaxPdfBytes = 100L * 1024 * 1024;
+    private const long MaxMetadataBytes = 2L * 1024 * 1024;
+
+    private IBrowserFile? _pdfFile;
+    private IBrowserFile? _metadataFile;
+    private string? _samplePdfPath;
+    private string? _sourceFileName;
+    private string? _bundledMetadataName;
+    private string? _metadataError;
+    private string? _error;
+    private string _taxonomyCode = TaxonomyCodes.StateSubsidiary;
+    private LanguageMode _languageMode = LanguageMode.Auto;
+    private string _pdfType = "text-image";
+    private bool _isProcessing;
+    private bool _hasFinished;
+    private ExtractionResult? _result;
+    private ExtractionProgress? _progress;
+    private string? _selectedDocumentId;
+    private CancellationTokenSource? _cancellationTokenSource;
+
+    private ExtractedDocument? SelectedDocument =>
+        _result?.Documents.FirstOrDefault(document => document.DocumentId == _selectedDocumentId)
+        ?? _result?.Documents.FirstOrDefault();
+
+    private bool HasSourcePdf => _pdfFile is not null || _samplePdfPath is not null;
+
+    private int CurrentPercent => _progress?.Percent ?? (_hasFinished ? 100 : 0);
+    private string ElapsedLabel => _progress?.ElapsedSeconds is { } seconds ? $"{seconds:0.00}s" : "0.00s";
+    private string ProgressHeading => _isProcessing ? "Extraction in progress" : _result?.HasOutput == true ? "Extraction Complete!" : "Extraction finished";
+    private string ProgressDetail => _isProcessing
+        ? (_progress?.Detail ?? "Preparing the PDF for extraction…")
+        : _result?.HasOutput == true ? "Compiling output tabs and live article stream…" : (_result?.ErrorMessage ?? "The extraction run has ended.");
+
+    private void SelectPdfType(string value)
+    {
+        _pdfType = value;
+        _error = null;
+    }
+
+    private string ChoiceClass(string value) => _pdfType == value ? "selected" : "";
+
+    private void OnPdfSelected(InputFileChangeEventArgs args)
+    {
+        _error = null;
+        _result = null;
+        _progress = null;
+        _hasFinished = false;
+        _selectedDocumentId = null;
+        _metadataFile = null;
+        _metadataError = null;
+        _pdfFile = args.File;
+        _samplePdfPath = null;
+        _sourceFileName = _pdfFile.Name;
+        _bundledMetadataName = Runner.FindBundledMetadataName(_pdfFile.Name);
+        if (_pdfFile.Size <= 0 || _pdfFile.Size > MaxPdfBytes)
+        {
+            _error = "Choose a PDF between 1 byte and 100 MB.";
+            _pdfFile = null;
+            _bundledMetadataName = null;
+            return;
+        }
+        if (!string.Equals(Path.GetExtension(_pdfFile.Name), ".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            _error = "The selected file must use the .pdf extension.";
+            _pdfFile = null;
+            _bundledMetadataName = null;
+        }
+    }
+
+    private void OnMetadataSelected(InputFileChangeEventArgs args)
+    {
+        _metadataError = null;
+        _metadataFile = args.File;
+        if (_metadataFile.Size <= 0 || _metadataFile.Size > MaxMetadataBytes)
+        {
+            _metadataError = "Metadata JSON must be smaller than 2 MB.";
+            _metadataFile = null;
+        }
+        else if (!string.Equals(Path.GetExtension(_metadataFile.Name), ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            _metadataError = "Choose a .json metadata sidecar.";
+            _metadataFile = null;
+        }
+    }
+
+    private async Task RunSampleAsync(string fileName, string taxonomyCode)
+    {
+        if (_isProcessing) return;
+        var samplePath = Runner.FindBundledSamplePdfPath(fileName);
+        if (samplePath is null)
+        {
+            _error = $"Included sample was not found: {fileName}";
+            return;
+        }
+
+        _pdfFile = null;
+        _metadataFile = null;
+        _metadataError = null;
+        _samplePdfPath = samplePath;
+        _sourceFileName = Path.GetFileName(fileName);
+        _bundledMetadataName = Runner.FindBundledMetadataName(fileName);
+        _taxonomyCode = taxonomyCode;
+        _languageMode = LanguageMode.Auto;
+        _pdfType = "text-image";
+        _error = null;
+        _result = null;
+        _progress = null;
+        _selectedDocumentId = null;
+        _hasFinished = false;
+        await StartExtractionAsync();
+    }
+
+    private async Task StartExtractionAsync()
+    {
+        if (!HasSourcePdf || _isProcessing) return;
+        _error = null;
+        _metadataError = null;
+        _result = null;
+        _progress = new ExtractionProgress(0, 0, ExtractionProgress.DefaultSteps[0], "Running", "Validating the source PDF…", 0);
+        _isProcessing = true;
+        _hasFinished = false;
+        _cancellationTokenSource = new CancellationTokenSource();
+        var token = _cancellationTokenSource.Token;
+        var sourceFileName = _pdfFile?.Name ?? _sourceFileName ?? Path.GetFileName(_samplePdfPath ?? "legal-document.pdf");
+        string? tempPdfPath = null;
+        string? tempMetadataPath = null;
+        string? pdfPath = null;
+
+        try
+        {
+            if (_pdfFile is not null)
+            {
+                tempPdfPath = Path.Combine(Path.GetTempPath(), $"legalxml-{Guid.NewGuid():N}.pdf");
+                await using (var input = _pdfFile.OpenReadStream(MaxPdfBytes, token))
+                await using (var output = new FileStream(tempPdfPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                {
+                    await input.CopyToAsync(output, token);
+                }
+
+                await using (var check = File.OpenRead(tempPdfPath))
+                {
+                    var signature = new byte[5];
+                    var read = await check.ReadAsync(signature, token);
+                    if (read < signature.Length || Encoding.ASCII.GetString(signature) != "%PDF-")
+                        throw new InvalidDataException("The uploaded file does not have a valid PDF header.");
+                }
+                pdfPath = tempPdfPath;
+            }
+            else if (_samplePdfPath is not null && File.Exists(_samplePdfPath))
+            {
+                pdfPath = _samplePdfPath;
+            }
+
+            if (pdfPath is null) throw new InvalidDataException("Select a PDF or run one of the included sample files.");
+
+            string? metadataPath = Runner.FindBundledMetadataPath(sourceFileName);
+            if (_metadataFile is not null)
+            {
+                tempMetadataPath = Path.Combine(Path.GetTempPath(), $"legalxml-meta-{Guid.NewGuid():N}.json");
+                await using var input = _metadataFile.OpenReadStream(MaxMetadataBytes, token);
+                await using var output = new FileStream(tempMetadataPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                await input.CopyToAsync(output, token);
+                using var _ = JsonDocument.Parse(await File.ReadAllTextAsync(tempMetadataPath, token));
+                metadataPath = tempMetadataPath;
+            }
+
+            if (metadataPath is null && _taxonomyCode != TaxonomyCodes.StateSubsidiary)
+                throw new InvalidDataException("This parser needs intake metadata (at minimum a document ID per language variant). Upload a JSON sidecar under Advanced intake metadata, or use a recognized sample PDF filename.");
+
+            var progress = new ComponentProgress(value => _ = InvokeAsync(() =>
+            {
+                _progress = value;
+                StateHasChanged();
+            }));
+            _result = await Runner.ExtractAsync(pdfPath, _taxonomyCode, _languageMode, metadataPath, progress, token);
+            _hasFinished = true;
+            _selectedDocumentId = _result.Documents.FirstOrDefault()?.DocumentId;
+            if (_result.HasOutput)
+            {
+                _progress = new ExtractionProgress(100, 3, ExtractionProgress.DefaultSteps[3], "Complete", "Compiling output tabs and live article stream…", _progress?.ElapsedSeconds);
+            }
+            else
+            {
+                _error = _result.ErrorMessage ?? "No XML output was produced. Review diagnostics and metadata.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _error = "Extraction was cancelled.";
+            _hasFinished = true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        {
+            _error = ex.Message;
+            _hasFinished = true;
+        }
+        catch (Exception)
+        {
+            _error = "An unexpected error occurred while processing this document. Check the server logs and try again.";
+            _hasFinished = true;
+        }
+        finally
+        {
+            if (tempPdfPath is not null) TryDelete(tempPdfPath);
+            if (tempMetadataPath is not null) TryDelete(tempMetadataPath);
+            _isProcessing = false;
+            _cancellationTokenSource?.Dispose();
+            _cancellationTokenSource = null;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void CancelExtraction() => _cancellationTokenSource?.Cancel();
+
+    private void SelectDocument(string documentId) => _selectedDocumentId = documentId;
+
+    private async Task DownloadXmlAsync(ExtractedDocument document)
+    {
+        var bytes = new UTF8Encoding(false).GetBytes(document.Xml);
+        await DownloadBytesAsync($"{SafeFileName(document.DocumentId)}.xml", "application/xml;charset=utf-8", bytes);
+    }
+
+    private async Task DownloadZipAsync()
+    {
+        if (_result?.HasOutput != true) return;
+        await using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var document in _result.Documents)
+            {
+                var entry = archive.CreateEntry($"xml/{SafeFileName(document.DocumentId)}.xml", CompressionLevel.Optimal);
+                await using var entryStream = entry.Open();
+                var bytes = new UTF8Encoding(false).GetBytes(document.Xml);
+                await entryStream.WriteAsync(bytes);
+            }
+
+            var manifest = new
+            {
+                sourceFile = _sourceFileName,
+                taxonomy = _taxonomyCode,
+                languageMode = _languageMode.ToString(),
+                generatedAtUtc = DateTimeOffset.UtcNow,
+                documents = _result.Documents.Select(document => new
+                {
+                    document.DocumentId,
+                    language = LanguageLabel(document.Language),
+                    document.InstrumentNumber,
+                    sourcePages = new[] { document.SourcePages.First, document.SourcePages.Last },
+                }),
+                diagnostics = _result.Diagnostics.Count,
+            };
+            var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Optimal);
+            await using var manifestStream = manifestEntry.Open();
+            await JsonSerializer.SerializeAsync(manifestStream, manifest, new JsonSerializerOptions { WriteIndented = true });
+
+            if (_result.Diagnostics.Count > 0)
+            {
+                var diagnosticEntry = archive.CreateEntry("diagnostics.json", CompressionLevel.Optimal);
+                await using var diagnosticStream = diagnosticEntry.Open();
+                await JsonSerializer.SerializeAsync(diagnosticStream, _result.Diagnostics, new JsonSerializerOptions { WriteIndented = true });
+            }
+        }
+
+        stream.Position = 0;
+        using var streamReference = new DotNetStreamReference(stream);
+        var zipName = $"{SafeFileName(Path.GetFileNameWithoutExtension(_sourceFileName ?? "legalxml-output"))}-xml.zip";
+        await JS.InvokeVoidAsync("legalXmlDownload", zipName, "application/zip", streamReference);
+    }
+
+    private async Task DownloadBytesAsync(string fileName, string contentType, byte[] bytes)
+    {
+        await using var stream = new MemoryStream(bytes, writable: false);
+        using var streamReference = new DotNetStreamReference(stream);
+        await JS.InvokeVoidAsync("legalXmlDownload", fileName, contentType, streamReference);
+    }
+
+    private async Task ResetWorkspace()
+    {
+        _cancellationTokenSource?.Cancel();
+        _pdfFile = null;
+        _metadataFile = null;
+        _samplePdfPath = null;
+        _sourceFileName = null;
+        _bundledMetadataName = null;
+        _metadataError = null;
+        _error = null;
+        _result = null;
+        _progress = null;
+        _selectedDocumentId = null;
+        _isProcessing = false;
+        _hasFinished = false;
+        _taxonomyCode = TaxonomyCodes.StateSubsidiary;
+        _languageMode = LanguageMode.Auto;
+        _pdfType = "text-image";
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private string StepCss(int index)
+    {
+        if (_result?.HasOutput == true || (_progress is not null && _progress.StepIndex > index)) return "done";
+        if (_isProcessing && _progress?.StepIndex == index) return "current";
+        if (_hasFinished && _result?.HasOutput != true) return "stopped";
+        return "";
+    }
+
+    private string StepIcon(int index) => StepCss(index) == "done" ? "✓" : StepCss(index) == "current" ? "•" : (index + 1).ToString();
+
+    private static string StepDescription(int index) => index switch
+    {
+        0 => "Verifying PDF structure, dimensions, and page count…",
+        1 => "Reading selectable text, glyphs, and font runs…",
+        2 => "Grouping sections, headings, quotations, and schedules…",
+        _ => "Compiling XML, output tabs, and ZIP package…",
+    };
+
+    private static string DiagnosticClass(DiagnosticSeverity severity) => severity switch
+    {
+        DiagnosticSeverity.Error => "diagnostic-error",
+        DiagnosticSeverity.Warning => "diagnostic-warning",
+        _ => "diagnostic-info",
+    };
+
+    private static string LanguageLabel(DetectedLanguage language) => language == DetectedLanguage.Malaysian ? "Bahasa Malaysia" : "English";
+    private static string SafeFileName(string name) => System.Text.RegularExpressions.Regex.Replace(name, @"[^A-Za-z0-9._-]+", "-").Trim('-');
+    private static string FormatBytes(long bytes) => bytes < 1024 * 1024 ? $"{bytes / 1024d:0.#} KB" : $"{bytes / (1024d * 1024d):0.#} MB";
+    private static void TryDelete(string path) { try { File.Delete(path); } catch { /* best effort cleanup */ } }
+
+    private sealed class ComponentProgress(Action<ExtractionProgress> report) : IProgress<ExtractionProgress>
+    {
+        public void Report(ExtractionProgress value) => report(value);
+    }
+}

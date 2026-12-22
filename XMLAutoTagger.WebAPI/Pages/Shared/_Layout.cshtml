@@ -207,11 +207,27 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
       var isUserMgmt = activePage == "Departments" || activePage == "Roles" || activePage == "Users" || activePage == "ScreenAccess";
       var perms = await PermissionService.GetCurrentUserPermissionsAsync();
       var sidebarGroups = await Mediator.Send(new XMLAutoTagger.Application.Features.Menus.Queries.GetSidebarMenuQuery(perms));
-      var currentPath = Context.Request.Path.Value ?? "/";
-      bool IsRouteActive(string? route) =>
-          !string.IsNullOrWhiteSpace(route) && route != "#" &&
-          (string.Equals(currentPath, route, StringComparison.OrdinalIgnoreCase) ||
-           (route.Length > 1 && currentPath.StartsWith(route + "/", StringComparison.OrdinalIgnoreCase)));
+      var currentPath = (Context.Request.Path.Value ?? "/").TrimEnd('/');
+      if (string.IsNullOrEmpty(currentPath)) currentPath = "/";
+      var allMenuRoutes = sidebarGroups
+          .SelectMany(g => g.Items)
+          .SelectMany(i => i.Children.Count > 0 ? i.Children.Select(c => c.RoutePath) : new[] { i.RoutePath })
+          .Where(r => !string.IsNullOrWhiteSpace(r) && r != "#")
+          .Select(r => r!.Split('?')[0].TrimEnd('/'))
+          .Where(r => r.Length > 0)
+          .Distinct(StringComparer.OrdinalIgnoreCase)
+          .ToList();
+      var bestActiveRoute = allMenuRoutes
+          .Where(r => string.Equals(currentPath, r, StringComparison.OrdinalIgnoreCase) ||
+                      (r.Length > 1 && currentPath.StartsWith(r + "/", StringComparison.OrdinalIgnoreCase)))
+          .OrderByDescending(r => r.Length)
+          .FirstOrDefault();
+      bool IsRouteActive(string? route)
+      {
+          if (string.IsNullOrWhiteSpace(route) || route == "#" || bestActiveRoute == null) return false;
+          var clean = route.Split('?')[0].TrimEnd('/');
+          return string.Equals(clean, bestActiveRoute, StringComparison.OrdinalIgnoreCase);
+      }
     }
     <div class="sb-nav" style="flex:1;overflow-y:auto;overflow-x:hidden">
       @foreach (var grp in sidebarGroups)

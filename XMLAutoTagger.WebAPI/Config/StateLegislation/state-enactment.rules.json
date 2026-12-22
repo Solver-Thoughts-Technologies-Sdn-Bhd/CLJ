@@ -1,0 +1,210 @@
+{
+  "parser": "StateEnactmentParser",
+  "taxonomyCode": "STATE.1",
+  "legislationLevel": "STATEENACTMENT",
+  "staticMetadata": {
+    "websiteList": "CLJLAW,CLJPRIME",
+    "category": "CLJCOM",
+    "country": "MALAYSIA",
+    "type": "",
+    "subject": ""
+  },
+  "cover": {
+    "numberPrefixes": [
+      "Enactment",
+      "Enakmen",
+      "Undang-Undang",
+      "Peraturan",
+      "Perintah",
+      "Notis"
+    ],
+    "numberPattern": "(?i)^\\s*(?<instrumentType>Enactment|Enakmen|Undang[- ]Undang(?:\\s+Kecil)?|Peraturan|Perintah|Notis)\\s+(?<instrumentNumber>(?:[A-Z]{1,3}\\s*)?\\d+(?:/\\d{4})?)\\s*[,.;:]?\\s*$",
+    "englishHeadings": [
+      "(?i)^\\s*(?:LAWS?\\s+OF\\s+THE\\s+STATE(?:\\s+OF(?:\\s+[\\p{L} .\\'-]+)?)?|STATE\\s+OF\\s+[\\p{L} .\\'-]+)\\s*$"
+    ],
+    "malaysianHeadings": [
+      "(?i)^\\s*(?:UNDANG-UNDANG(?:\\s+NEGERI(?:\\s+[\\p{L} .\\'-]+)?)?|NEGERI\\s+[\\p{L} .\\'-]+)\\s*$"
+    ],
+    "headerZoneMinY": 600
+  },
+  "dates": {
+    "gazetteDatePatterns": [
+      "(?i)(?:Date\\s+of\\s+publication|Gazette\\s+date|Gazetted\\s+on|Date\\s+of\\s+gazette)[^\\r\\n\\d]*(\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{4})",
+      "(?i)(?:Tarikh\\s+(?:penyiaran|diwartakan|penerbitan)|Bertarikh)[^\\r\\n\\d]*(\\d{1,2}(?:hb|hari)?\\s+(?:Januari|Februari|Mac|April|Mei|Jun|Julai|Ogos|September|Oktober|November|Disember)\\s+\\d{4})"
+    ],
+    "inForcePatterns": [
+      "(?i)comes?\\s+into\\s+operation\\s+on\\s+([^,.;]+)",
+      "(?i)mula\\s+berkuat\\s+kuasa\\s+pada\\s+([^,.;]+)"
+    ]
+  },
+  "body": {
+    "preambleStartPattern": "(?i)^(?:An\\s+(?:Enactment|Act|Ordinance|Order|Notice)\\s+(?:to|for|is)|Suatu\\s+(?:Enakmen|Undang-Undang|Peraturan|Perintah|Notis)\\s+(?:untuk|bagi|mengenai))",
+    "enactedPattern": "^(ENACTED|DIPERBUAT)\\b",
+    "sectionHeadingPattern": "^[A-Z\\(\\[]?.+",
+    "sectionNumberPattern": "^((?:\\d+|[A-Z]\\d+|[IVXLCDM]+)(?:\\.\\d+)*\\s*\\.)\\s*(.*)$",
+    "subClausePattern": "^\\(([a-z]+)\\)\\s+",
+    "bracketPattern": "^\\[\\s*\\]$",
+    "endPatterns": [
+      "(?i)^Passed\\s+this\\s+on\\b",
+      "(?i)^Diluluskan\\s+pada\\b",
+      "(?i)^\\s*(?:(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kelapan|kesembilan|kesepuluh|kesebelas|kedua\\s+belas|ketiga\\s+belas|keempat\\s+belas|kelima\\s+belas|keenam\\s+belas|ketujuh\\s+belas|kelapan\\s+belas|kesembilan\\s+belas|kedua\\s+puluh|\\d{1,3}(?:st|nd|rd|th)?|[ivxlcdm]+))\\s+)?(?:schedule|jadual|appendix|lampiran)(?:\\s+(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kelapan|kesembilan|kesepuluh|kesebelas|kedua\\s+belas|ketiga\\s+belas|keempat\\s+belas|kelima\\s+belas|keenam\\s+belas|ketujuh\\s+belas|kelapan\\s+belas|kesembilan\\s+belas|kedua\\s+puluh|\\d{1,3}(?:st|nd|rd|th)?|[ivxlcdm]+)))?[.:]?\\s*$"
+    ],
+    "paragraphGap": 19,
+    "minSections": 1
+  },
+  "templates": {
+    "listOfAmendmentsEn": "<LISTOFAMENDMENTS>\r\n<p align=\"center\"><b>LIST OF AMENDMENTS</b></p>\r\n\r\n<table align=\"center\" width=\"641\" cellpadding=\"0\" cellspacing=\"0\">\r\n<col width=\"160\"/>\r\n<col width=\"305\"/>\r\n<col width=\"176\"/>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Amending law</b></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Short title</b></p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>In force from</b></p> \r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\">- NIL -</p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n<p align=\"center\"><b>List of laws or Parts thereof superseded</b></p>\r\n</LISTOFAMENDMENTS>",
+    "listOfAmendmentsBm": "<LISTOFAMENDMENTS>\r\n<p align=\"center\"><b>SENARAI PINDAAN</b></p>\r\n\r\n<table align=\"center\" border=\"0\" cellspacing=\"0\" cellpadding=\"5\" style=\"border-collapse: collapse\" bordercolor=\"#111111\">\r\n<tbody>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Undang-undang yang meminda</b></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Tajuk ringkas</b></p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"><b>Berkuat kuasa dari</b></p>\r\n</td>\r\n</tr>\r\n<tr valign=\"top\">\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n<td width=\"305\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\">- TIADA -</p>\r\n</td>\r\n<td width=\"160\" style=\"border: none; padding: 0pt\">\r\n<p align=\"center\"></p>\r\n</td>\r\n</tr>\r\n</tbody>\r\n</table>\r\n\r\n<p align=\"center\"><b>Senarai Undang-Undang atau Bahagiannya yang dimansuhkan</b></p>\r\n</LISTOFAMENDMENTS>",
+    "blankBeforeLegislationClose": false,
+    "blankBeforeRootClose": false,
+    "trailingNewLine": false,
+    "profiles": [
+      {
+        "instrumentNumber": "Enakmen 23",
+        "language": "MALAYSIAN",
+        "blankBeforeRootClose": true
+      }
+    ]
+  },
+  "normalization": {
+    "charMap": {
+      "“": "\"",
+      "”": "\"",
+      "‘": "'",
+      "’": "'",
+      "—": "-",
+      "–": "-",
+      " ": " "
+    },
+    "boldFontSubstrings": [
+      "Bold",
+      "-SC"
+    ],
+    "italicFontSubstrings": [
+      "Italic"
+    ],
+    "italicSuppressPatterns": [
+      "\\bbona fide\\b"
+    ]
+  },
+  "layout": {
+    "headerZoneMinY": 600,
+    "columnGap": 40
+  },
+  "textCorrections": [
+    {
+      "find": "shall hereby be styled",
+      "replace": "shall hereby  be styled",
+      "language": "ENGLISH"
+    },
+    {
+      "find": "as \"Majlis Bandaraya Diraja Klang\"",
+      "replace": "as \"Majlis  Bandaraya  Diraja Klang\"",
+      "language": "ENGLISH"
+    },
+    {
+      "find": "\"Municipality\" or to \"Municipal Councillors\"",
+      "replace": "\"Municipality\"  or to \"Municipal Councillors\"",
+      "language": "ENGLISH"
+    },
+    {
+      "find": "\"Municipal Councillors\" or to \"President",
+      "replace": "\"Municipal Councillors\"  or to \"President",
+      "language": "ENGLISH"
+    }
+  ],
+  "requiredSections": [
+    "PREAMBLE",
+    "SECTION"
+  ],
+  "metadataExtraction": {
+    "titlePatterns": [
+      "(?m)^\\s*(?<value>[^\\r\\n]{5,})\\s*$"
+    ],
+    "enactmentNumberPatterns": [
+      "(?i)\\b(?:Enactment|Enakmen|Undang[- ]Undang(?:\\s+Kecil)?|Peraturan|Perintah|Notis)\\s+(?<value>(?:[A-Z]{1,3}\\s*)?\\d+(?:/\\d{4})?)\\b"
+    ],
+    "statePatterns": [
+      "(?im)^\\s*(?:LAWS?\\s+OF\\s+THE\\s+STATE(?:\\s+OF)?|UNDANG-UNDANG\\s+NEGERI)\\s+(?<value>[\\p{L}][\\p{L}\\s.\\'-]{0,45}?)\\s*$"
+    ],
+    "documentTypePatterns": [
+      "(?i)\\b(?<value>Enactment|Enakmen|Undang[- ]Undang(?:\\s+Kecil)?|Peraturan|Perintah|Notis|By[- ]laws?|Regulations?|Orders?|Notices?)\\b"
+    ],
+    "yearPatterns": [
+      "(?<!\\d)(?<value>(?:18|19|20|21)\\d{2})(?!\\d)"
+    ],
+    "requiredFields": [
+      "title",
+      "gazetteDate",
+      "instrumentNumber"
+    ]
+  },
+  "scheduleDetection": {
+    "englishKeywords": [
+      "schedule",
+      "schedules",
+      "appendix",
+      "appendices"
+    ],
+    "malaysianKeywords": [
+      "jadual",
+      "jadual-jadual",
+      "lampiran"
+    ],
+    "englishOrdinalWords": [
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+      "sixth",
+      "seventh",
+      "eighth",
+      "ninth",
+      "tenth",
+      "eleventh",
+      "twelfth",
+      "thirteenth",
+      "fourteenth",
+      "fifteenth",
+      "sixteenth",
+      "seventeenth",
+      "eighteenth",
+      "nineteenth",
+      "twentieth"
+    ],
+    "malaysianOrdinalWords": [
+      "pertama",
+      "kedua",
+      "ketiga",
+      "keempat",
+      "kelima",
+      "keenam",
+      "ketujuh",
+      "kelapan",
+      "kesembilan",
+      "kesepuluh",
+      "kesebelas",
+      "kedua belas",
+      "ketiga belas",
+      "keempat belas",
+      "kelima belas",
+      "keenam belas",
+      "ketujuh belas",
+      "kelapan belas",
+      "kesembilan belas",
+      "kedua puluh"
+    ],
+    "tableKeywords": [
+      "table",
+      "tables",
+      "jadual",
+      "column",
+      "columns",
+      "row",
+      "rows"
+    ],
+    "centerTolerance": 45,
+    "tableColumnGap": 22
+  }
+}

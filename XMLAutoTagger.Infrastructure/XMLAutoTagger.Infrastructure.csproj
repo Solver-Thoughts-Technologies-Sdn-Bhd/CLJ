@@ -17,7 +17,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageReference Include="NTextCat" Version="0.3.65" />
-    <PackageReference Include="PdfPig" Version="0.1.11" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="Tesseract" Version="5.2.0" />
     <PackageReference Include="WeCantSpell.Hunspell" Version="*" />
   </ItemGroup>
@@ -40,6 +40,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\XMLAutoTagger.Application\XMLAutoTagger.Application.csproj" />
+    <ProjectReference Include="..\LegalXml.StateLegislation\LegalXml.StateLegislation\src\LegalXml.Contracts\LegalXml.Contracts.csproj" />
+    <ProjectReference Include="..\LegalXml.StateLegislation\LegalXml.StateLegislation\src\LegalXml.Parsers\LegalXml.Parsers.csproj" />
+    <ProjectReference Include="..\LegalXml.StateLegislation\LegalXml.StateLegislation\src\LegalXml.Infrastructure\LegalXml.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

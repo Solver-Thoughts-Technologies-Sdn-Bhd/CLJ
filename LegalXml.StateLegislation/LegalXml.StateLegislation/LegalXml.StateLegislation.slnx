@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LegalXml.Contracts/LegalXml.Contracts.csproj" />
+    <Project Path="src/LegalXml.Infrastructure/LegalXml.Infrastructure.csproj" />
+    <Project Path="src/LegalXml.Parsers/LegalXml.Parsers.csproj" />
+    <Project Path="src/LegalXml.Web/LegalXml.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LegalXml.Tests/LegalXml.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Recon/Recon.csproj" />
+  </Folder>
+</Solution>

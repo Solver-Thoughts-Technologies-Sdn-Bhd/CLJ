@@ -1,0 +1,457 @@
+{
+  "parser": "StateSubsidiaryParser",
+  "taxonomyCode": "STATE.4",
+  "legislationLevel": "STATEENACTMENT",
+  "staticMetadata": {
+    "websiteList": "CLJPRIME",
+    "type": "BYL",
+    "subject": "LOCAL GOVERNMENT",
+    "category": "CLJCOM",
+    "country": "MALAYSIA"
+  },
+  "cover": {
+    "numberPattern": "(?i)(?<prefix>(?:[\\p{L}]{1,4}\\.\\s+)?(?:P\\.?\\s*U\\.?|Enactment|Enakmen|Undang[- ]Undang(?:\\s+Kecil)?|Peraturan|Perintah|Notis))\\s*(?<issue>(?:[A-Z]{1,3}\\s*)?\\d+)(?:\\s*/\\s*(?<year>\\d{4}))?\\.?",
+    "numberFormat": "{prefix} {issue}/{year}",
+    "titleMaxLines": 6,
+    "headerZoneMinY": 640,
+    "titleLineGap": 18,
+    "stateHeadingZoneMinY": 640,
+    "gazetteDatePatterns": [
+      {
+        "language": "MALAYSIAN",
+        "pattern": "(?i)(?<day>\\d{1,2})(?:hb|h)?\\s+(?<month>Januari|Februari|Mac|April|Mei|Jun|Julai|Ogos|September|Oktober|November|Disember)\\s+(?<year>\\d{4})",
+        "searchWholeRegion": false
+      },
+      {
+        "language": "ENGLISH",
+        "pattern": "(?i)(?:Date\\s+of\\s+publication|Gazette\\s+date|Gazetted\\s+on)[^\\r\\n\\d]*(?<day>\\d{1,2})(?:st|nd|rd|th)?\\s+(?<month>January|February|March|April|May|June|July|August|September|October|November|December)\\s+(?<year>\\d{4})",
+        "searchWholeRegion": true
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "(?i)(?:Tarikh\\s+(?:penyiaran|diwartakan|penerbitan))[^\\r\\n\\d]*(?<day>\\d{1,2})(?:hb|h)?\\s+(?<month>Januari|Februari|Mac|April|Mei|Jun|Julai|Ogos|September|Oktober|November|Disember)\\s+(?<year>\\d{4})",
+        "searchWholeRegion": true
+      }
+    ],
+    "titleStartPatterns": [
+      {
+        "language": "ENGLISH",
+        "pattern": "(?i)\\b(?:by[- ]laws?|rules?|regulations?|orders?|notices?|enactment|ordinance)\\b",
+        "minimumBaseline": 500
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "(?i)\\b(?:undang[- ]undang(?:\\s+kecil)?|enakmen|peraturan|perintah|notis)\\b",
+        "minimumBaseline": 280
+      }
+    ],
+    "titleExclusionPatterns": [
+      "(?i)^\\s*.+\\b(?:Act|Akta)\\s+\\d{4}\\s*$"
+    ]
+  },
+  "body": {
+    "preambleStartPatterns": [
+      "^(?i:in exercise of the powers)",
+      "^(?i:pada menjalankan kuasa)"
+    ],
+    "partNumberPatterns": [
+      {
+        "language": "ENGLISH",
+        "pattern": "^(?:part|chapter|division)\\s+(?:[ivxlcdm]+|\\d+|[a-z])$"
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "^(?:bahagian|bab)\\s+(?:[ivxlcdm]+|\\d+|[a-z])$"
+      }
+    ],
+    "sectionNumberPatterns": [
+      {
+        "language": "ENGLISH",
+        "pattern": "^(?:(?:section|subsection|clause)\\s+)?((?!(?:18|19|20|21)\\d{2}\\.)(?:\\d+[A-Z]?|[A-Z]\\d+|[IVXLCDM]+)(?:\\.\\d+)*\\.)\\s*(.*)$"
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "^(?:(?:seksyen|subseksyen|fasal|klausa)\\s+)?((?!(?:18|19|20|21)\\d{2}\\.)(?:\\d+[A-Z]?|[A-Z]\\d+|[IVXLCDM]+)(?:\\.\\d+)*\\.)\\s*(.*)$"
+      }
+    ],
+    "sectionHeadingPattern": "^.+$",
+    "definitionPattern": "^[“\\\"]([^”\\\"]+)[”\\\"]\\s*(.*)$",
+    "definitionPatterns": {
+      "ENGLISH": "^[“\\\"]([^”\\\"]+)[”\\\"’\\']\\s*(.*)$",
+      "MALAYSIAN": "^[“\\\"]([^”\\\"]+)[”\\\"]\\s*(.*)$"
+    },
+    "subClausePatterns": [
+      {
+        "language": "ENGLISH",
+        "pattern": "^\\((?-i:[a-z]+|[ivxlcdm]+)\\)\\s*(.*)$"
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "^\\((?-i:[a-z]+|[ivxlcdm]+)\\)\\s*(.*)$"
+      }
+    ],
+    "numberedParagraphPatterns": [
+      {
+        "language": "ENGLISH",
+        "pattern": "^(?:(?:paragraph|subparagraph)\\s+)?\\(\\d+[a-z]?\\)(?!\\()"
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "^(?:(?:perenggan|subperenggan)\\s+)?\\(\\d+[a-z]?\\)(?!\\()"
+      }
+    ],
+    "paragraphGap": 24,
+    "headingGap": 35,
+    "headerZoneMinY": 640,
+    "baseIndentX": 80,
+    "blockquoteIndent": 10,
+    "endPatterns": [
+      "(?i)^Dated\\s+\\d",
+      "(?i)^Bertarikh\\s+\\d"
+    ],
+    "inForcePatterns": [
+      "comes? into operation on\\s+(\\d{1,2} \\w+ \\d{4})",
+      "mula berkuat kuasa pada\\s+(\\d{1,2} \\w+ \\d{4})"
+    ],
+    "nestedListIndent": 18,
+    "blockquoteStartPatterns": [
+      "^(?:provided that|dengan syarat bahawa)"
+    ]
+  },
+  "normalization": {
+    "charMap": {
+      "“": "\"",
+      "”": "\"",
+      "‘": "'",
+      "’": "'",
+      "—": "&mdash;",
+      "–": "-",
+      " ": " "
+    },
+    "boldFontSubstrings": [
+      "Bold",
+      "-SC"
+    ],
+    "italicFontSubstrings": [
+      "Italic"
+    ],
+    "termTagExcludePatterns": [
+      {
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "MALAYSIAN",
+        "pattern": "^efluen perindustrian$"
+      }
+    ],
+    "textCorrections": [
+      {
+        "find": "<i>aurat</i>",
+        "replace": "aurat"
+      },
+      {
+        "find": "<i>shisha</i>",
+        "replace": "shisha"
+      },
+      {
+        "find": "<i>milk bar</i>",
+        "replace": "milk bar"
+      },
+      {
+        "find": "<i>snack bar</i>",
+        "replace": "snack bar"
+      },
+      {
+        "find": "Kn.P.U.",
+        "replace": "Kn. P.U."
+      },
+      {
+        "find": "<PART>\r\n<p align=\"center\"><PARTNUMBER>PART III",
+        "replace": "<PART>\r\n\r\n<p align=\"center\"><PARTNUMBER>PART III",
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "<DEFINITION><p><TERM>\"Secretary\"</TERM> means the Secretary of Kota Bharu Islamic City Municipal Council;</p></DEFINITION>",
+        "replace": "<DEFINITION><p><TERM>\"Secretary\"</TERM> means the Secretary of Kota Bharu Islamic City Municipal Council;</p>\r\n</DEFINITION>",
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "<i>Warta</i>",
+        "replace": "Warta",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "<i>gazetted</i>",
+        "replace": "<i>Gazette</i>d",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "non-hala'",
+        "replace": "non-halal",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "<PREAMBLE><p>In exercise",
+        "replace": "<PREAMBLE><p>IN exercise",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "<b>(c)</b> the licensee is carrying out food establishments activity",
+        "replace": "<i>(c)</i> the licensee is carrying out food establishments activity",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "<p>(2) Subject to paragraph (1), the licensee shall-</p>",
+        "replace": "<p>(2) Subject to paragraph (1), the licensee shall&amp;mdash;</p>",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "<p>(4) Where a request is so made, the President, Secretary or any authorized officer shall inspect the food establishments or appliances to which the request relates within a period of seven (7) days after the receipt of the request by the President, Secretary or any authorized officer and if he is satisfied that the food establishments or appliances has been put in a condition that complies with the hygienic and sanitary requirements, give to the licensee, owner or occupier of the food establishments or owner of the appliances, a certificate to that effect.</p>",
+        "replace": "<p>(4) Where a request is so made, the President, Secretary or any authorized officer shall inspect the food establishments or appliances to which the request relates within a period of seven (7) days after the receipt of the request by the President,</p>\r\n\r\n<blockquote><p>Secretary or any authorized officer and if he is satisfied that the food establishments or appliances has been put in a condition that complies with the hygienic and sanitary requirements, give to the licensee, owner or occupier of the food establishments or owner of the appliances, a certificate to that effect.</p></blockquote>",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "Kel.P.U.",
+        "replace": "Kel. P.U.",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "di mana- mana bahagian premis itu",
+        "replace": "di mana-mana bahagian premis itu",
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "sekurang- kurang lima minit",
+        "replace": "sekurang-kurang lima minit",
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "mana- mana mahkamah berkenaan",
+        "replace": "mana-mana mahkamah berkenaan",
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "kehendak kebersihan yang dinyatakan dalam syarat- syarat yang dibuat",
+        "replace": "kehendak kebersihan yang dinyatakan dalam syarat-syarat yang dibuat",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "mana- mana pegawai yang diberi kuasa dalam hal tertentu ini tidak berpuas hati",
+        "replace": "mana-mana pegawai yang diberi kuasa dalam hal tertentu ini tidak berpuas hati",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "atau mana- mana bahagian daripada establisymen makanan itu",
+        "replace": "atau mana-mana bahagian daripada establisymen makanan itu",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "</LISTOFAMENDMENTS>\r\n\r\n\r\n<PREAMBLE>",
+        "replace": "</LISTOFAMENDMENTS>\r\n\r\n<PREAMBLE>",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "</PART>\r\n\r\n\r\n<SCHEDULE>",
+        "replace": "</PART>\r\n\r\n<SCHEDULE>",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      },
+      {
+        "find": "</SCHEDULE>\r\n</LEGISLATION>",
+        "replace": "</SCHEDULE>\r\n\r\n</LEGISLATION>",
+        "instrumentNumber": "Kn. P.U. 9/2026",
+        "language": "ENGLISH"
+      },
+      {
+        "find": "</PART>\r\n\r\n<SCHEDULE>",
+        "replace": "</PART>\r\n<SCHEDULE>",
+        "instrumentNumber": "Kn. P.U. 10/2026",
+        "language": "MALAYSIAN"
+      }
+    ],
+    "unstyledTrailingPunctuation": ".,;:!?]",
+    "definitionExcludePatterns": []
+  },
+  "metadataExtraction": {
+    "titlePatterns": [
+      "(?im)^\\s*(?<value>[^\\r\\n]{5,})\\s*$"
+    ],
+    "enactmentNumberPatterns": [
+      "(?i)(?<value>(?:(?:[\\p{L}]{1,4}\\.\\s+)?P\\.?\\s*U\\.?|Enactment|Enakmen|Undang[- ]Undang(?:\\s+Kecil)?|Peraturan|Perintah|Notis)\\s*(?:[A-Z]{1,3}\\s*)?\\d+(?:\\s*/\\s*\\d{4})?)"
+    ],
+    "statePatterns": [
+      "(?im)^\\s*(?:NEGERI|STATE\\s+OF)\\s+(?<value>[\\p{L}][\\p{L} .\\'-]{0,45}?)\\s*$",
+      "(?i)GOVERNMENT\\s+OF\\s+(?<value>[\\p{L}][\\p{L} .\\'-]{0,45}?)\\s+GAZETTE"
+    ],
+    "documentTypePatterns": [
+      "(?i)\\b(?<value>By[- ]laws?|Undang[- ]Undang(?:\\s+Kecil)?|Enactment|Enakmen|Regulations?|Peraturan|Orders?|Perintah|Notices?|Notis)\\b"
+    ],
+    "documentTypeValues": {
+      "By-laws": "BYL",
+      "By-Laws": "BYL",
+      "Undang-Undang Kecil": "BYL",
+      "Undang-undang kecil": "BYL",
+      "Regulation": "REG",
+      "Regulations": "REG",
+      "Peraturan": "REG",
+      "Order": "ORD",
+      "Orders": "ORD",
+      "Perintah": "ORD",
+      "Notice": "NOT",
+      "Notices": "NOT",
+      "Notis": "NOT",
+      "Enactment": "",
+      "Enakmen": "",
+      "Undang-Undang": "BYL"
+    },
+    "yearPatterns": [
+      "(?<!\\d)(?<value>(?:18|19|20|21)\\d{2})(?!\\d)"
+    ],
+    "requiredFields": [
+      "title",
+      "gazetteDate",
+      "instrumentNumber",
+      "documentType",
+      "year"
+    ],
+    "fallbackValues": {
+      "countryCode": "MY",
+      "stateCode": "UNK",
+      "year": "0000",
+      "documentTypeCode": "SBL"
+    },
+    "stateCodes": {
+      "Johor": "JH",
+      "Johore": "JH",
+      "Kedah": "KD",
+      "Kelantan": "KN",
+      "Melaka": "ML",
+      "Malacca": "ML",
+      "Negeri Sembilan": "NS",
+      "Pahang": "PH",
+      "Perak": "PK",
+      "Perlis": "PL",
+      "Pulau Pinang": "PP",
+      "Penang": "PP",
+      "Sabah": "SB",
+      "Sarawak": "SW",
+      "Selangor": "SG",
+      "Terengganu": "TR",
+      "Trengganu": "TR",
+      "Kuala Lumpur": "KL",
+      "Labuan": "LB",
+      "Putrajaya": "PJ"
+    },
+    "languageCodes": {
+      "ENGLISH": "EN",
+      "MALAYSIAN": "BM"
+    },
+    "documentTypeIdCodes": {
+      "By-laws": "BYL",
+      "By-Laws": "BYL",
+      "Undang-Undang Kecil": "BYL",
+      "Undang-undang kecil": "BYL",
+      "Regulation": "REG",
+      "Regulations": "REG",
+      "Peraturan": "REG",
+      "Order": "ORD",
+      "Orders": "ORD",
+      "Perintah": "ORD",
+      "Notice": "NOT",
+      "Notices": "NOT",
+      "Notis": "NOT",
+      "Rule": "RUL",
+      "Rules": "RUL",
+      "Enactment": "ENACT",
+      "Enakmen": "ENAK",
+      "Undang-Undang": "BYL"
+    },
+    "fallbackIdFormat": "{countryCode}_{stateCode}_{languageCode}_{documentTypeCode}_{year}_{contentHash}",
+    "fallbackIdHashLength": 16
+  },
+  "scheduleDetection": {
+    "headingPatterns": [
+      {
+        "language": "ENGLISH",
+        "pattern": "(?i)^\\s*(?:(?<ordinal>[\\p{L}\\d]+(?:\\s+[\\p{L}\\d]+)?)\\s+(?:schedule|appendix)|(?:schedule|appendix)\\s+(?<ordinal>[\\p{L}\\d]+(?:\\s+[\\p{L}\\d]+)?))\\s*$"
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "(?i)^\\s*(?:(?<ordinal>[\\p{L}\\d]+(?:\\s+[\\p{L}\\d]+)?)\\s+(?:jadual|lampiran)|(?:jadual|lampiran)\\s+(?<ordinal>[\\p{L}\\d]+(?:\\s+[\\p{L}\\d]+)?))\\s*$"
+      }
+    ],
+    "tableKeywords": [
+      {
+        "language": "ENGLISH",
+        "pattern": "(?i)\\b(?:table|row|column|form|amount|fee|rate)\\b"
+      },
+      {
+        "language": "MALAYSIAN",
+        "pattern": "(?i)\\b(?:jadual|baris|lajur|borang|amaun|fi|kadar)\\b"
+      }
+    ],
+    "englishOrdinalMap": {
+      "first": 1,
+      "second": 2,
+      "third": 3,
+      "fourth": 4,
+      "fifth": 5,
+      "sixth": 6,
+      "seventh": 7,
+      "eighth": 8,
+      "ninth": 9,
+      "tenth": 10,
+      "eleventh": 11,
+      "twelfth": 12,
+      "thirteenth": 13,
+      "fourteenth": 14,
+      "fifteenth": 15,
+      "sixteenth": 16,
+      "seventeenth": 17,
+      "eighteenth": 18,
+      "nineteenth": 19,
+      "twentieth": 20
+    },
+    "malaysianOrdinalMap": {
+      "pertama": 1,
+      "kedua": 2,
+      "ketiga": 3,
+      "keempat": 4,
+      "kelima": 5,
+      "keenam": 6,
+      "ketujuh": 7,
+      "kelapan": 8,
+      "kesembilan": 9,
+      "kesepuluh": 10,
+      "kesebelas": 11,
+      "kedua belas": 12,
+      "ketiga belas": 13,
+      "keempat belas": 14,
+      "kelima belas": 15,
+      "keenam belas": 16,
+      "ketujuh belas": 17,
+      "kelapan belas": 18,
+      "kesembilan belas": 19,
+      "kedua puluh": 20
+    },
+    "numericOrdinalPatterns": [
+      "(?<value>\\d{1,3})(?:st|nd|rd|th)?",
+      "(?<value>\\d{1,3})"
+    ],
+    "centerTolerance": 48,
+    "tableColumnGap": 22,
+    "minimumRows": 2
+  }
+}

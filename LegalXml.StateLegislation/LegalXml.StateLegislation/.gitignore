@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+*.user
+*.suo
+*.cache
+*.tmp
+*.log
+.LegalXml.StateLegislation
