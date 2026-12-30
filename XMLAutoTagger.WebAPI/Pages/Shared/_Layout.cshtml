@@ -344,6 +344,18 @@ body{font-family:var(--font);background:var(--bg);color:var(--tp);font-size:13px
 
 </div>
 
+<script>
+  (function () {
+    const sbNav = document.querySelector('.sb-nav');
+    if (!sbNav) return;
+    const active = sbNav.querySelector('a.nav-item.active') || sbNav.querySelector('.nav-item.active');
+    if (!active) return;
+    const navRect = sbNav.getBoundingClientRect();
+    const actRect = active.getBoundingClientRect();
+    const offset = actRect.top - navRect.top + sbNav.scrollTop;
+    sbNav.scrollTop = Math.max(0, offset - (sbNav.clientHeight / 2) + (actRect.height / 2));
+  })();
+</script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
