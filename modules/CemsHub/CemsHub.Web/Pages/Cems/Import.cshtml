@@ -1,0 +1,71 @@
+@page "/Cems/Import"
+@model CemsHub.Web.Pages.Cems.ImportModel
+@{
+    ViewData["Title"] = "One-Time Import";
+    ViewData["PageHeading"] = "One-Time Excel Import (.xlsx)";
+    ViewData["PageSubtitle"] = "Safe package inspection, AES-256-GCM encrypted archival, and automatic validation rules";
+    ViewData["ActivePage"] = "CemsImport";
+}
+
+<div id="impMsg" style="display:none;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+
+<div class="card" id="uploadCard" style="max-width:720px;margin-bottom:16px;">
+  <div class="card-hdr"><div class="card-title"><i class="ti ti-file-spreadsheet"></i> Upload Subscriber Workbook</div></div>
+  <div class="card-body">
+    <p style="font-size:12.5px;color:var(--tm);margin-top:0;">
+      First sheet columns: <strong>Full name, Email, Organisation, Phone, Prime, Pulse, Office users, Subscribers</strong>. Mark chosen items with <code>Y</code>. Max 50 MB.
+    </p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <input id="xlsxFile" type="file" accept=".xlsx" class="inp" style="max-width:360px;" />
+      <button type="button" class="btn btn-sm btn-accent" onclick="doImport()"><i class="ti ti-upload"></i> Upload &amp; Import</button>
+    </div>
+  </div>
+</div>
+
+<div id="doneCard" class="card" style="display:none;max-width:720px;">
+  <div class="card-body">
+    <div style="font-weight:600;color:#166534;">The one-time import is already complete.</div>
+    <div style="font-size:12.5px;color:var(--tm);margin-top:4px;">Use <a href="/Cems/Edit">Add Subscriber</a> to add new people individually.</div>
+  </div>
+</div>
+
+<div id="jobResult" class="card" style="display:none;max-width:720px;">
+  <div class="card-hdr"><div class="card-title" id="jobTitle">Import Result</div><a id="jobDl" class="btn btn-xs" href="#">Download Original .xlsx</a></div>
+  <div class="card-body"><ul id="jobErrs" style="font-size:12px;color:#991b1b;margin:0;padding-left:18px;"></ul></div>
+</div>
+
+@section Scripts {
+<script>
+  function showMsg(txt, ok) {
+    const el = document.getElementById('impMsg');
+    el.textContent = txt;
+    el.style.display = 'block';
+    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.style.color = ok ? '#166534' : '#991b1b';
+  }
+  async function checkStatus() {
+    const d = await (await fetch('/api/v1/cems/imports/status')).json();
+    if (d.hasImported) {
+      document.getElementById('uploadCard').style.display = 'none';
+      document.getElementById('doneCard').style.display = 'block';
+    }
+  }
+  async function doImport() {
+    const f = document.getElementById('xlsxFile').files[0];
+    if (!f) { showMsg('Choose an .xlsx file first.', false); return; }
+    const fd = new FormData();
+    fd.append('file', f);
+    const r = await fetch('/api/v1/cems/imports', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) { showMsg((d.errors || ['Import failed.']).join(' '), false); return; }
+    showMsg(`Imported ${d.imported} row(s), rejected ${d.rejected}.`, true);
+    document.getElementById('jobTitle').textContent = `${d.imported} imported, ${d.rejected} rejected`;
+    document.getElementById('jobDl').href = `/api/v1/cems/imports/${d.id}/file`;
+    document.getElementById('jobErrs').innerHTML = (d.errors || '').split('\n').filter(Boolean).map(l => `<li>${l.replace(/[&<>"']/g,'')}</li>`).join('');
+    document.getElementById('jobResult').style.display = 'block';
+    await checkStatus();
+  }
+  document.addEventListener('DOMContentLoaded', checkStatus);
+</script>
+}

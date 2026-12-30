@@ -11,6 +11,12 @@
     <Project Path="modules/EjtAdmin/EjtAdmin.Infrastructure/EjtAdmin.Infrastructure.csproj" />
     <Project Path="modules/EjtAdmin/EjtAdmin.Web/EjtAdmin.Web.csproj" />
   </Folder>
+  <Folder Name="/modules/CemsHub/">
+    <Project Path="modules/CemsHub/CemsHub.Domain/CemsHub.Domain.csproj" />
+    <Project Path="modules/CemsHub/CemsHub.Application/CemsHub.Application.csproj" />
+    <Project Path="modules/CemsHub/CemsHub.Infrastructure/CemsHub.Infrastructure.csproj" />
+    <Project Path="modules/CemsHub/CemsHub.Web/CemsHub.Web.csproj" />
+  </Folder>
   <Folder Name="/modules/StateLegislation/">
     <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Contracts/LegalXml.Contracts.csproj" />
     <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Parsers/LegalXml.Parsers.csproj" />

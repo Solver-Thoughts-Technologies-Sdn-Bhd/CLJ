@@ -1,0 +1,121 @@
+@page "/Cems/Edit/{id:guid?}"
+@model CemsHub.Web.Pages.Cems.EditModel
+@{
+    ViewData["Title"] = Model.Id.HasValue ? "Edit Subscriber" : "Add Subscriber";
+    ViewData["PageHeading"] = Model.Id.HasValue ? "Edit Subscriber" : "Add Subscriber";
+    ViewData["PageSubtitle"] = "Email validation rules and permanent opt-out suppressions are enforced automatically";
+    ViewData["ActivePage"] = "CemsSubscribers";
+}
+
+<div class="card" style="max-width:760px;">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-user-edit"></i> @(Model.Id.HasValue ? "Update Subscriber" : "New Subscriber")</div>
+    <a href="/Cems/Subscribers" class="btn btn-xs"><i class="ti ti-arrow-left"></i> Back</a>
+  </div>
+  <div class="card-body">
+    <div id="msgBox" style="display:none;padding:10px 12px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div>
+        <label class="ch-lbl">FULL NAME *</label>
+        <input id="fName" class="inp" placeholder="e.g. Ahmad Faizal bin Ismail" />
+      </div>
+      <div>
+        <label class="ch-lbl">EMAIL ADDRESS *</label>
+        <input id="fEmail" type="email" class="inp" placeholder="name@example.com" />
+      </div>
+      <div>
+        <label class="ch-lbl">ORGANISATION</label>
+        <input id="fOrg" class="inp" placeholder="Company or institution" />
+      </div>
+      <div>
+        <label class="ch-lbl">CONTACT NUMBER (MALAYSIA) *</label>
+        <input id="fPhone" class="inp" placeholder="012-345 6789" />
+      </div>
+      <div>
+        <label class="ch-lbl">USER STATUS</label>
+        <select id="fStatus" class="inp">
+          <option value="Active">Active</option>
+          <option value="NotActive">Not active</option>
+          <option value="Locked">Locked</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <label class="ch-lbl">SUBSCRIPTION GROUPS *</label>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;padding:10px 12px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;">
+        <label><input type="checkbox" class="grp-chk" value="Prime" /> Prime</label>
+        <label><input type="checkbox" class="grp-chk" value="Pulse" /> Pulse</label>
+        <label><input type="checkbox" class="grp-chk" value="OfficeUsers" /> Office users</label>
+        <label><input type="checkbox" class="grp-chk" value="Subscribers" /> Subscribers</label>
+      </div>
+      <div id="optNote" style="display:none;font-size:11.5px;color:#991b1b;margin-top:6px;"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button type="button" class="btn btn-sm btn-accent" onclick="saveSub()"><i class="ti ti-device-floppy"></i> Save Subscriber</button>
+      <a href="/Cems/Subscribers" class="btn btn-sm">Cancel</a>
+    </div>
+  </div>
+</div>
+
+<style>.ch-lbl{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--tm);margin-bottom:5px;}</style>
+
+@section Scripts {
+<script>
+  const subId = '@(Model.Id?.ToString() ?? "")';
+  function showMsg(txt, ok) {
+    const el = document.getElementById('msgBox');
+    el.innerHTML = txt;
+    el.style.display = 'block';
+    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.style.color = ok ? '#166534' : '#991b1b';
+  }
+  async function loadExisting() {
+    if (!subId) return;
+    const r = await fetch('/api/v1/cems/subscribers/' + subId);
+    if (!r.ok) { showMsg('Subscriber not found.', false); return; }
+    const d = await r.json();
+    document.getElementById('fName').value = d.fullName || '';
+    document.getElementById('fEmail').value = d.email || '';
+    document.getElementById('fOrg').value = d.organisation || '';
+    document.getElementById('fPhone').value = d.phone || '';
+    document.getElementById('fStatus').value = d.status || 'Active';
+    document.querySelectorAll('.grp-chk').forEach(chk => {
+      chk.checked = (d.selected || []).includes(chk.value);
+      if ((d.optedOut || []).includes(chk.value)) chk.disabled = true;
+    });
+    if ((d.optedOut || []).length) {
+      const n = document.getElementById('optNote');
+      n.textContent = 'Opted-out (locked): ' + d.optedOut.join(', ');
+      n.style.display = 'block';
+    }
+  }
+  async function saveSub() {
+    const body = {
+      id: subId || null,
+      fullName: document.getElementById('fName').value.trim(),
+      email: document.getElementById('fEmail').value.trim(),
+      organisation: document.getElementById('fOrg').value.trim(),
+      phone: document.getElementById('fPhone').value.trim(),
+      status: document.getElementById('fStatus').value,
+      selected: Array.from(document.querySelectorAll('.grp-chk:checked')).map(c => c.value)
+    };
+    const r = await fetch('/api/v1/cems/subscribers', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      let msgs = [];
+      if (Array.isArray(d.errors)) msgs = d.errors;
+      else if (d.errors && typeof d.errors === 'object') msgs = Object.values(d.errors).flat();
+      else if (d.title) msgs = [d.title];
+      showMsg(msgs.length ? msgs.join('<br/>') : 'Validation failed.', false);
+      return;
+    }
+    window.location.href = '/Cems/Subscribers';
+  }
+  document.addEventListener('DOMContentLoaded', loadExisting);
+</script>
+}

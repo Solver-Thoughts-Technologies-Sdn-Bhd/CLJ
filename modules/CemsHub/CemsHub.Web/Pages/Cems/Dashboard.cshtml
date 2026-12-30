@@ -1,0 +1,93 @@
+@page "/Cems/Dashboard"
+@model CemsHub.Web.Pages.Cems.DashboardModel
+@{
+    ViewData["Title"] = "CEMS Dashboard";
+    ViewData["PageHeading"] = "CEMS Hub Dashboard";
+    ViewData["PageSubtitle"] = "Subscriber list health, group counts, and opt-out metrics from PostgreSQL";
+    ViewData["ActivePage"] = "CemsDashboard";
+}
+
+<style>
+  .ch-kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:16px; }
+  .ch-kpi-card { text-decoration:none; color:inherit; padding:16px; transition:border-color .15s,box-shadow .15s; }
+  .ch-kpi-card:hover { border-color:var(--ta,#1d4ed8); box-shadow:0 4px 12px rgba(15,23,42,.06); }
+  .ch-lbl { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--tm); }
+  .ch-val { font-size:28px; font-weight:700; margin:6px 0; line-height:1.1; }
+  @@media(max-width:960px){ .ch-kpi-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+</style>
+
+<div class="ch-kpi-grid">
+  <a href="/Cems/Subscribers" class="card ch-kpi-card">
+    <div class="ch-lbl">Total Subscribers</div>
+    <div class="ch-val" id="kTotal" style="color:var(--ta);">—</div>
+    <div style="font-size:11.5px;color:var(--tm);" id="kStatusSub">Loading...</div>
+  </a>
+  <a href="/Cems/Cleaning" class="card ch-kpi-card">
+    <div class="ch-lbl">List Health</div>
+    <div class="ch-val" id="kHealth" style="color:#16a34a;">—</div>
+    <div style="font-size:11.5px;color:var(--tm);" id="kCleanSub">Loading...</div>
+  </a>
+  <a href="/Cems/Cleaning" class="card ch-kpi-card">
+    <div class="ch-lbl">Cleaning Queue</div>
+    <div class="ch-val" id="kQueue" style="color:#d97706;">—</div>
+    <div style="font-size:11.5px;color:var(--tm);">Records needing review</div>
+  </a>
+  <a href="/Cems/OptOut" class="card ch-kpi-card">
+    <div class="ch-lbl">Opted-Out Subscribers</div>
+    <div class="ch-val" id="kOpt" style="color:#dc2626;">—</div>
+    <div style="font-size:11.5px;color:var(--tm);" id="kOptSub">Loading...</div>
+  </a>
+</div>
+
+<div class="g2" style="gap:16px;margin-bottom:16px;">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-users-group"></i> Subscription Groups (Active)</div>
+      <a href="/Cems/Edit" class="btn btn-xs btn-accent"><i class="ti ti-plus"></i> Add Subscriber</a>
+    </div>
+    <div class="card-body">
+      <table class="tbl" style="width:100%;">
+        <thead><tr><th>Group</th><th style="width:80px;">Subscribed</th><th style="width:80px;">Opted Out</th></tr></thead>
+        <tbody id="grpBody"><tr><td colspan="3" style="text-align:center;color:var(--tm);padding:16px;">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-title"><i class="ti ti-bolt"></i> Quick Actions</div></div>
+    <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <a href="/Cems/Subscribers" class="btn btn-sm btn-accent" style="justify-content:center;"><i class="ti ti-address-book"></i> Master Database</a>
+      <a href="/Cems/Edit" class="btn btn-sm" style="justify-content:center;"><i class="ti ti-user-plus"></i> Add Subscriber</a>
+      <a href="/Cems/Cleaning" class="btn btn-sm" style="justify-content:center;"><i class="ti ti-sparkles"></i> Cleaning &amp; Rules</a>
+      <a href="/Cems/OptOut" class="btn btn-sm" style="justify-content:center;"><i class="ti ti-mail-off"></i> Opt-Out Console</a>
+      <a href="/Cems/Import" class="btn btn-sm" style="justify-content:center;grid-column:span 2;"><i class="ti ti-file-spreadsheet"></i> One-Time Excel Import (.xlsx)</a>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  async function loadDash() {
+    const d = await (await fetch('/api/v1/cems/dashboard-summary')).json();
+    document.getElementById('kTotal').textContent = d.total ?? 0;
+    document.getElementById('kStatusSub').textContent = `${d.active ?? 0} active · ${d.notActive ?? 0} not active · ${d.locked ?? 0} locked`;
+    document.getElementById('kHealth').textContent = (d.healthPercent ?? 100) + '%';
+    document.getElementById('kCleanSub').textContent = `${d.cleanCount ?? 0} clean records`;
+    document.getElementById('kQueue').textContent = d.queueCount ?? 0;
+    document.getElementById('kOpt').textContent = d.optedOutSubscribersCount ?? d.optOutEvents ?? 0;
+    document.getElementById('kOptSub').textContent = `${d.optOutEvents ?? 0} recorded event(s)`;
+
+    const grp = d.groupCounts || {};
+    const opt = d.optOutCounts || {};
+    document.getElementById('grpBody').innerHTML = Object.keys(grp).map(k => {
+      const key = k === 'Office users' ? 'OfficeUsers' : k;
+      return `<tr>
+        <td><a href="/Cems/Subscribers?item=${encodeURIComponent(key)}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(k)}</a></td>
+        <td><strong>${grp[k]}</strong></td>
+        <td style="color:#dc2626;">${opt[k] ?? 0}</td>
+      </tr>`;
+    }).join('');
+  }
+  document.addEventListener('DOMContentLoaded', loadDash);
+</script>
+}

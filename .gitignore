@@ -5,6 +5,7 @@ LegalPdfConverter
 NlcPdfToXml
 PDF_Reading_Sample_V1
 EjtAdmin (4)
+CemsHub-net10
 # Build artifacts
 **/bin/
 **/obj/

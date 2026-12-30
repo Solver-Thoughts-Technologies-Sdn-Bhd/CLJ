@@ -1,0 +1,84 @@
+@page "/Cems/Cleaning"
+@model CemsHub.Web.Pages.Cems.CleaningModel
+@{
+    ViewData["Title"] = "Cleaning & Rules";
+    ViewData["PageHeading"] = "Email Cleaning & Validation Rules";
+    ViewData["PageSubtitle"] = "Monitor list health, toggle validation rules, and fix flagged subscriber records";
+    ViewData["ActivePage"] = "CemsCleaning";
+}
+
+<div id="ruleMsg" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:12.5px;"></div>
+
+<div class="g2" style="gap:16px;margin-bottom:16px;">
+  <div class="card">
+    <div class="card-hdr"><div class="card-title"><i class="ti ti-heartbeat"></i> List Health</div></div>
+    <div class="card-body">
+      <div style="font-size:34px;font-weight:700;color:#16a34a;" id="healthPct">—</div>
+      <div style="height:8px;background:var(--s3,#e2e8f0);border-radius:99px;overflow:hidden;margin:10px 0;">
+        <div id="healthBar" style="height:100%;width:0%;background:#16a34a;transition:width .3s;"></div>
+      </div>
+      <div id="healthSub" style="font-size:12px;color:var(--tm);">Loading...</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-title"><i class="ti ti-shield-check"></i> Validation Rules</div></div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+      <div style="font-size:11.5px;color:var(--tm);">Email syntax and duplicate checks are always enabled.</div>
+      <label><input type="checkbox" id="rDisp" /> Reject temporary / disposable mailbox domains</label>
+      <label><input type="checkbox" id="rRole" /> Hold role accounts (except Office users)</label>
+      <label><input type="checkbox" id="rTypo" /> Flag common domain typos (gmial, yaho, hotmial)</label>
+      <div><button type="button" class="btn btn-sm btn-accent" onclick="saveRules()"><i class="ti ti-device-floppy"></i> Save Rules</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title"><i class="ti ti-alert-triangle"></i> Cleaning Queue</div>
+    <span id="qCount" style="font-size:12px;color:var(--tm);">Loading...</span>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <table class="tbl" style="width:100%;table-layout:fixed;">
+      <thead><tr><th style="width:24%;">Name</th><th style="width:26%;">Email</th><th style="width:36%;">Issue</th><th style="width:14%;text-align:right;">Action</th></tr></thead>
+      <tbody id="qBody"><tr><td colspan="4" style="text-align:center;color:var(--tm);padding:20px;">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  async function loadCleaning() {
+    const d = await (await fetch('/api/v1/cems/cleaning')).json();
+    document.getElementById('healthPct').textContent = (d.healthPercent ?? 100) + '%';
+    document.getElementById('healthBar').style.width = (d.healthPercent ?? 100) + '%';
+    const q = d.queue || [];
+    document.getElementById('healthSub').textContent = `${d.cleanCount ?? 0} clean, ${q.length} to review, of ${d.total ?? 0} records.`;
+    document.getElementById('rDisp').checked = !!d.rules?.blockDisposable;
+    document.getElementById('rRole').checked = !!d.rules?.holdRoleAccounts;
+    document.getElementById('rTypo').checked = !!d.rules?.blockTypos;
+    document.getElementById('qCount').textContent = `${q.length} flagged`;
+    document.getElementById('qBody').innerHTML = q.length ? q.map(x => `<tr>
+      <td style="font-weight:600;">${esc(x.fullName)}</td>
+      <td style="font-size:12px;">${esc(x.email)}</td>
+      <td><span class="badge" style="background:#fef3c7;color:#92400e;">${esc(x.problem)}</span></td>
+      <td style="text-align:right;"><a href="/Cems/Edit/${x.id}" class="btn btn-xs btn-accent">Fix</a></td>
+    </tr>`).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--tm);padding:20px;">Nothing to review — list is clean!</td></tr>';
+  }
+  async function saveRules() {
+    await fetch('/api/v1/cems/rules', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        blockDisposable: document.getElementById('rDisp').checked,
+        holdRoleAccounts: document.getElementById('rRole').checked,
+        blockTypos: document.getElementById('rTypo').checked
+      })
+    });
+    const el = document.getElementById('ruleMsg');
+    el.textContent = 'Validation rules saved.';
+    el.style.display = 'block';
+    await loadCleaning();
+  }
+  document.addEventListener('DOMContentLoaded', loadCleaning);
+</script>
+}

@@ -109,6 +109,7 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "lookup", Name = "Lookup", Order = (short)45 },
                 new { Code = "caselaw_lookup", Name = "Case Law Lookup", Order = (short)47 },
                 new { Code = "ejt_admin", Name = "e-JT Admin", Order = (short)35 },
+                new { Code = "cems_hub", Name = "CEMS Hub", Order = (short)38 },
                 new { Code = "admin", Name = "Admin", Order = (short)50 },
             };
 
@@ -209,6 +210,13 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "ejt_issues", Name = "e-JT Issues", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-books", Route = "/Ejt/Issues", Sort = (short)20, Parent = (string?)null },
                 new { Code = "ejt_approvals", Name = "e-JT Approvals", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-checks", Route = "/Ejt/Approvals", Sort = (short)30, Parent = (string?)null },
                 new { Code = "ejt_email_blast", Name = "Email Blast", Group = "e-JT Admin", GroupOrder = (short)35, Icon = "ti-mail-fast", Route = "/Ejt/EmailBlast", Sort = (short)40, Parent = (string?)null },
+
+                // CEMS Hub (38) - Plug-and-play module
+                new { Code = "cems_dashboard", Name = "CEMS Dashboard", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-layout-dashboard", Route = "/Cems/Dashboard", Sort = (short)10, Parent = (string?)null },
+                new { Code = "cems_subscribers", Name = "Subscribers", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-address-book", Route = "/Cems/Subscribers", Sort = (short)20, Parent = (string?)null },
+                new { Code = "cems_cleaning", Name = "Cleaning & Rules", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-sparkles", Route = "/Cems/Cleaning", Sort = (short)30, Parent = (string?)null },
+                new { Code = "cems_optout", Name = "Opt-Out Console", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-mail-off", Route = "/Cems/OptOut", Sort = (short)40, Parent = (string?)null },
+                new { Code = "cems_import", Name = "One-Time Import", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-file-spreadsheet", Route = "/Cems/Import", Sort = (short)50, Parent = (string?)null },
 
                 // OCR (40)
                 new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "OCR", GroupOrder = (short)40, Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = (short)10, Parent = (string?)null },
