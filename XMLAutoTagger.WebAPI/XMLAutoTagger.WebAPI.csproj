@@ -19,6 +19,7 @@
     <ProjectReference Include="..\XMLAutoTagger.Infrastructure\XMLAutoTagger.Infrastructure.csproj" />
     <ProjectReference Include="..\modules\EjtAdmin\EjtAdmin.Web\EjtAdmin.Web.csproj" />
     <ProjectReference Include="..\modules\CemsHub\CemsHub.Web\CemsHub.Web.csproj" />
+    <ProjectReference Include="..\modules\TemplateHub\TemplateHub.Web\TemplateHub.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -218,6 +218,10 @@ namespace XMLAutoTagger.Infrastructure.Persistence
                 new { Code = "cems_optout", Name = "Opt-Out Console", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-mail-off", Route = "/Cems/OptOut", Sort = (short)40, Parent = (string?)null },
                 new { Code = "cems_import", Name = "One-Time Import", Group = "CEMS Hub", GroupOrder = (short)38, Icon = "ti-file-spreadsheet", Route = "/Cems/Import", Sort = (short)50, Parent = (string?)null },
 
+                // Template Hub (39) - Plug-and-play module
+                new { Code = "th_templates", Name = "Templates Library", Group = "Template Hub", GroupOrder = (short)39, Icon = "ti-layout-grid", Route = "/TemplateHub/Templates", Sort = (short)10, Parent = (string?)null },
+                new { Code = "th_editor", Name = "Design Engine", Group = "Template Hub", GroupOrder = (short)39, Icon = "ti-palette", Route = "/TemplateHub/Editor", Sort = (short)20, Parent = (string?)null },
+
                 // OCR (40)
                 new { Code = "article_extractor", Name = "Article & OCR Extractor", Group = "OCR", GroupOrder = (short)40, Icon = "ti-file-text", Route = "/ArticleExtractor", Sort = (short)10, Parent = (string?)null },
                 new { Code = "ocr_scanned", Name = "Scanned PDF", Group = "OCR", GroupOrder = (short)40, Icon = "ti-scan", Route = "/Ocr/Scanned", Sort = (short)20, Parent = (string?)null },

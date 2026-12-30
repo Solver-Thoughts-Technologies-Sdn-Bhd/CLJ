@@ -1,5 +1,6 @@
 using CemsHub.Web;
 using EjtAdmin.Web;
+using TemplateHub.Web;
 using XMLAutoTagger.Application;
 using XMLAutoTagger.Infrastructure;
 using XMLAutoTagger.Infrastructure.Persistence;
@@ -14,6 +15,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddEjtAdminModule(builder.Configuration);
 builder.Services.AddCemsHubModule(builder.Configuration);
+builder.Services.AddTemplateHubModule(builder.Configuration);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -101,6 +103,7 @@ app.MapControllers();
 app.MapRazorPages();
 app.MapEjtAdminModule();
 await app.MapCemsHubModuleAsync();
+await app.MapTemplateHubModuleAsync();
 
 app.MapGet("/", (HttpContext context) =>
 {

@@ -1,0 +1,511 @@
+@page "/TemplateHub/Editor/{id:guid?}"
+@model TemplateHub.Web.Pages.TemplateHub.EditorModel
+@{
+    ViewData["Title"] = "Template Design Engine";
+    ViewData["PageHeading"] = "TemplateHub Design Engine";
+    ViewData["PageSubtitle"] = "Block-based editor for articles, bulletins, journals, legal forms, and flowcharts";
+    ViewData["ActivePage"] = "TemplateHubEditor";
+}
+
+<style>
+  .ed-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:var(--sf); border:1px solid var(--bd); border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+  .ed-shell { display:grid; grid-template-columns:210px minmax(0,1fr) 270px; gap:12px; align-items:start; }
+  .ed-pal-btn { width:100%; display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--bd); background:var(--sf); border-radius:6px; font-size:12px; cursor:grab; text-align:left; margin-bottom:6px; user-select:none; }
+  .ed-pal-btn:active { cursor:grabbing; }
+  .ed-pal-btn:hover { border-color:var(--ta,#1d4ed8); background:#eff6ff; color:#1d4ed8; }
+  .ed-pal-btn .grip { margin-left:auto; color:#94a3b8; font-size:13px; }
+  .ed-canvas { background:#e2e8f0; border-radius:8px; padding:20px; min-height:580px; overflow:auto; display:flex; flex-direction:column; align-items:center; }
+  .ed-sheet { background:#fff; width:740px; max-width:100%; box-shadow:0 8px 28px rgba(15,23,42,.12); border-radius:4px; transform-origin:top center; }
+  .ed-doc-drop { min-height:420px; transition:background .12s; }
+  .ed-doc-drop.drag-over { background:rgba(219,234,254,.28); outline:2px dashed #3b82f6; outline-offset:-6px; border-radius:4px; }
+  .ed-block { position:relative; border:1px dashed transparent; border-radius:4px; padding:6px 8px; margin-bottom:6px; cursor:grab; transition:border-color .12s,background .12s,opacity .12s; }
+  .ed-block:active { cursor:grabbing; }
+  .ed-block.dragging { opacity:.4; border-color:#3b82f6; }
+  .ed-block.drop-before { border-top:3px solid #2563eb !important; border-top-left-radius:0; border-top-right-radius:0; }
+  .ed-block.drop-after { border-bottom:3px solid #2563eb !important; border-bottom-left-radius:0; border-bottom-right-radius:0; }
+  .ed-block:hover { border-color:#93c5fd; background:rgba(239,246,255,.35); }
+  .ed-block.sel { border-color:#2563eb; border-style:solid; background:rgba(239,246,255,.5); }
+  .ed-block-tools { display:none; position:absolute; right:4px; top:-12px; gap:3px; background:#0f172a; padding:2px 4px; border-radius:4px; z-index:5; }
+  .ed-block.sel .ed-block-tools, .ed-block:hover .ed-block-tools { display:flex; }
+  .ed-block-tools button { border:none; background:none; color:#fff; font-size:11px; cursor:pointer; padding:2px 4px; }
+  .ed-prop label { display:block; font-size:10.5px; font-weight:700; color:var(--tm); text-transform:uppercase; margin:8px 0 3px; }
+  @@media(max-width:1100px){ .ed-shell{ grid-template-columns:1fr; } }
+</style>
+
+<div id="edMsg" style="display:none;padding:9px 14px;border-radius:6px;margin-bottom:10px;font-size:12.5px;"></div>
+
+<div class="ed-bar">
+  <a href="/TemplateHub/Templates" class="btn btn-sm"><i class="ti ti-arrow-left"></i> Library</a>
+  <input id="edName" class="inp" style="width:240px;font-weight:600;" placeholder="Template name..." />
+  <select id="edType" class="inp" style="width:130px;">
+    <option value="article">Article</option>
+    <option value="bulletin">Bulletin</option>
+    <option value="journal">Journal</option>
+    <option value="legal">Legal Form</option>
+    <option value="flowchart">Flowchart</option>
+  </select>
+  <span id="edStatusBadge" class="badge" style="background:#fef3c7;color:#92400e;">Draft</span>
+  <span id="edSavedTxt" style="font-size:11.5px;color:var(--tm);">Ready</span>
+  <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
+    <button type="button" class="btn btn-sm" onclick="zoomBy(-10)">−</button>
+    <span id="edZoomLbl" style="font-size:12px;line-height:30px;min-width:38px;text-align:center;">100%</span>
+    <button type="button" class="btn btn-sm" onclick="zoomBy(10)">+</button>
+    <button type="button" class="btn btn-sm" onclick="previewHtml()"><i class="ti ti-eye"></i> Preview</button>
+    <button type="button" class="btn btn-sm" onclick="exportHtml()"><i class="ti ti-download"></i> Export HTML</button>
+    <button type="button" class="btn btn-sm" style="background:#16a34a;color:#fff;border-color:#16a34a;" onclick="publishTemplate()"><i class="ti ti-check"></i> Publish</button>
+    <button type="button" class="btn btn-sm btn-accent" onclick="saveTemplate()"><i class="ti ti-device-floppy"></i> Save</button>
+  </div>
+</div>
+
+<div class="ed-shell">
+  <!-- Block Palette -->
+  <div class="card">
+    <div class="card-hdr"><div class="card-title"><i class="ti ti-blocks"></i> Blocks</div></div>
+    <div class="card-body" style="padding:10px;">
+      <div style="font-size:10.5px;color:var(--tm);margin-bottom:8px;">Drag onto canvas or click to add</div>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="title" onclick="addBlock('title')"><i class="ti ti-h-1"></i> Title<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="subtitle" onclick="addBlock('subtitle')"><i class="ti ti-h-2"></i> Subtitle<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="heading" onclick="addBlock('heading')"><i class="ti ti-heading"></i> Section Heading<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="text" onclick="addBlock('text')"><i class="ti ti-align-left"></i> Paragraph<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="columns" onclick="addBlock('columns')"><i class="ti ti-columns-2"></i> 2-Column Text<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="quote" onclick="addBlock('quote')"><i class="ti ti-quote"></i> Pull Quote<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="image" onclick="addBlock('image')"><i class="ti ti-photo"></i> Image Placeholder<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="field" onclick="addBlock('field')"><i class="ti ti-forms"></i> Form Field<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="divider" onclick="addBlock('divider')"><i class="ti ti-minus"></i> Divider<i class="ti ti-grip-vertical grip"></i></button>
+      <button type="button" class="ed-pal-btn" draggable="true" data-kind="spacer" onclick="addBlock('spacer')"><i class="ti ti-spacing-vertical"></i> Spacer<i class="ti ti-grip-vertical grip"></i></button>
+    </div>
+  </div>
+
+  <!-- Live Canvas -->
+  <div class="ed-canvas">
+    <div class="ed-sheet" id="edSheet">
+      <div id="edAccentBar" style="height:6px;background:#2f6bff;"></div>
+      <div id="edDoc" class="ed-doc-drop" style="padding:48px;"></div>
+    </div>
+  </div>
+
+  <!-- Right Design & Properties Panel -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card ed-prop">
+      <div class="card-hdr"><div class="card-title"><i class="ti ti-adjustments"></i> Block Properties</div></div>
+      <div class="card-body" id="edProps" style="padding:12px;font-size:12px;color:var(--tm);">Click a block on the canvas to edit its properties.</div>
+    </div>
+    <div class="card ed-prop">
+      <div class="card-hdr"><div class="card-title"><i class="ti ti-palette"></i> Page Design</div></div>
+      <div class="card-body" style="padding:12px;">
+        <label>Page Size</label>
+        <select id="dPageSize" class="inp" onchange="updateDesign()">
+          <option value="a4">A4</option><option value="letter">Letter</option><option value="web">Web</option>
+        </select>
+        <label>Font Family</label>
+        <select id="dFont" class="inp" onchange="updateDesign()">
+          <option value="serif">Serif (Editorial)</option><option value="sans">Sans-serif (Modern)</option><option value="mono">Monospace</option>
+        </select>
+        <label>Accent Color</label>
+        <input id="dAccent" type="color" value="#2f6bff" style="width:100%;height:32px;border:1px solid var(--bd);border-radius:4px;cursor:pointer;" onchange="updateDesign()" />
+        <label>Margin (px)</label>
+        <input id="dMargin" type="number" min="20" max="96" value="48" class="inp" onchange="updateDesign()" />
+        <label>Base Font Size (px)</label>
+        <input id="dSize" type="number" min="12" max="20" value="14" class="inp" onchange="updateDesign()" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div id="previewModal" class="modal-overlay" style="display:none;">
+  <div class="modal-box" style="max-width:860px;height:85vh;">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-eye"></i> HTML Preview</div>
+      <button type="button" class="btn btn-xs" onclick="document.getElementById('previewModal').style.display='none'">✕</button>
+    </div>
+    <iframe id="previewFrame" style="flex:1;width:100%;border:none;background:#fff;"></iframe>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const INITIAL_ID = '@(Model.TemplateId?.ToString() ?? "")';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  let tplId = INITIAL_ID || null;
+  let tplStatus = 'draft';
+  let blocks = [];
+  let design = { pageSize:'a4', margin:48, columns:1, zoom:100, guides:false, font:'sans', baseSize:14, lineHeight:1.6, accent:'#2f6bff', header:true, footer:true, headerStyle:'accent' };
+  let selIdx = -1;
+  let zoom = 100;
+
+  function showMsg(txt, ok) {
+    const el = document.getElementById('edMsg');
+    el.textContent = txt;
+    el.style.display = 'block';
+    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.style.color = ok ? '#166534' : '#991b1b';
+    setTimeout(() => { el.style.display = 'none'; }, 3500);
+  }
+
+  function fontCss(f) {
+    if (f === 'serif') return 'Georgia, "Times New Roman", serif';
+    if (f === 'mono') return '"Cascadia Code", Consolas, monospace';
+    return 'Inter, system-ui, -apple-system, sans-serif';
+  }
+
+  function renderFlowSvg(flow) {
+    if (!flow || !Array.isArray(flow.nodes) || !flow.nodes.length) return '<div style="padding:20px;color:#64748b;text-align:center;">Empty flowchart</div>';
+    const maxX = Math.max(...flow.nodes.map(n => (n.x || 0) + (n.w || 160))) + 40;
+    const maxY = Math.max(...flow.nodes.map(n => (n.y || 0) + (n.h || 64))) + 40;
+    const byId = Object.fromEntries(flow.nodes.map(n => [n.id, n]));
+    const edges = (flow.edges || []).map(e => {
+      const a = byId[e.from], b = byId[e.to];
+      if (!a || !b) return '';
+      const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
+      const dash = e.dashed ? 'stroke-dasharray="5,4"' : '';
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${esc(flow.ink || '#12224a')}" stroke-width="${flow.stroke || 2}" ${dash} />` +
+        (e.label ? `<text x="${(x1+x2)/2 + 6}" y="${(y1+y2)/2}" font-size="11" fill="#334155">${esc(e.label)}</text>` : '');
+    }).join('');
+    const nodes = flow.nodes.map(n => {
+      const fill = esc(flow.fill || '#e9f0ff'), ink = esc(flow.ink || '#12224a');
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+      let shape = `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${n.shape==='terminator'?n.h/2:8}" fill="${fill}" stroke="${ink}" stroke-width="1.5" />`;
+      if (n.shape === 'decision') {
+        shape = `<polygon points="${cx},${n.y} ${n.x+n.w},${cy} ${cx},${n.y+n.h} ${n.x},${cy}" fill="${fill}" stroke="${ink}" stroke-width="1.5" />`;
+      }
+      return shape + `<text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}">${esc(n.label)}</text>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${maxX} ${maxY}" style="width:100%;height:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">${edges}${nodes}</svg>`;
+  }
+
+  function renderBlockHtml(b, forExport) {
+    const k = String(b.kind || 'text').toLowerCase();
+    const accent = esc(design.accent || '#2f6bff');
+    if (k === 'title') return `<h1 style="margin:0 0 8px;font-size:2em;line-height:1.2;color:${accent};">${esc(b.text)}</h1>`;
+    if (k === 'subtitle') return `<p style="margin:0 0 14px;font-size:1.15em;color:#475569;">${esc(b.text)}</p>`;
+    if (k === 'heading') return `<h2 style="margin:18px 0 8px;font-size:1.3em;border-bottom:2px solid ${accent};padding-bottom:4px;">${esc(b.text)}</h2>`;
+    if (k === 'text') return `<p style="margin:0 0 10px;white-space:pre-wrap;">${esc(b.text)}</p>`;
+    if (k === 'columns') return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:10px 0;"><div style="white-space:pre-wrap;">${esc(b.text)}</div><div style="white-space:pre-wrap;">${esc(b.text2)}</div></div>`;
+    if (k === 'quote') return `<blockquote style="margin:14px 0;padding:10px 16px;border-left:4px solid ${accent};background:#f8fafc;font-style:italic;">"${esc(b.text)}"${b.attribution ? `<footer style="margin-top:6px;font-size:.85em;font-style:normal;color:#64748b;">— ${esc(b.attribution)}</footer>` : ''}</blockquote>`;
+    if (k === 'image') return `<figure style="margin:12px 0;"><div style="height:${b.height || 160}px;background:#f1f5f9;border:1px dashed #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;">${esc(b.label || 'Image')}</div>${b.caption ? `<figcaption style="font-size:12px;color:#64748b;margin-top:4px;">${esc(b.caption)}</figcaption>` : ''}</figure>`;
+    if (k === 'divider') return `<hr style="border:none;border-top:1px solid #cbd5e1;margin:16px 0;" />`;
+    if (k === 'spacer') return `<div style="height:${b.height || 20}px;"></div>`;
+    if (k === 'flowchart') return renderFlowSvg(b.flow);
+    if (k === 'field') {
+      const ft = String(b.fieldType || 'text').toLowerCase();
+      const req = b.required ? '<span style="color:#dc2626;"> *</span>' : '';
+      if (ft === 'checkbox') return `<label style="display:flex;align-items:center;gap:8px;margin:8px 0;"><input type="checkbox" ${forExport ? '' : 'disabled'} /> <span>${esc(b.label)}${req}</span></label>`;
+      if (ft === 'radio') {
+        const opts = (b.options || '').split(',').map(x => x.trim()).filter(Boolean);
+        return `<div style="margin:8px 0;"><div style="font-weight:600;font-size:.9em;margin-bottom:4px;">${esc(b.label)}${req}</div><div style="display:flex;flex-direction:${b.layout==='horizontal'?'row':'column'};gap:8px;">${opts.map(o => `<label style="display:flex;gap:6px;align-items:center;"><input type="radio" name="${esc(b.name)}" ${forExport?'':'disabled'} />${esc(o)}</label>`).join('')}</div></div>`;
+      }
+      if (ft === 'textarea') return `<div style="margin:8px 0;"><div style="font-weight:600;font-size:.9em;margin-bottom:3px;">${esc(b.label)}${req}</div><textarea rows="3" placeholder="${esc(b.placeholder)}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:4px;" ${forExport?'':'disabled'}></textarea></div>`;
+      return `<div style="margin:8px 0;"><div style="font-weight:600;font-size:.9em;margin-bottom:3px;">${esc(b.label)}${req}</div><input type="${ft==='signature'?'text':esc(ft)}" placeholder="${esc(b.placeholder)}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:4px;${ft==='signature'?'font-style:italic;border-bottom:2px solid #0f172a;':''}" ${forExport?'':'disabled'} /></div>`;
+    }
+    return `<div>${esc(b.text)}</div>`;
+  }
+
+  function renderCanvas() {
+    document.getElementById('edAccentBar').style.background = design.accent || '#2f6bff';
+    const doc = document.getElementById('edDoc');
+    doc.style.padding = (design.margin || 48) + 'px';
+    doc.style.fontFamily = fontCss(design.font);
+    doc.style.fontSize = (design.baseSize || 14) + 'px';
+    doc.style.lineHeight = design.lineHeight || 1.6;
+    doc.innerHTML = blocks.length ? blocks.map((b, i) => `
+      <div class="ed-block ${i === selIdx ? 'sel' : ''}" draggable="true" data-idx="${i}" onclick="selectBlock(${i})">
+        <div class="ed-block-tools">
+          <button type="button" onclick="event.stopPropagation();moveBlock(${i},-1)" title="Move up">↑</button>
+          <button type="button" onclick="event.stopPropagation();moveBlock(${i},1)" title="Move down">↓</button>
+          <button type="button" onclick="event.stopPropagation();dupBlock(${i})" title="Duplicate">⧉</button>
+          <button type="button" onclick="event.stopPropagation();removeBlock(${i})" title="Delete">✕</button>
+        </div>
+        ${renderBlockHtml(b, false)}
+      </div>`).join('') : '<div style="padding:60px 20px;text-align:center;color:#94a3b8;border:2px dashed #cbd5e1;border-radius:8px;">Drag blocks here from the left panel (or click any block to add).</div>';
+    wireCanvasDrag();
+    renderProps();
+  }
+
+  let dragState = null; // { mode: 'new', kind } | { mode: 'move', fromIdx }
+
+  function clearDropHints() {
+    document.querySelectorAll('.drop-before,.drop-after,.drag-over,.dragging').forEach(el =>
+      el.classList.remove('drop-before', 'drop-after', 'drag-over', 'dragging'));
+  }
+
+  function wireCanvasDrag() {
+    const doc = document.getElementById('edDoc');
+    doc.querySelectorAll('.ed-block').forEach(el => {
+      el.addEventListener('dragstart', e => {
+        const idx = +el.dataset.idx;
+        dragState = { mode: 'move', fromIdx: idx };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'move:' + idx);
+        requestAnimationFrame(() => el.classList.add('dragging'));
+      });
+      el.addEventListener('dragend', () => { dragState = null; clearDropHints(); });
+      el.addEventListener('dragover', e => {
+        if (!dragState) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = el.getBoundingClientRect();
+        const before = (e.clientY - rect.top) < rect.height / 2;
+        doc.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+        el.classList.add(before ? 'drop-before' : 'drop-after');
+      });
+      el.addEventListener('dragleave', () => {
+        el.classList.remove('drop-before', 'drop-after');
+      });
+      el.addEventListener('drop', e => {
+        if (!dragState) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = el.getBoundingClientRect();
+        const before = (e.clientY - rect.top) < rect.height / 2;
+        const targetIdx = +el.dataset.idx + (before ? 0 : 1);
+        handleDropAt(targetIdx);
+      });
+    });
+  }
+
+  function handleDropAt(insertIdx) {
+    const st = dragState;
+    dragState = null;
+    clearDropHints();
+    if (!st) return;
+
+    if (st.mode === 'new') {
+      const b = makeBlock(st.kind);
+      blocks.splice(Math.max(0, Math.min(blocks.length, insertIdx)), 0, b);
+      selIdx = blocks.indexOf(b);
+      document.getElementById('edSavedTxt').textContent = 'Unsaved changes';
+      renderCanvas();
+    } else if (st.mode === 'move') {
+      const from = st.fromIdx;
+      if (from < 0 || from >= blocks.length) return;
+      const [item] = blocks.splice(from, 1);
+      const to = from < insertIdx ? insertIdx - 1 : insertIdx;
+      blocks.splice(Math.max(0, Math.min(blocks.length, to)), 0, item);
+      selIdx = blocks.indexOf(item);
+      document.getElementById('edSavedTxt').textContent = 'Unsaved changes';
+      renderCanvas();
+    }
+  }
+
+  function wirePaletteAndCanvasDrop() {
+    document.querySelectorAll('.ed-pal-btn[data-kind]').forEach(btn => {
+      btn.addEventListener('dragstart', e => {
+        dragState = { mode: 'new', kind: btn.dataset.kind };
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('text/plain', 'new:' + btn.dataset.kind);
+      });
+      btn.addEventListener('dragend', () => { dragState = null; clearDropHints(); });
+    });
+
+    const doc = document.getElementById('edDoc');
+    doc.addEventListener('dragover', e => {
+      if (!dragState) return;
+      e.preventDefault();
+      doc.classList.add('drag-over');
+    });
+    doc.addEventListener('dragleave', e => {
+      if (!doc.contains(e.relatedTarget)) doc.classList.remove('drag-over');
+    });
+    doc.addEventListener('drop', e => {
+      if (!dragState) return;
+      e.preventDefault();
+      handleDropAt(blocks.length);
+    });
+  }
+
+  function makeBlock(kind) {
+    const defaults = {
+      title: 'New Title',
+      subtitle: 'Add a concise subtitle here',
+      heading: 'Section Heading',
+      text: 'Enter paragraph text here...',
+      quote: 'Insert a highlighted quote here.',
+      columns: 'Left column content...'
+    };
+    return {
+      id: 'b-' + Math.random().toString(36).slice(2,8),
+      kind,
+      text: defaults[kind] || '',
+      text2: kind === 'columns' ? 'Right column content...' : '',
+      attribution: kind === 'quote' ? 'Source' : '',
+      label: kind === 'field' ? 'New Field' : (kind === 'image' ? 'Image Placeholder' : ''),
+      name: 'field_' + (blocks.length + 1),
+      fieldType: 'text',
+      placeholder: 'Enter value...',
+      options: 'Option 1, Option 2',
+      caption: '',
+      required: false,
+      half: false,
+      dropCap: false,
+      height: kind === 'spacer' ? 24 : 160,
+      flow: null,
+      layout: 'vertical',
+      defaultValue: ''
+    };
+  }
+
+  function renderProps() {
+    const host = document.getElementById('edProps');
+    if (selIdx < 0 || !blocks[selIdx]) {
+      host.innerHTML = 'Click a block on the canvas to edit its properties.';
+      return;
+    }
+    const b = blocks[selIdx];
+    const k = String(b.kind || '').toLowerCase();
+    let html = `<div style="font-weight:700;color:var(--tp);margin-bottom:6px;text-transform:capitalize;">${esc(k)} Block</div>`;
+    if (['title','subtitle','heading','text','quote','columns'].includes(k)) {
+      html += `<label>Text</label><textarea class="inp" rows="3" oninput="blocks[${selIdx}].text=this.value;renderCanvasOnly()">${esc(b.text)}</textarea>`;
+    }
+    if (k === 'columns') {
+      html += `<label>Right Column</label><textarea class="inp" rows="3" oninput="blocks[${selIdx}].text2=this.value;renderCanvasOnly()">${esc(b.text2)}</textarea>`;
+    }
+    if (k === 'quote') {
+      html += `<label>Attribution</label><input class="inp" value="${esc(b.attribution)}" oninput="blocks[${selIdx}].attribution=this.value;renderCanvasOnly()" />`;
+    }
+    if (k === 'image' || k === 'field') {
+      html += `<label>Label</label><input class="inp" value="${esc(b.label)}" oninput="blocks[${selIdx}].label=this.value;renderCanvasOnly()" />`;
+    }
+    if (k === 'image') {
+      html += `<label>Caption</label><input class="inp" value="${esc(b.caption)}" oninput="blocks[${selIdx}].caption=this.value;renderCanvasOnly()" />`;
+    }
+    if (k === 'image' || k === 'spacer') {
+      html += `<label>Height (px)</label><input type="number" class="inp" value="${b.height || 120}" oninput="blocks[${selIdx}].height=+this.value;renderCanvasOnly()" />`;
+    }
+    if (k === 'field') {
+      html += `<label>Field Type</label><select class="inp" onchange="blocks[${selIdx}].fieldType=this.value;renderCanvas()">
+        ${['text','textarea','email','tel','date','select','checkbox','radio','signature'].map(ft => `<option value="${ft}" ${String(b.fieldType).toLowerCase()===ft?'selected':''}>${ft}</option>`).join('')}
+      </select>`;
+      html += `<label>Placeholder</label><input class="inp" value="${esc(b.placeholder)}" oninput="blocks[${selIdx}].placeholder=this.value;renderCanvasOnly()" />`;
+      html += `<label>Options (comma separated)</label><input class="inp" value="${esc(b.options)}" oninput="blocks[${selIdx}].options=this.value;renderCanvasOnly()" />`;
+    }
+    host.innerHTML = html;
+  }
+
+  window.renderCanvasOnly = () => {
+    const doc = document.getElementById('edDoc');
+    if (doc.children[selIdx]) {
+      const wrap = doc.children[selIdx];
+      const tools = wrap.querySelector('.ed-block-tools')?.outerHTML || '';
+      wrap.innerHTML = tools + renderBlockHtml(blocks[selIdx], false);
+    }
+    document.getElementById('edSavedTxt').textContent = 'Unsaved changes';
+  };
+
+  window.selectBlock = i => { selIdx = i; renderCanvas(); };
+  window.addBlock = kind => {
+    blocks.push(makeBlock(kind));
+    selIdx = blocks.length - 1;
+    document.getElementById('edSavedTxt').textContent = 'Unsaved changes';
+    renderCanvas();
+  };
+  window.moveBlock = (i, dir) => {
+    const j = i + dir;
+    if (j < 0 || j >= blocks.length) return;
+    [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+    selIdx = j;
+    renderCanvas();
+  };
+  window.dupBlock = i => {
+    const copy = JSON.parse(JSON.stringify(blocks[i]));
+    copy.id = 'b-' + Math.random().toString(36).slice(2,8);
+    blocks.splice(i + 1, 0, copy);
+    selIdx = i + 1;
+    renderCanvas();
+  };
+  window.removeBlock = i => { blocks.splice(i, 1); selIdx = -1; renderCanvas(); };
+
+  window.updateDesign = () => {
+    design.pageSize = document.getElementById('dPageSize').value;
+    design.font = document.getElementById('dFont').value;
+    design.accent = document.getElementById('dAccent').value;
+    design.margin = +document.getElementById('dMargin').value || 48;
+    design.baseSize = +document.getElementById('dSize').value || 14;
+    document.getElementById('edSavedTxt').textContent = 'Unsaved changes';
+    renderCanvas();
+  };
+
+  window.zoomBy = d => {
+    zoom = Math.max(50, Math.min(140, zoom + d));
+    document.getElementById('edZoomLbl').textContent = zoom + '%';
+    document.getElementById('edSheet').style.transform = `scale(${zoom/100})`;
+  };
+
+  function buildFullHtml() {
+    const name = esc(document.getElementById('edName').value || 'Template');
+    const body = blocks.map(b => renderBlockHtml(b, true)).join('\n');
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${name}</title></head><body style="margin:0;background:#f8fafc;font-family:${fontCss(design.font)};font-size:${design.baseSize||14}px;line-height:${design.lineHeight||1.6};color:#0f172a;"><div style="max-width:780px;margin:24px auto;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.08);"><div style="height:6px;background:${esc(design.accent||'#2f6bff')};"></div><div style="padding:${design.margin||48}px;">${body}</div></div></body></html>`;
+  }
+
+  window.previewHtml = () => {
+    document.getElementById('previewFrame').srcdoc = buildFullHtml();
+    document.getElementById('previewModal').style.display = 'flex';
+  };
+
+  window.exportHtml = () => {
+    const blob = new Blob([buildFullHtml()], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (document.getElementById('edName').value || 'template').replace(/[^a-z0-9\-_]+/gi, '_') + '.html';
+    a.click();
+  };
+
+  function setStatusBadge(st) {
+    tplStatus = st;
+    const b = document.getElementById('edStatusBadge');
+    const map = { active:['#dcfce7','#166534','Active'], draft:['#fef3c7','#92400e','Draft'], inactive:['#f1f5f9','#475569','Inactive'], archived:['#fee2e2','#991b1b','Archived'] };
+    const m = map[st] || map.draft;
+    b.style.background = m[0]; b.style.color = m[1]; b.textContent = m[2];
+  }
+
+  window.saveTemplate = async () => {
+    const name = document.getElementById('edName').value.trim();
+    const type = document.getElementById('edType').value;
+    if (name.length < 2) { showMsg('Enter a template name first.', false); return; }
+    const payload = { name, type, status: tplStatus, blocks, design };
+    const r = tplId
+      ? await fetch(`/api/v1/templatehub/templates/${tplId}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) })
+      : await fetch('/api/v1/templatehub/templates', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    if (!r.ok) { showMsg('Save failed.', false); return; }
+    const saved = await r.json();
+    if (!tplId) { tplId = saved.id; history.replaceState(null, '', `/TemplateHub/Editor/${tplId}`); }
+    document.getElementById('edSavedTxt').textContent = 'Saved ' + new Date().toLocaleTimeString();
+    showMsg('Template saved to PostgreSQL.', true);
+  };
+
+  window.publishTemplate = async () => {
+    setStatusBadge('active');
+    await saveTemplate();
+    showMsg('Template published (Active).', true);
+  };
+
+  async function init() {
+    if (!tplId) {
+      document.getElementById('edName').value = 'Untitled Template';
+      blocks = [{ id:'b-1', kind:'title', text:'Untitled Template' }, { id:'b-2', kind:'text', text:'Start adding your content here...' }];
+      renderCanvas();
+      return;
+    }
+    const r = await fetch(`/api/v1/templatehub/templates/${tplId}`);
+    if (!r.ok) { showMsg('Template not found.', false); return; }
+    const t = await r.json();
+    document.getElementById('edName').value = t.name;
+    document.getElementById('edType').value = t.type;
+    setStatusBadge(t.status);
+    blocks = Array.isArray(t.blocks) ? t.blocks : [];
+    design = Object.assign(design, t.design || {});
+    document.getElementById('dPageSize').value = design.pageSize || 'a4';
+    document.getElementById('dFont').value = design.font || 'sans';
+    document.getElementById('dAccent').value = design.accent || '#2f6bff';
+    document.getElementById('dMargin').value = design.margin || 48;
+    document.getElementById('dSize').value = design.baseSize || 14;
+    renderCanvas();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    wirePaletteAndCanvasDrop();
+    init();
+  });
+</script>
+}

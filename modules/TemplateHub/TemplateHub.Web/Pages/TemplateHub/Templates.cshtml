@@ -1,0 +1,355 @@
+@page "/TemplateHub/Templates"
+@model TemplateHub.Web.Pages.TemplateHub.TemplatesModel
+@{
+    ViewData["Title"] = "Templates Library";
+    ViewData["PageHeading"] = "TemplateHub Library";
+    ViewData["PageSubtitle"] = "Create, manage, filter, and publish document, legal form, and flowchart templates";
+    ViewData["ActivePage"] = "TemplateHubLibrary";
+}
+
+<style>
+  .th-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .th-tab { border:1px solid var(--bd); background:var(--sf); color:var(--ts); padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .th-tab.active { background:var(--ta,#1d4ed8); color:#fff; border-color:var(--ta,#1d4ed8); }
+  .th-tab .cnt { font-size:11px; opacity:.8; background:rgba(15,23,42,.08); padding:1px 6px; border-radius:999px; }
+  .th-tab.active .cnt { background:rgba(255,255,255,.22); color:#fff; }
+  .th-views { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .th-view-chip { display:inline-flex; align-items:center; gap:6px; background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; border-radius:999px; padding:3px 10px; font-size:11.5px; cursor:pointer; }
+  .th-view-chip button { border:none; background:none; color:#1e40af; cursor:pointer; font-weight:700; padding:0; line-height:1; }
+  .th-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(265px,1fr)); gap:14px; }
+  .th-card { display:flex; flex-direction:column; border:1px solid var(--bd); border-radius:8px; background:var(--sf); overflow:hidden; transition:border-color .15s,box-shadow .15s; }
+  .th-card:hover { border-color:var(--ta,#1d4ed8); box-shadow:0 6px 18px rgba(15,23,42,.07); }
+  .th-card-top { height:6px; }
+  .th-card-body { padding:14px; flex:1; display:flex; flex-direction:column; gap:8px; }
+  .th-card-foot { padding:10px 14px; border-top:.5px solid var(--bd); background:var(--s2,#f8fafc); display:flex; gap:6px; align-items:center; justify-content:space-between; }
+  .th-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700; }
+  .th-bulk { display:none; position:sticky; bottom:12px; z-index:40; margin-top:14px; background:#0f172a; color:#fff; padding:10px 16px; border-radius:8px; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(15,23,42,.25); }
+  .th-bulk.show { display:flex; }
+</style>
+
+<div id="thMsg" style="display:none;padding:10px 14px;border-radius:6px;margin-bottom:12px;font-size:12.5px;"></div>
+
+<div class="th-views" id="thViews"></div>
+
+<div class="th-tabs" id="thTabs">
+  <button type="button" class="th-tab active" data-tab="all">All <span class="cnt" id="c-all">0</span></button>
+  <button type="button" class="th-tab" data-tab="active">Active <span class="cnt" id="c-active">0</span></button>
+  <button type="button" class="th-tab" data-tab="draft">Draft <span class="cnt" id="c-draft">0</span></button>
+  <button type="button" class="th-tab" data-tab="inactive">Inactive <span class="cnt" id="c-inactive">0</span></button>
+  <button type="button" class="th-tab" data-tab="archived">Archived <span class="cnt" id="c-archived">0</span></button>
+</div>
+
+<div class="card" style="margin-bottom:14px;">
+  <div class="card-body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 14px;">
+    <input id="thSearch" class="inp" style="flex:1;min-width:200px;" placeholder="Search templates by name..." autocomplete="off" />
+    <select id="thType" class="inp" style="width:155px;">
+      <option value="all">All types</option>
+      <option value="article">Article</option>
+      <option value="bulletin">Bulletin</option>
+      <option value="journal">Journal</option>
+      <option value="legal">Legal Form</option>
+      <option value="flowchart">Flowchart</option>
+    </select>
+    <select id="thSort" class="inp" style="width:165px;">
+      <option value="updated">Recently updated</option>
+      <option value="name">Name A–Z</option>
+      <option value="status">Status</option>
+    </select>
+    <button type="button" class="btn btn-sm" id="viewGridBtn" onclick="setView('grid')" title="Grid view"><i class="ti ti-layout-grid"></i></button>
+    <button type="button" class="btn btn-sm" id="viewListBtn" onclick="setView('list')" title="List view"><i class="ti ti-list"></i></button>
+    <button type="button" class="btn btn-sm" onclick="saveCurrentView()"><i class="ti ti-bookmark-plus"></i> Save View</button>
+    <button type="button" class="btn btn-sm btn-accent" onclick="openCreateModal()"><i class="ti ti-plus"></i> New Template</button>
+  </div>
+</div>
+
+<div id="thHost"><div class="card" style="padding:28px;text-align:center;color:var(--tm);">Loading templates...</div></div>
+
+<div class="th-bulk" id="thBulk">
+  <strong id="thBulkCnt">0 selected</strong>
+  <button type="button" class="btn btn-xs" style="background:#16a34a;color:#fff;border-color:#16a34a;" onclick="bulkAction('active')">Activate</button>
+  <button type="button" class="btn btn-xs" style="background:#d97706;color:#fff;border-color:#d97706;" onclick="bulkAction('inactive')">Deactivate</button>
+  <button type="button" class="btn btn-xs" style="background:#475569;color:#fff;border-color:#475569;" onclick="bulkAction('archived')">Archive</button>
+  <button type="button" class="btn btn-xs" style="background:#dc2626;color:#fff;border-color:#dc2626;" onclick="bulkAction('delete')">Delete</button>
+  <button type="button" class="btn btn-xs" style="margin-left:auto;" onclick="clearSelection()">Clear</button>
+</div>
+
+<!-- Create Modal -->
+<div id="createModal" class="modal-overlay" style="display:none;">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="card-hdr">
+      <div class="card-title"><i class="ti ti-file-plus"></i> Create New Template</div>
+      <button type="button" class="btn btn-xs" onclick="closeCreateModal()">✕</button>
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:var(--tm);margin-bottom:5px;">TEMPLATE NAME *</label>
+        <input id="newTplName" class="inp" placeholder="e.g. Employment Offer Letter" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:var(--tm);margin-bottom:5px;">TEMPLATE TYPE *</label>
+        <select id="newTplType" class="inp">
+          <option value="article">Article</option>
+          <option value="bulletin">Bulletin</option>
+          <option value="journal">Journal</option>
+          <option value="legal">Legal Form</option>
+          <option value="flowchart">Flowchart</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn btn-sm" onclick="closeCreateModal()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-accent" onclick="createTemplate()">Create &amp; Open Editor</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  const TYPE_META = {
+    article:   { color: '#c2373f', bg: '#fbe9ea', text: '#991b1b', label: 'Article' },
+    bulletin:  { color: '#2f6bff', bg: '#e9f0ff', text: '#1d4ed8', label: 'Bulletin' },
+    journal:   { color: '#7a5af8', bg: '#efeaff', text: '#5b21b6', label: 'Journal' },
+    legal:     { color: '#12224a', bg: '#e6eaf5', text: '#1e293b', label: 'Legal Form' },
+    flowchart: { color: '#0e93b4', bg: '#e3f5fa', text: '#0e7490', label: 'Flowchart' }
+  };
+  const STATUS_META = {
+    active:   { bg: '#dcfce7', text: '#166534', label: 'Active' },
+    draft:    { bg: '#fef3c7', text: '#92400e', label: 'Draft' },
+    inactive: { bg: '#f1f5f9', text: '#475569', label: 'Inactive' },
+    archived: { bg: '#fee2e2', text: '#991b1b', label: 'Archived' }
+  };
+
+  let curTab = 'all';
+  let curView = 'grid';
+  let rows = [];
+  let selected = new Set();
+  let searchTimer = null;
+
+  function showMsg(txt, ok) {
+    const el = document.getElementById('thMsg');
+    el.textContent = txt;
+    el.style.display = 'block';
+    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.style.color = ok ? '#166534' : '#991b1b';
+    setTimeout(() => { el.style.display = 'none'; }, 4000);
+  }
+
+  function setView(v) {
+    curView = v;
+    document.getElementById('viewGridBtn').classList.toggle('btn-accent', v === 'grid');
+    document.getElementById('viewListBtn').classList.toggle('btn-accent', v === 'list');
+    renderTemplates();
+  }
+
+  function updateBulkBar() {
+    document.getElementById('thBulkCnt').textContent = `${selected.size} selected`;
+    document.getElementById('thBulk').classList.toggle('show', selected.size > 0);
+  }
+
+  window.toggleSel = id => {
+    if (selected.has(id)) selected.delete(id); else selected.add(id);
+    updateBulkBar();
+  };
+  window.clearSelection = () => { selected.clear(); renderTemplates(); updateBulkBar(); };
+
+  function renderTemplates() {
+    const host = document.getElementById('thHost');
+    if (!rows.length) {
+      host.innerHTML = '<div class="card" style="padding:36px;text-align:center;color:var(--tm);">No templates match your current filter.</div>';
+      return;
+    }
+
+    if (curView === 'grid') {
+      host.innerHTML = '<div class="th-grid">' + rows.map(t => {
+        const tm = TYPE_META[t.type] || TYPE_META.article;
+        const sm = STATUS_META[t.status] || STATUS_META.draft;
+        const accent = (t.design && t.design.accent) || tm.color;
+        const chk = selected.has(t.id) ? 'checked' : '';
+        return `<div class="th-card">
+          <div class="th-card-top" style="background:${esc(accent)};"></div>
+          <div class="th-card-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;">
+                <input type="checkbox" ${chk} onchange="toggleSel('${t.id}')" />
+                <a href="/TemplateHub/Editor/${t.id}" style="font-weight:700;font-size:13.5px;color:var(--tp);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.name)}</a>
+              </label>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="th-chip" style="background:${tm.bg};color:${tm.text};">${tm.label}</span>
+              <span class="th-chip" style="background:${sm.bg};color:${sm.text};">${sm.label}</span>
+              <span class="th-chip" style="background:var(--s2);color:var(--tm);">${t.blockCount} block(s)</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--tm);margin-top:auto;">Updated ${new Date(t.updatedAt).toLocaleString('en-MY', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })}</div>
+          </div>
+          <div class="th-card-foot">
+            <a href="/TemplateHub/Editor/${t.id}" class="btn btn-xs btn-accent"><i class="ti ti-edit"></i> Edit</a>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn btn-xs" title="Duplicate" onclick="dupTpl('${t.id}')"><i class="ti ti-copy"></i></button>
+              <button type="button" class="btn btn-xs" title="Delete" style="color:#dc2626;" onclick="delTpl('${t.id}')"><i class="ti ti-trash"></i></button>
+            </div>
+          </div>
+        </div>`;
+      }).join('') + '</div>';
+    } else {
+      host.innerHTML = `<div class="card" style="overflow:hidden;">
+        <table class="tbl" style="width:100%;table-layout:fixed;">
+          <thead>
+            <tr>
+              <th style="width:4%;"></th>
+              <th style="width:32%;">Template Name</th>
+              <th style="width:14%;">Type</th>
+              <th style="width:12%;">Status</th>
+              <th style="width:10%;">Blocks</th>
+              <th style="width:14%;">Updated</th>
+              <th style="width:14%;text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(t => {
+              const tm = TYPE_META[t.type] || TYPE_META.article;
+              const sm = STATUS_META[t.status] || STATUS_META.draft;
+              const chk = selected.has(t.id) ? 'checked' : '';
+              return `<tr>
+                <td><input type="checkbox" ${chk} onchange="toggleSel('${t.id}')" /></td>
+                <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><a href="/TemplateHub/Editor/${t.id}" style="font-weight:600;color:var(--ta);text-decoration:none;">${esc(t.name)}</a></td>
+                <td><span class="th-chip" style="background:${tm.bg};color:${tm.text};">${tm.label}</span></td>
+                <td><span class="th-chip" style="background:${sm.bg};color:${sm.text};">${sm.label}</span></td>
+                <td>${t.blockCount}</td>
+                <td style="font-size:11.5px;color:var(--tm);">${new Date(t.updatedAt).toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' })}</td>
+                <td style="text-align:right;">
+                  <a href="/TemplateHub/Editor/${t.id}" class="btn btn-xs btn-accent">Edit</a>
+                  <button type="button" class="btn btn-xs" onclick="dupTpl('${t.id}')" title="Duplicate"><i class="ti ti-copy"></i></button>
+                  <button type="button" class="btn btn-xs" style="color:#dc2626;" onclick="delTpl('${t.id}')" title="Delete"><i class="ti ti-trash"></i></button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    }
+  }
+
+  async function loadTemplates() {
+    const q = document.getElementById('thSearch').value.trim();
+    const type = document.getElementById('thType').value;
+    const sort = document.getElementById('thSort').value;
+    const url = `/api/v1/templatehub/templates?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&status=${encodeURIComponent(curTab)}&sort=${encodeURIComponent(sort)}`;
+    const d = await (await fetch(url)).json();
+    rows = d.items || [];
+    const c = d.counts || {};
+    ['all','active','draft','inactive','archived'].forEach(k => {
+      const el = document.getElementById('c-' + k);
+      if (el) el.textContent = c[k] ?? 0;
+    });
+    renderTemplates();
+    updateBulkBar();
+  }
+
+  async function loadViews() {
+    const views = await (await fetch('/api/v1/templatehub/views')).json();
+    const host = document.getElementById('thViews');
+    if (!Array.isArray(views) || !views.length) { host.innerHTML = ''; return; }
+    host.innerHTML = '<span style="font-size:11px;font-weight:700;color:var(--tm);text-transform:uppercase;">Saved Views:</span>' +
+      views.map(v => `<span class="th-view-chip" onclick="applyView('${esc(v.tab)}','${esc(v.typeFilter)}','${esc(v.sortBy)}')">
+        <i class="ti ti-bookmark"></i> ${esc(v.name)}
+        <button type="button" onclick="event.stopPropagation();deleteView('${v.id}')" title="Remove view">×</button>
+      </span>`).join('');
+  }
+
+  window.applyView = (tab, type, sort) => {
+    curTab = tab || 'all';
+    document.querySelectorAll('.th-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === curTab));
+    document.getElementById('thType').value = type || 'all';
+    document.getElementById('thSort').value = sort || 'updated';
+    loadTemplates();
+  };
+
+  window.saveCurrentView = async () => {
+    const name = prompt('Enter a name for this saved view:');
+    if (!name || !name.trim()) return;
+    await fetch('/api/v1/templatehub/views', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name.trim(),
+        tab: curTab,
+        type: document.getElementById('thType').value,
+        sort: document.getElementById('thSort').value
+      })
+    });
+    showMsg('Saved view created.', true);
+    await loadViews();
+  };
+
+  window.deleteView = async id => {
+    await fetch(`/api/v1/templatehub/views/${id}`, { method: 'DELETE' });
+    await loadViews();
+  };
+
+  window.openCreateModal = () => {
+    document.getElementById('newTplName').value = '';
+    document.getElementById('createModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('newTplName').focus(), 50);
+  };
+  window.closeCreateModal = () => { document.getElementById('createModal').style.display = 'none'; };
+
+  window.createTemplate = async () => {
+    const name = document.getElementById('newTplName').value.trim();
+    const type = document.getElementById('newTplType').value;
+    if (name.length < 2) { showMsg('Enter a template name (min 2 chars).', false); return; }
+    const r = await fetch('/api/v1/templatehub/templates', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, type, status: 'draft' })
+    });
+    if (!r.ok) { showMsg('Failed to create template.', false); return; }
+    const created = await r.json();
+    window.location.href = `/TemplateHub/Editor/${created.id}`;
+  };
+
+  window.dupTpl = async id => {
+    const r = await fetch(`/api/v1/templatehub/templates/${id}/duplicate`, { method: 'POST' });
+    if (r.ok) { showMsg('Template duplicated.', true); await loadTemplates(); }
+  };
+
+  window.delTpl = async id => {
+    if (!confirm('Delete this template?')) return;
+    const r = await fetch(`/api/v1/templatehub/templates/${id}`, { method: 'DELETE' });
+    if (r.ok) { selected.delete(id); showMsg('Template deleted.', true); await loadTemplates(); }
+  };
+
+  window.bulkAction = async action => {
+    if (!selected.size) return;
+    if (action === 'delete' && !confirm(`Delete ${selected.size} selected template(s)?`)) return;
+    const r = await fetch('/api/v1/templatehub/templates/bulk', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: Array.from(selected), action })
+    });
+    if (r.ok) {
+      const d = await r.json();
+      showMsg(`Updated ${d.affected} template(s).`, true);
+      selected.clear();
+      await loadTemplates();
+    }
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setView('grid');
+    document.querySelectorAll('.th-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        curTab = btn.dataset.tab;
+        document.querySelectorAll('.th-tab').forEach(b => b.classList.toggle('active', b === btn));
+        loadTemplates();
+      });
+    });
+    document.getElementById('thSearch').addEventListener('keyup', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadTemplates, 180);
+    });
+    document.getElementById('thType').addEventListener('change', loadTemplates);
+    document.getElementById('thSort').addEventListener('change', loadTemplates);
+    loadViews();
+    loadTemplates();
+  });
+</script>
+}

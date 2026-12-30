@@ -17,6 +17,12 @@
     <Project Path="modules/CemsHub/CemsHub.Infrastructure/CemsHub.Infrastructure.csproj" />
     <Project Path="modules/CemsHub/CemsHub.Web/CemsHub.Web.csproj" />
   </Folder>
+  <Folder Name="/modules/TemplateHub/">
+    <Project Path="modules/TemplateHub/TemplateHub.Domain/TemplateHub.Domain.csproj" />
+    <Project Path="modules/TemplateHub/TemplateHub.Application/TemplateHub.Application.csproj" />
+    <Project Path="modules/TemplateHub/TemplateHub.Infrastructure/TemplateHub.Infrastructure.csproj" />
+    <Project Path="modules/TemplateHub/TemplateHub.Web/TemplateHub.Web.csproj" />
+  </Folder>
   <Folder Name="/modules/StateLegislation/">
     <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Contracts/LegalXml.Contracts.csproj" />
     <Project Path="LegalXml.StateLegislation/LegalXml.StateLegislation/src/LegalXml.Parsers/LegalXml.Parsers.csproj" />
