@@ -124,6 +124,54 @@
   </div>
 </div>
 
+<!-- Dynamic Flowchart Studio Modal -->
+<div id="flowStudioModal" class="modal-overlay" style="display:none;z-index:10000;padding:12px;">
+  <div class="modal-box" style="max-width:1280px;width:96vw;height:90vh;display:flex;flex-direction:column;">
+    <div class="card-hdr" style="gap:8px;flex-wrap:wrap;">
+      <div class="card-title"><i class="ti ti-chart-dots-3"></i> Dynamic Flowchart Designer</div>
+      <div style="font-size:11px;color:var(--tm);">Drag shapes freely · Double-click shape to rename · Click Connect to draw arrows</div>
+      <div style="margin-left:auto;display:flex;gap:6px;">
+        <button type="button" class="btn btn-sm" onclick="closeFlowStudio()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-accent" onclick="applyFlowStudio()"><i class="ti ti-check"></i> Apply to Template</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd);background:#f8fafc;">
+      <span style="font-size:10.5px;font-weight:700;color:var(--tm);margin-right:2px;">ADD:</span>
+      <button type="button" class="btn btn-xs" onclick="fsAddNode('terminator')">◯ Start/End</button>
+      <button type="button" class="btn btn-xs" onclick="fsAddNode('process')">▭ Process</button>
+      <button type="button" class="btn btn-xs" onclick="fsAddNode('decision')">◇ Decision</button>
+      <button type="button" class="btn btn-xs" onclick="fsAddNode('io')">▱ I/O</button>
+      <button type="button" class="btn btn-xs" onclick="fsAddNode('document')">📄 Document</button>
+      <button type="button" class="btn btn-xs" onclick="fsAddNode('database')">🛢 Database</button>
+      <span style="width:1px;height:20px;background:var(--bd);margin:0 4px;"></span>
+      <button type="button" class="btn btn-xs" id="fsConnectBtn" onclick="fsToggleConnect()"><i class="ti ti-arrow-right"></i> Connect Arrows</button>
+      <select id="fsConnStyle" class="inp" style="width:110px;padding:3px 6px;font-size:11px;" onchange="fs.connector=this.value;fsRender()">
+        <option value="orthogonal">Orthogonal</option>
+        <option value="curved">Curved</option>
+        <option value="straight">Straight</option>
+      </select>
+      <button type="button" class="btn btn-xs" onclick="fsAutoLayout('TB')" title="Auto-arrange top to bottom">↓ Auto TB</button>
+      <button type="button" class="btn btn-xs" onclick="fsAutoLayout('LR')" title="Auto-arrange left to right">→ Auto LR</button>
+      <label style="font-size:11px;display:flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" id="fsSnapChk" checked /> Snap</label>
+      <button type="button" class="btn btn-xs" style="margin-left:auto;color:#dc2626;" onclick="fsDeleteSelected()"><i class="ti ti-trash"></i> Delete Selected</button>
+    </div>
+    <div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) 230px;min-height:0;overflow:hidden;">
+      <div style="position:relative;overflow:auto;background:#f1f5f9;">
+        <svg id="fsSvg" width="1200" height="800" viewBox="0 0 1200 800" style="display:block;background:#fff;cursor:default;touch-action:none;"></svg>
+      </div>
+      <div style="border-left:1px solid var(--bd);background:#fff;padding:12px;overflow-y:auto;font-size:12px;">
+        <div id="fsInspector" style="color:var(--tm);">Click any shape or arrow to edit it, or drag shapes directly on the canvas.</div>
+        <hr style="border:none;border-top:1px solid var(--bd);margin:14px 0;" />
+        <div style="font-size:10.5px;font-weight:700;color:var(--tm);text-transform:uppercase;margin-bottom:6px;">Theme Colors</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div><div style="font-size:10.5px;color:var(--tm);margin-bottom:2px;">Fill</div><input type="color" id="fsFill" style="width:100%;height:28px;border:1px solid var(--bd);border-radius:4px;" oninput="fs.fill=this.value;fsRender()" /></div>
+          <div><div style="font-size:10.5px;color:var(--tm);margin-bottom:2px;">Border / Text</div><input type="color" id="fsInk" style="width:100%;height:28px;border:1px solid var(--bd);border-radius:4px;" oninput="fs.ink=this.value;fsRender()" /></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 @section Scripts {
 <script>
   const INITIAL_ID = '@(Model.TemplateId?.ToString() ?? "")';
@@ -273,7 +321,7 @@
     if (k === 'image') return `<figure style="margin:12px 0;"><div style="height:${b.height || 160}px;background:#f1f5f9;border:1px dashed #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;">${esc(b.label || 'Image')}</div>${b.caption ? `<figcaption style="font-size:12px;color:#64748b;margin-top:4px;">${esc(b.caption)}</figcaption>` : ''}</figure>`;
     if (k === 'divider') return `<hr style="border:none;border-top:1px solid #cbd5e1;margin:16px 0;" />`;
     if (k === 'spacer') return `<div style="height:${b.height || 20}px;"></div>`;
-    if (k === 'flowchart') return renderFlowSvg(b.flow);
+    if (k === 'flowchart') return `<div ondblclick="event.stopPropagation();openFlowStudio()" title="Double-click to open interactive Flowchart Designer" style="cursor:pointer;">${renderFlowSvg(b.flow)}</div>`;
     if (k === 'field') {
       const ft = String(b.fieldType || 'text').toLowerCase();
       const req = b.required ? '<span style="color:#dc2626;"> *</span>' : '';
@@ -470,6 +518,7 @@
       if (!b.flow) b.flow = defaultFlow();
       const fl = b.flow;
       const shapes = ['terminator','process','decision','io','document','database'];
+      html += `<button type="button" class="btn btn-sm btn-accent" style="width:100%;justify-content:center;margin-bottom:8px;" onclick="openFlowStudio()"><i class="ti ti-arrows-maximize"></i> Open Interactive Designer</button>`;
       html += `<label>Connector Style</label><select class="inp" onchange="blocks[${selIdx}].flow.connector=this.value;renderCanvasOnly()">
         ${['orthogonal','curved','straight'].map(c => `<option value="${c}" ${(fl.connector||'orthogonal')===c?'selected':''}>${c}</option>`).join('')}
       </select>`;
@@ -655,7 +704,249 @@
     renderCanvas();
   }
 
+  // ===== DYNAMIC FLOWCHART STUDIO =====
+  let fs = null;
+  let fsBlockIdx = -1;
+  let fsSel = null; // { type:'node'|'edge', id }
+  let fsConnectMode = false;
+  let fsConnectFrom = null;
+  let fsDrag = null; // { id, ox, oy }
+
+  window.openFlowStudio = (idx) => {
+    fsBlockIdx = (typeof idx === 'number') ? idx : selIdx;
+    if (fsBlockIdx < 0 || !blocks[fsBlockIdx]) return;
+    if (!blocks[fsBlockIdx].flow) blocks[fsBlockIdx].flow = defaultFlow();
+    fs = JSON.parse(JSON.stringify(blocks[fsBlockIdx].flow));
+    fsSel = null;
+    fsConnectMode = false;
+    fsConnectFrom = null;
+    document.getElementById('fsConnectBtn').classList.remove('btn-accent');
+    document.getElementById('fsConnStyle').value = fs.connector || 'orthogonal';
+    document.getElementById('fsFill').value = fs.fill || '#e3f5fa';
+    document.getElementById('fsInk').value = fs.ink || '#12224a';
+    document.getElementById('flowStudioModal').style.display = 'flex';
+    fsRender();
+  };
+
+  window.closeFlowStudio = () => {
+    document.getElementById('flowStudioModal').style.display = 'none';
+    fs = null;
+  };
+
+  window.applyFlowStudio = () => {
+    if (fs && fsBlockIdx >= 0 && blocks[fsBlockIdx]) {
+      blocks[fsBlockIdx].flow = JSON.parse(JSON.stringify(fs));
+      selIdx = fsBlockIdx;
+      document.getElementById('edSavedTxt').textContent = 'Unsaved changes';
+      renderCanvas();
+    }
+    closeFlowStudio();
+  };
+
+  window.fsToggleConnect = () => {
+    fsConnectMode = !fsConnectMode;
+    fsConnectFrom = null;
+    document.getElementById('fsConnectBtn').classList.toggle('btn-accent', fsConnectMode);
+    fsRender();
+  };
+
+  window.fsAddNode = shape => {
+    if (!fs) return;
+    const id = 'n' + Math.random().toString(36).slice(2, 7);
+    const labelMap = { terminator:'Start / End', process:'New Step', decision:'Decision?', io:'Input / Output', document:'Document', database:'Database' };
+    const off = (fs.nodes.length % 6) * 24;
+    fs.nodes.push({ id, shape, label: labelMap[shape] || 'Step', x: 100 + off, y: 100 + off, w: 150, h: shape==='decision'?82:56 });
+    fsSel = { type: 'node', id };
+    fsRender();
+  };
+
+  window.fsDeleteSelected = () => {
+    if (!fs || !fsSel) return;
+    if (fsSel.type === 'node') {
+      fs.nodes = fs.nodes.filter(n => n.id !== fsSel.id);
+      fs.edges = fs.edges.filter(e => e.from !== fsSel.id && e.to !== fsSel.id);
+    } else {
+      fs.edges = fs.edges.filter(e => e.id !== fsSel.id);
+    }
+    fsSel = null;
+    fsRender();
+  };
+
+  window.fsAutoLayout = dir => {
+    if (!fs || !fs.nodes.length) return;
+    fs.direction = dir;
+    fs.nodes.forEach((n, i) => {
+      if (dir === 'LR') { n.x = 60 + i * 210; n.y = 220 - (n.h / 2); }
+      else { n.x = 420 - (n.w / 2); n.y = 40 + i * 100; }
+    });
+    fsRender();
+  };
+
+  function fsSvgPoint(svg, clientX, clientY) {
+    const r = svg.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top };
+  }
+
+  function fsRender() {
+    const svg = document.getElementById('fsSvg');
+    if (!svg || !fs) return;
+    const ink = esc(fs.ink || '#12224a');
+    const fill = esc(fs.fill || '#e3f5fa');
+    const byId = Object.fromEntries(fs.nodes.map(n => [n.id, n]));
+    const conn = fs.connector || 'orthogonal';
+
+    const edgesHtml = (fs.edges || []).map(e => {
+      const a = byId[e.from], b = byId[e.to];
+      if (!a || !b) return '';
+      const acx = a.x + a.w / 2, acy = a.y + a.h / 2, bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+      let x1 = acx, y1 = a.y + a.h, x2 = bcx, y2 = b.y;
+      if (Math.abs(bcx - acx) > Math.abs(bcy - acy) * 1.1) {
+        if (bcx > acx) { x1 = a.x + a.w; y1 = acy; x2 = b.x; y2 = bcy; }
+        else { x1 = a.x; y1 = acy; x2 = b.x + b.w; y2 = bcy; }
+      } else if (bcy < acy) {
+        x1 = acx; y1 = a.y; x2 = bcx; y2 = b.y + b.h;
+      }
+      let d;
+      if (conn === 'straight') d = `M ${x1} ${y1} L ${x2} ${y2}`;
+      else if (conn === 'curved') { const mx = (x1+x2)/2, my = (y1+y2)/2; d = `M ${x1} ${y1} Q ${mx} ${y1}, ${mx} ${my} T ${x2} ${y2}`; }
+      else {
+        const my = (y1+y2)/2;
+        d = Math.abs(y1-y2) > Math.abs(x1-x2)
+          ? `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`
+          : `M ${x1} ${y1} L ${(x1+x2)/2} ${y1} L ${(x1+x2)/2} ${y2} L ${x2} ${y2}`;
+      }
+      const isSel = fsSel && fsSel.type === 'edge' && fsSel.id === e.id;
+      const stroke = isSel ? '#2563eb' : ink;
+      const dash = e.dashed ? 'stroke-dasharray="6,4"' : '';
+      const lx = (x1+x2)/2, ly = (y1+y2)/2 - 4;
+      return `<g class="fs-edge" data-id="${esc(e.id)}" style="cursor:pointer;">
+        <path d="${d}" fill="none" stroke="transparent" stroke-width="14" />
+        <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${isSel?3:2}" ${dash} marker-end="url(#fsArrow)" />
+        ${e.label ? `<rect x="${lx-26}" y="${ly-10}" width="52" height="15" rx="3" fill="#fff" stroke="${isSel?'#2563eb':'none'}"/><text x="${lx}" y="${ly+1}" text-anchor="middle" font-size="11" font-weight="600" fill="${stroke}">${esc(e.label)}</text>` : ''}
+      </g>`;
+    }).join('');
+
+    const nodesHtml = fs.nodes.map(n => {
+      const w = n.w || 150, h = n.h || 56, x = n.x || 0, y = n.y || 0, cx = x + w/2, cy = y + h/2;
+      const isSel = (fsSel && fsSel.type === 'node' && fsSel.id === n.id) || fsConnectFrom === n.id;
+      const stroke = isSel ? '#2563eb' : ink;
+      const sw = isSel ? 2.8 : 1.6;
+      let shape;
+      if (n.shape === 'terminator') shape = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h/2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+      else if (n.shape === 'decision') shape = `<polygon points="${cx},${y} ${x+w},${cy} ${cx},${y+h} ${x},${cy}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+      else if (n.shape === 'io') shape = `<polygon points="${x+14},${y} ${x+w},${y} ${x+w-14},${y+h} ${x},${y+h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+      else if (n.shape === 'document') shape = `<path d="M ${x} ${y} L ${x+w} ${y} L ${x+w} ${y+h-10} Q ${x+w*.75} ${y+h-20} ${cx} ${y+h-8} Q ${x+w*.25} ${y+h+4} ${x} ${y+h-8} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+      else if (n.shape === 'database') shape = `<path d="M ${x} ${y+10} A ${w/2} 10 0 0 1 ${x+w} ${y+10} L ${x+w} ${y+h-10} A ${w/2} 10 0 0 1 ${x} ${y+h-10} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" /><ellipse cx="${cx}" cy="${y+10}" rx="${w/2}" ry="10" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+      else shape = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+      return `<g class="fs-node" data-id="${esc(n.id)}" style="cursor:${fsConnectMode?'crosshair':'move'};">
+        ${shape}
+        <text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}" style="pointer-events:none;user-select:none;">${esc(n.label)}</text>
+      </g>`;
+    }).join('');
+
+    svg.innerHTML = `<defs>
+      <pattern id="fsGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="0.7"/></pattern>
+      <marker id="fsArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${ink}"/></marker>
+    </defs>
+    <rect width="1200" height="800" fill="url(#fsGrid)" />
+    ${edgesHtml}${nodesHtml}`;
+
+    svg.querySelectorAll('.fs-edge').forEach(g => {
+      g.addEventListener('pointerdown', ev => {
+        ev.stopPropagation();
+        fsSel = { type: 'edge', id: g.dataset.id };
+        fsRender();
+      });
+    });
+
+    svg.querySelectorAll('.fs-node').forEach(g => {
+      const id = g.dataset.id;
+      g.addEventListener('pointerdown', ev => {
+        ev.stopPropagation();
+        if (fsConnectMode) {
+          if (!fsConnectFrom) {
+            fsConnectFrom = id;
+            fsSel = { type: 'node', id };
+          } else if (fsConnectFrom !== id) {
+            fs.edges.push({ id: 'e' + Math.random().toString(36).slice(2,7), from: fsConnectFrom, to: id, label: '', dashed: false });
+            fsConnectFrom = null;
+          }
+          fsRender();
+          return;
+        }
+        const n = byId[id];
+        const pt = fsSvgPoint(svg, ev.clientX, ev.clientY);
+        fsSel = { type: 'node', id };
+        fsDrag = { id, ox: pt.x - n.x, oy: pt.y - n.y };
+        svg.setPointerCapture(ev.pointerId);
+        fsRenderInspector();
+      });
+      g.addEventListener('dblclick', ev => {
+        ev.stopPropagation();
+        const n = byId[id];
+        const next = prompt('Shape label:', n.label);
+        if (next !== null) { n.label = next; fsRender(); }
+      });
+    });
+
+    fsRenderInspector();
+  }
+
+  function fsRenderInspector() {
+    const box = document.getElementById('fsInspector');
+    if (!box || !fs) return;
+    if (fsConnectMode) {
+      box.innerHTML = `<div style="padding:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;color:#1e40af;font-size:11.5px;"><strong>Connect Mode Active</strong><br/>${fsConnectFrom ? 'Now click the <b>target</b> shape to draw an arrow.' : 'Click the <b>source</b> shape first.'}</div>`;
+      return;
+    }
+    if (!fsSel) {
+      box.innerHTML = 'Click any shape or arrow to edit it, or drag shapes directly on the canvas.';
+      return;
+    }
+    if (fsSel.type === 'node') {
+      const n = fs.nodes.find(x => x.id === fsSel.id);
+      if (!n) return;
+      box.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Shape Properties</div>
+        <label style="display:block;font-size:10.5px;font-weight:700;color:var(--tm);margin:6px 0 3px;">LABEL</label>
+        <input class="inp" value="${esc(n.label)}" oninput="const x=fs.nodes.find(i=>i.id==='${esc(n.id)}');if(x){x.label=this.value;fsRender();}" />
+        <label style="display:block;font-size:10.5px;font-weight:700;color:var(--tm);margin:8px 0 3px;">SHAPE</label>
+        <select class="inp" onchange="const x=fs.nodes.find(i=>i.id==='${esc(n.id)}');if(x){x.shape=this.value;fsRender();}">
+          ${['terminator','process','decision','io','document','database'].map(s => `<option value="${s}" ${n.shape===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+          <div><label style="font-size:10px;color:var(--tm);">Width</label><input type="number" class="inp" value="${n.w}" onchange="const x=fs.nodes.find(i=>i.id==='${esc(n.id)}');if(x){x.w=Math.max(80,+this.value);fsRender();}" /></div>
+          <div><label style="font-size:10px;color:var(--tm);">Height</label><input type="number" class="inp" value="${n.h}" onchange="const x=fs.nodes.find(i=>i.id==='${esc(n.id)}');if(x){x.h=Math.max(40,+this.value);fsRender();}" /></div>
+        </div>`;
+    } else {
+      const e = fs.edges.find(x => x.id === fsSel.id);
+      if (!e) return;
+      box.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Arrow Properties</div>
+        <label style="display:block;font-size:10.5px;font-weight:700;color:var(--tm);margin:6px 0 3px;">LABEL</label>
+        <input class="inp" value="${esc(e.label||'')}" placeholder="e.g. Yes / No" oninput="const x=fs.edges.find(i=>i.id==='${esc(e.id)}');if(x){x.label=this.value;fsRender();}" />
+        <label style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer;">
+          <input type="checkbox" ${e.dashed?'checked':''} onchange="const x=fs.edges.find(i=>i.id==='${esc(e.id)}');if(x){x.dashed=this.checked;fsRender();}" /> Dashed arrow
+        </label>`;
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    const svg = document.getElementById('fsSvg');
+    if (svg) {
+      svg.addEventListener('pointermove', ev => {
+        if (!fsDrag || !fs) return;
+        const n = fs.nodes.find(x => x.id === fsDrag.id);
+        if (!n) return;
+        const pt = fsSvgPoint(svg, ev.clientX, ev.clientY);
+        const snap = document.getElementById('fsSnapChk').checked ? 10 : 1;
+        n.x = Math.max(0, Math.round((pt.x - fsDrag.ox) / snap) * snap);
+        n.y = Math.max(0, Math.round((pt.y - fsDrag.oy) / snap) * snap);
+        fsRender();
+      });
+      svg.addEventListener('pointerup', () => { fsDrag = null; });
+      svg.addEventListener('pointerdown', () => {
+        if (!fsConnectMode) { fsSel = null; fsRender(); }
+      });
+    }
     wirePaletteAndCanvasDrop();
     init();
   });
