@@ -1,13 +1,13 @@
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using XMLAutoTagger.Application.Common.Interfaces;
-using XMLAutoTagger.Infrastructure.Persistence;
+using XMLAutoTagger.Application.Features.StateLegislation.Queries;
 
 namespace XMLAutoTagger.WebAPI.Pages.StateLegislation;
 
-public class DashboardModel(IPermissionService permissions, ApplicationDbContext context) : PageModel
+public class DashboardModel(IPermissionService permissions, IMediator mediator) : PageModel
 {
     public sealed record CountRow(string Key, int Count);
     public sealed record RecentRow(Guid Id, string Code, string Kind, string Number, string Title,
@@ -28,47 +28,15 @@ public class DashboardModel(IPermissionService permissions, ApplicationDbContext
         if (!await permissions.CanCurrentUserViewScreenAsync("state_records")) return Forbid();
         try
         {
-            TotalRecords = await context.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM state.legislation WHERE deleted_at IS NULL
-                """).SingleAsync(ct);
-
-            NeedsReview = await context.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM state.legislation WHERE deleted_at IS NULL AND status='NEEDS_REVIEW'
-                """).SingleAsync(ct);
-
-            Reviewed = await context.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM state.legislation WHERE deleted_at IS NULL AND status='REVIEWED'
-                """).SingleAsync(ct);
-
-            TotalSections = await context.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM state.sections s
-                JOIN state.legislation l ON l.id=s.legislation_id WHERE l.deleted_at IS NULL
-                """).SingleAsync(ct);
-
-            TotalSchedules = await context.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM state.schedules s
-                JOIN state.legislation l ON l.id=s.legislation_id WHERE l.deleted_at IS NULL
-                """).SingleAsync(ct);
-
-            ByKind = await context.Database.SqlQuery<CountRow>($"""
-                SELECT kind AS "Key", count(*)::int AS "Count"
-                FROM state.legislation WHERE deleted_at IS NULL
-                GROUP BY kind ORDER BY count(*) DESC
-                """).ToListAsync(ct);
-
-            ByState = await context.Database.SqlQuery<CountRow>($"""
-                SELECT state_code AS "Key", count(*)::int AS "Count"
-                FROM state.legislation WHERE deleted_at IS NULL
-                GROUP BY state_code ORDER BY count(*) DESC
-                """).ToListAsync(ct);
-
-            Recent = await context.Database.SqlQuery<RecentRow>($"""
-                SELECT id AS "Id", state_code AS "Code", kind AS "Kind", number AS "Number",
-                    title AS "Title", language AS "Language", status AS "Status",
-                    revision AS "Revision", created_at AS "Created"
-                FROM state.legislation WHERE deleted_at IS NULL
-                ORDER BY created_at DESC, id LIMIT 8
-                """).ToListAsync(ct);
+            var d = await mediator.Send(new GetStateDashboardQuery(), ct);
+            TotalRecords = d.TotalRecords;
+            NeedsReview = d.NeedsReview;
+            Reviewed = d.Reviewed;
+            TotalSections = d.TotalSections;
+            TotalSchedules = d.TotalSchedules;
+            ByKind = d.ByKind.Select(x => new CountRow(x.Key, x.Count)).ToList();
+            ByState = d.ByState.Select(x => new CountRow(x.Key, x.Count)).ToList();
+            Recent = d.Recent.Select(x => new RecentRow(x.Id, x.Code, x.Kind, x.Number, x.Title, x.Language, x.Status, x.Revision, x.Created)).ToList();
         }
         catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
         {

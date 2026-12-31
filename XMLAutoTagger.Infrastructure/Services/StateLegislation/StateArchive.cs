@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
-using XMLAutoTagger.Infrastructure.Persistence;
 using System.Xml.Linq;
+using XMLAutoTagger.Domain.Entities.StateLegislation;
+using XMLAutoTagger.Infrastructure.Persistence;
 
 namespace XMLAutoTagger.Infrastructure.Services.StateLegislation;
 
@@ -10,86 +10,127 @@ public static class StateArchive
         string source, byte[] pdf, Guid user, CancellationToken ct)
     {
         if (documents.Count == 0 || user == Guid.Empty) throw new InvalidDataException("Missing documents or user.");
-        var db = context.Database;
-        await using var transaction = await db.BeginTransactionAsync(ct);
-        var file = Guid.NewGuid();
-        await db.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO state.document_files(id,file_name,pdf,uploaded_by)
-            VALUES ({file},{source},{pdf},{user})
-            """, ct);
+        await using var transaction = await context.Database.BeginTransactionAsync(ct);
+
+        var fileId = Guid.NewGuid();
+        context.StateDocumentFiles.Add(new StateDocumentFile
+        {
+            Id = fileId,
+            FileName = source,
+            Pdf = pdf,
+            UploadedBy = user,
+            UploadedAt = DateTime.UtcNow
+        });
+
         foreach (var item in documents)
         {
             var id = Guid.NewGuid();
             var doc = item.Document;
             var leg = item.Legislation;
             var warnings = string.Join("\n", doc.Warnings);
-            await db.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO state.legislation
-                (id,file_id,state_code,kind,language,document_year,number,title,xml_name,xml_content,warnings)
-                VALUES ({id},{file},{item.Code},{item.Kind},{item.Language},{item.Year},
-                        {doc.Number},{doc.Title},{doc.FileName},{doc.Xml},{warnings})
-                """, ct);
+
+            context.StateLegislationRecords.Add(new StateLegislationRecord
+            {
+                Id = id,
+                FileId = fileId,
+                StateCode = item.Code,
+                Kind = item.Kind,
+                Language = item.Language,
+                DocumentYear = item.Year,
+                Number = doc.Number,
+                Title = doc.Title,
+                XmlName = doc.FileName,
+                XmlContent = doc.Xml,
+                Warnings = warnings,
+                Status = "NEEDS_REVIEW",
+                CreatedAt = DateTime.UtcNow,
+                Revision = 1
+            });
+
             if (leg.Element("PREAMBLE") is XElement preamble)
-                await db.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO state.preamble(legislation_id,content) VALUES ({id},{preamble.ToString()})
-                    """, ct);
+            {
+                context.StatePreambles.Add(new StatePreamble
+                {
+                    LegislationId = id,
+                    Content = preamble.ToString()
+                });
+            }
+
             string Field(string name) => leg.Element(name)?.Value ?? "";
             if (item.Kind == "STATEAMENDING")
-                await db.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO state.amendment(legislation_id,principal_number,principal_title,principal_reference)
-                    VALUES ({id},{Field("PRINCIPALACTNO")},{Field("PRINCIPALACTTITLE")},{Field("PRINCIPALACTDFN")})
-                    """, ct);
+            {
+                context.StateAmendments.Add(new StateAmendment
+                {
+                    LegislationId = id,
+                    PrincipalNumber = Field("PRINCIPALACTNO"),
+                    PrincipalTitle = Field("PRINCIPALACTTITLE"),
+                    PrincipalReference = Field("PRINCIPALACTDFN")
+                });
+            }
 
             if (item.Kind == "STATESUBSIDIARY")
-                await db.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO state.subsidiary(legislation_id,parent_reference)
-                    VALUES ({id},{Field("PRINCIPALACTDFN")})
-                    ON CONFLICT (legislation_id) DO NOTHING
-                    """, ct);
+            {
+                context.StateSubsidiaries.Add(new StateSubsidiary
+                {
+                    LegislationId = id,
+                    ParentReference = Field("PRINCIPALACTDFN")
+                });
+            }
 
-            // Persist schedules & schedule tables when present
             var scheduleNodes = leg.Elements("SCHEDULE").ToList();
             for (var si = 0; si < scheduleNodes.Count; si++)
             {
                 var sch = scheduleNodes[si];
                 var schOrd = si + 1;
-                await db.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO state.schedules(legislation_id,ordinal,content)
-                    VALUES ({id},{schOrd},{sch.ToString()})
-                    """, ct);
+                context.StateSchedules.Add(new StateSchedule
+                {
+                    LegislationId = id,
+                    Ordinal = schOrd,
+                    Content = sch.ToString()
+                });
+
                 var tableNodes = sch.Descendants("table").Concat(sch.Descendants("TABLE")).ToList();
                 for (var ti = 0; ti < tableNodes.Count; ti++)
                 {
-                    await db.ExecuteSqlInterpolatedAsync($"""
-                        INSERT INTO state.schedule_tables(legislation_id,schedule_ordinal,ordinal,content)
-                        VALUES ({id},{schOrd},{ti + 1},{tableNodes[ti].ToString()})
-                        """, ct);
+                    context.StateScheduleTables.Add(new StateScheduleTable
+                    {
+                        LegislationId = id,
+                        ScheduleOrdinal = schOrd,
+                        Ordinal = ti + 1,
+                        Content = tableNodes[ti].ToString()
+                    });
                 }
             }
 
-            // Expand whole sets at once instead of issuing one command per paragraph.
-            var sections = leg.Elements("SECTION").Select((section, index) => new
+            var sectionNodes = leg.Elements("SECTION").ToList();
+            for (var index = 0; index < sectionNodes.Count; index++)
             {
-                ordinal = index + 1,
-                number = section.Descendants("SNO").FirstOrDefault()?.Value,
-                title = section.Descendants("ST").FirstOrDefault()?.Value,
-                content = section.ToString(),
-                paragraphs = section.Descendants("p").Where(p => !p.Descendants("SNO").Any())
-                    .Select(p => p.ToString())
-            });
-            var payload = System.Text.Json.JsonSerializer.Serialize(sections);
-            await db.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO state.sections(legislation_id,ordinal,number,title,content)
-                SELECT {id},ordinal,number,title,content FROM jsonb_to_recordset({payload}::jsonb)
-                    AS s(ordinal int,number text,title text,content text)
-                """, ct);
-            await db.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO state.paragraphs(legislation_id,section_ordinal,ordinal,content)
-                SELECT {id},s.ordinal,p.position,p.content FROM jsonb_to_recordset({payload}::jsonb)
-                    AS s(ordinal int,paragraphs jsonb)
-                CROSS JOIN LATERAL jsonb_array_elements_text(s.paragraphs) WITH ORDINALITY AS p(content,position)
-                """, ct);
+                var section = sectionNodes[index];
+                var secOrd = index + 1;
+                context.StateSections.Add(new StateSection
+                {
+                    LegislationId = id,
+                    Ordinal = secOrd,
+                    Number = section.Descendants("SNO").FirstOrDefault()?.Value,
+                    Title = section.Descendants("ST").FirstOrDefault()?.Value,
+                    Content = section.ToString()
+                });
+
+                var paraNodes = section.Descendants("p").Where(p => !p.Descendants("SNO").Any()).ToList();
+                for (var pi = 0; pi < paraNodes.Count; pi++)
+                {
+                    context.StateParagraphs.Add(new StateParagraph
+                    {
+                        LegislationId = id,
+                        SectionOrdinal = secOrd,
+                        Ordinal = pi + 1,
+                        Content = paraNodes[pi].ToString()
+                    });
+                }
+            }
         }
+
+        await context.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
 }

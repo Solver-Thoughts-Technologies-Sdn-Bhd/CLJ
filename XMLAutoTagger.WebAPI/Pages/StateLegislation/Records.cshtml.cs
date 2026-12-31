@@ -1,14 +1,14 @@
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using System.Xml.Linq;
 using XMLAutoTagger.Application.Common.Interfaces;
-using XMLAutoTagger.Infrastructure.Persistence;
+using XMLAutoTagger.Application.Features.StateLegislation.Commands;
+using XMLAutoTagger.Application.Features.StateLegislation.Queries;
 
 namespace XMLAutoTagger.WebAPI.Pages.StateLegislation;
 
-public class RecordsModel(IPermissionService permissions, ICurrentUserService user, ApplicationDbContext context) : PageModel
+public class RecordsModel(IPermissionService permissions, ICurrentUserService user, IMediator mediator) : PageModel
 {
     public sealed record Row(Guid Id, string Code, string Kind, string Title, string Number,
         int? Year, string Language, string Status, DateTime Created, int Revision);
@@ -53,82 +53,26 @@ public class RecordsModel(IPermissionService permissions, ICurrentUserService us
         {
             if (id.HasValue)
             {
-                Selected = await context.Database.SqlQuery<Detail>($"""
-                    SELECT l.id AS "Id", l.xml_name AS "Name", l.state_code AS "Code", l.kind AS "Kind",
-                        l.language AS "Language", l.document_year AS "Year", l.number AS "Number",
-                        l.title AS "Title", l.xml_content AS "Xml", l.warnings AS "Warnings",
-                        coalesce(h.note,'') AS "Note", l.status AS "Status",
-                        l.revision AS "Revision", f.file_name AS "Source"
-                    FROM state.legislation l JOIN state.document_files f ON f.id=l.file_id
-                    LEFT JOIN state.review_history h ON h.legislation_id=l.id AND h.revision=l.revision
-                    WHERE l.id={id.Value} AND l.deleted_at IS NULL
-                    """).SingleOrDefaultAsync(ct);
+                var full = await mediator.Send(new GetStateRecordByIdQuery(id.Value), ct);
+                if (full is null) return NotFound();
 
-                if (Selected == null) return NotFound();
-
-                PreambleContent = await context.Database.SqlQuery<string>($"""
-                    SELECT content AS "Value" FROM state.preamble WHERE legislation_id={id.Value}
-                    """).SingleOrDefaultAsync(ct);
-
-                if (Selected.Kind == "STATEAMENDING")
-                {
-                    Amendment = await context.Database.SqlQuery<AmendmentRow>($"""
-                        SELECT principal_number AS "PrincipalNumber",
-                            principal_title AS "PrincipalTitle",
-                            principal_reference AS "PrincipalReference"
-                        FROM state.amendment WHERE legislation_id={id.Value}
-                        """).SingleOrDefaultAsync(ct);
-                }
-
-                if (Selected.Kind == "STATESUBSIDIARY")
-                {
-                    SubsidiaryParent = await context.Database.SqlQuery<string>($"""
-                        SELECT coalesce(parent_reference,'') AS "Value" FROM state.subsidiary WHERE legislation_id={id.Value}
-                        """).SingleOrDefaultAsync(ct);
-                }
-
-                Sections = await context.Database.SqlQuery<SectionRow>($"""
-                    SELECT ordinal AS "Ordinal", number AS "Number", title AS "Title", content AS "Content"
-                    FROM state.sections WHERE legislation_id={id.Value} ORDER BY ordinal
-                    """).ToListAsync(ct);
-
-                Paragraphs = await context.Database.SqlQuery<ParagraphRow>($"""
-                    SELECT section_ordinal AS "SectionOrdinal", ordinal AS "Ordinal", content AS "Content"
-                    FROM state.paragraphs WHERE legislation_id={id.Value} ORDER BY section_ordinal, ordinal
-                    """).ToListAsync(ct);
-
-                Schedules = await context.Database.SqlQuery<ScheduleRow>($"""
-                    SELECT ordinal AS "Ordinal", content AS "Content"
-                    FROM state.schedules WHERE legislation_id={id.Value} ORDER BY ordinal
-                    """).ToListAsync(ct);
-
-                ScheduleTables = await context.Database.SqlQuery<ScheduleTableRow>($"""
-                    SELECT schedule_ordinal AS "ScheduleOrdinal", ordinal AS "Ordinal", content AS "Content"
-                    FROM state.schedule_tables WHERE legislation_id={id.Value} ORDER BY schedule_ordinal, ordinal
-                    """).ToListAsync(ct);
-
+                var d = full.Detail;
+                Selected = new Detail(d.Id, d.Name, d.Code, d.Kind, d.Language, d.Year, d.Number,
+                    d.Title, d.Xml, d.Warnings, d.Note, d.Status, d.Revision, d.Source);
+                PreambleContent = full.PreambleContent;
+                Amendment = full.Amendment is null ? null
+                    : new AmendmentRow(full.Amendment.PrincipalNumber, full.Amendment.PrincipalTitle, full.Amendment.PrincipalReference);
+                SubsidiaryParent = full.SubsidiaryParent;
+                Sections = full.Sections.Select(s => new SectionRow(s.Ordinal, s.Number, s.Title, s.Content)).ToList();
+                Paragraphs = full.Paragraphs.Select(p => new ParagraphRow(p.SectionOrdinal, p.Ordinal, p.Content)).ToList();
+                Schedules = full.Schedules.Select(s => new ScheduleRow(s.Ordinal, s.Content)).ToList();
+                ScheduleTables = full.ScheduleTables.Select(t => new ScheduleTableRow(t.ScheduleOrdinal, t.Ordinal, t.Content)).ToList();
                 return Page();
             }
 
             Offset = Math.Clamp(Offset, 0, int.MaxValue - PageSize);
-            var query = context.Database.SqlQueryRaw<Row>("""
-                SELECT id AS "Id", state_code AS "Code", kind AS "Kind", title AS "Title",
-                    number AS "Number", document_year AS "Year", language AS "Language",
-                    status AS "Status", created_at AS "Created", revision AS "Revision"
-                FROM state.legislation WHERE deleted_at IS NULL
-                """);
-            if (!string.IsNullOrEmpty(StateCode)) query = query.Where(x => x.Code == StateCode);
-            if (!string.IsNullOrEmpty(Kind)) query = query.Where(x => x.Kind == Kind);
-            if (!string.IsNullOrEmpty(Language)) query = query.Where(x => x.Language == Language);
-            if (Year != null) query = query.Where(x => x.Year == Year);
-            if (!string.IsNullOrEmpty(Status)) query = query.Where(x => x.Status == Status);
-            if (!string.IsNullOrWhiteSpace(Search))
-            {
-                var term = "%" + Search.Trim() + "%";
-                query = query.Where(x => EF.Functions.ILike(x.Number, term) || EF.Functions.ILike(x.Title, term));
-            }
-            Rows = await query.OrderByDescending(x => x.Created).ThenBy(x => x.Id)
-                .Skip(Offset).Take(PageSize + 1).ToListAsync(ct);
+            var rows = await mediator.Send(new SearchStateRecordsQuery(StateCode, Kind, Language, Year, Status, Search, Offset, PageSize), ct);
+            Rows = rows.Select(x => new Row(x.Id, x.Code, x.Kind, x.Title, x.Number, x.Year, x.Language, x.Status, x.Created, x.Revision)).ToList();
         }
         catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
         {
@@ -140,25 +84,15 @@ public class RecordsModel(IPermissionService permissions, ICurrentUserService us
     public async Task<IActionResult> OnGetDownloadAsync(Guid id, bool pdf, bool inline = false, CancellationToken ct = default)
     {
         if (!await permissions.CanCurrentUserViewScreenAsync("state_records")) return Forbid();
-        if (pdf)
+        var file = await mediator.Send(new GetStateDocumentFileQuery(id, pdf), ct);
+        if (file is null) return NotFound();
+
+        if (pdf && inline)
         {
-            var source = await context.Database.SqlQuery<byte[]>($"""
-                SELECT f.pdf AS "Value" FROM state.document_files f
-                JOIN state.legislation l ON l.file_id=f.id WHERE l.id={id} AND l.deleted_at IS NULL
-                """).SingleOrDefaultAsync(ct);
-            if (source == null) return NotFound();
-            if (inline)
-            {
-                Response.Headers["Content-Disposition"] = $"inline; filename=\"{id}.pdf\"";
-                return File(source, "application/pdf");
-            }
-            return File(source, "application/pdf", $"{id}.pdf");
+            Response.Headers["Content-Disposition"] = $"inline; filename=\"{file.FileName}\"";
+            return File(file.Content, file.ContentType);
         }
-        var xml = await context.Database.SqlQuery<string>($"""
-            SELECT xml_content AS "Value" FROM state.legislation WHERE id={id} AND deleted_at IS NULL
-            """).SingleOrDefaultAsync(ct);
-        return xml == null ? NotFound() : File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml",
-            XElement.Parse(xml).Name.LocalName + ".xml");
+        return File(file.Content, file.ContentType, file.FileName);
     }
 
     public async Task<IActionResult> OnPostReviewAsync(Guid id, int revision, string decision, string? title,
@@ -167,58 +101,13 @@ public class RecordsModel(IPermissionService permissions, ICurrentUserService us
     {
         if (user.UserId is not Guid actor || !await permissions.CanCurrentUserEditScreenAsync("state_records"))
             return Forbid();
-        if (decision is not ("SAVE" or "REVIEWED" or "NEEDS_REVIEW" or "DELETE") || note?.Length > 4000)
-            return BadRequest();
 
-        var previous = await context.Database.SqlQuery<string>($"""
-            SELECT xml_content AS "Value" FROM state.legislation
-            WHERE id={id} AND revision={revision} AND deleted_at IS NULL
-            """).SingleOrDefaultAsync(ct);
-        if (previous == null) return StatusCode(409, "Record changed. Refresh before reviewing again.");
+        var result = await mediator.Send(new SaveStateReviewCommand(
+            id, revision, actor, decision, title, number, year, note,
+            principalNumber, principalTitle, principalReference), ct);
 
-        var root = XElement.Parse(previous, LoadOptions.PreserveWhitespace);
-        var legEl = root.Element("LEGISLATION");
-        var titleElement = legEl?.Element("TITLE");
-        var originalTitle = titleElement?.Value ?? "";
-        title = decision == "DELETE" ? originalTitle : (title?.Trim() ?? "");
-        if (title.Length > 2000 || (decision == "REVIEWED" && title.Length == 0))
-            return BadRequest("Enter a title of up to 2000 characters before marking reviewed.");
-
-        if (titleElement != null && decision != "DELETE")
-            titleElement.Value = title;
-
-        var xml = originalTitle == title ? previous : root.ToString(SaveOptions.DisableFormatting);
-        var newStatusExpr = decision is "REVIEWED" or "NEEDS_REVIEW" ? decision : null;
-
-        var count = await context.Database.ExecuteSqlInterpolatedAsync($"""
-            WITH changed AS (
-                UPDATE state.legislation SET
-                    revision = revision + 1,
-                    title = {title},
-                    number = CASE WHEN {string.IsNullOrWhiteSpace(number)} THEN number ELSE {number?.Trim() ?? ""} END,
-                    document_year = coalesce({year}, document_year),
-                    xml_content = {xml},
-                    status = coalesce({newStatusExpr}, status),
-                    deleted_at = CASE WHEN {decision}='DELETE' THEN now() ELSE NULL END
-                WHERE id={id} AND revision={revision} AND deleted_at IS NULL
-                RETURNING id, revision
-            )
-            INSERT INTO state.review_history(legislation_id,revision,actor_id,action,note,previous_title,new_title)
-            SELECT id,revision,{actor},{decision},{note ?? ""},{originalTitle},{title} FROM changed
-            """, ct);
-
-        if (count != 1) return StatusCode(409, "Record changed. Refresh before reviewing again.");
-
-        if (decision != "DELETE" && (principalNumber != null || principalTitle != null || principalReference != null))
-        {
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
-                UPDATE state.amendment SET
-                    principal_number = coalesce({principalNumber?.Trim()}, principal_number),
-                    principal_title = coalesce({principalTitle?.Trim()}, principal_title),
-                    principal_reference = coalesce({principalReference?.Trim()}, principal_reference)
-                WHERE legislation_id={id}
-                """, ct);
-        }
+        if (!result.Success)
+            return result.Error is null ? StatusCode(result.StatusCode) : StatusCode(result.StatusCode, result.Error);
 
         if (decision == "DELETE")
             return RedirectToPage("./Records");
@@ -232,12 +121,7 @@ public class RecordsModel(IPermissionService permissions, ICurrentUserService us
         if (user.UserId is null || !await permissions.CanCurrentUserEditScreenAsync("state_records"))
             return Forbid();
 
-        var val = preambleContent ?? "";
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO state.preamble(legislation_id, content) VALUES ({id}, {val})
-            ON CONFLICT (legislation_id) DO UPDATE SET content = EXCLUDED.content
-            """, ct);
-
+        await mediator.Send(new SaveStatePreambleCommand(id, preambleContent), ct);
         TempData["SavedMessage"] = "Preamble updated.";
         return RedirectToPage("./Records", new { id, tab = "preamble" });
     }
@@ -248,14 +132,7 @@ public class RecordsModel(IPermissionService permissions, ICurrentUserService us
         if (user.UserId is null || !await permissions.CanCurrentUserEditScreenAsync("state_records"))
             return Forbid();
 
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE state.sections SET
-                number = {sectionNumber?.Trim() ?? ""},
-                title = {sectionTitle?.Trim() ?? ""},
-                content = {sectionContent ?? ""}
-            WHERE legislation_id={id} AND ordinal={ordinal}
-            """, ct);
-
+        await mediator.Send(new SaveStateSectionCommand(id, ordinal, sectionNumber, sectionTitle, sectionContent), ct);
         TempData["SavedMessage"] = $"Section {ordinal} updated.";
         return RedirectToPage("./Records", new { id, tab = "sections" });
     }

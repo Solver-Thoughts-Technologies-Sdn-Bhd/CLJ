@@ -5,6 +5,7 @@ using XMLAutoTagger.Domain.Entities;
 using XMLAutoTagger.Domain.Entities.Legislation;
 using XMLAutoTagger.Domain.Entities.Subsidiary;
 using XMLAutoTagger.Domain.Entities.CaseLaw;
+using XMLAutoTagger.Domain.Entities.StateLegislation;
 
 namespace XMLAutoTagger.Domain.Interfaces
 {
@@ -68,6 +69,18 @@ namespace XMLAutoTagger.Domain.Interfaces
         DbSet<CaseParagraph> CaseParagraphs { get; }
         DbSet<CaseDocumentFile> CaseDocumentFiles { get; }
         DbSet<CaseExtractedTable> CaseExtractedTables { get; }
+
+        // State Legislation (state.*)
+        DbSet<StateDocumentFile> StateDocumentFiles { get; }
+        DbSet<StateLegislationRecord> StateLegislationRecords { get; }
+        DbSet<StatePreamble> StatePreambles { get; }
+        DbSet<StateAmendment> StateAmendments { get; }
+        DbSet<StateSubsidiary> StateSubsidiaries { get; }
+        DbSet<StateSection> StateSections { get; }
+        DbSet<StateParagraph> StateParagraphs { get; }
+        DbSet<StateSchedule> StateSchedules { get; }
+        DbSet<StateScheduleTable> StateScheduleTables { get; }
+        DbSet<StateReviewHistory> StateReviewHistories { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

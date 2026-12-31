@@ -11,6 +11,7 @@ using XMLAutoTagger.Domain.Entities;
 using XMLAutoTagger.Domain.Entities.Legislation;
 using XMLAutoTagger.Domain.Entities.Subsidiary;
 using XMLAutoTagger.Domain.Entities.CaseLaw;
+using XMLAutoTagger.Domain.Entities.StateLegislation;
 using XMLAutoTagger.Domain.Interfaces;
 using XMLAutoTagger.Infrastructure.Persistence.Audit;
 using XMLAutoTagger.Infrastructure.Persistence.Extensions;
@@ -87,6 +88,18 @@ namespace XMLAutoTagger.Infrastructure.Persistence
         public DbSet<CaseParagraph> CaseParagraphs => Set<CaseParagraph>();
         public DbSet<CaseDocumentFile> CaseDocumentFiles => Set<CaseDocumentFile>();
         public DbSet<CaseExtractedTable> CaseExtractedTables => Set<CaseExtractedTable>();
+
+        // State Legislation (state.*)
+        public DbSet<StateDocumentFile> StateDocumentFiles => Set<StateDocumentFile>();
+        public DbSet<StateLegislationRecord> StateLegislationRecords => Set<StateLegislationRecord>();
+        public DbSet<StatePreamble> StatePreambles => Set<StatePreamble>();
+        public DbSet<StateAmendment> StateAmendments => Set<StateAmendment>();
+        public DbSet<StateSubsidiary> StateSubsidiaries => Set<StateSubsidiary>();
+        public DbSet<StateSection> StateSections => Set<StateSection>();
+        public DbSet<StateParagraph> StateParagraphs => Set<StateParagraph>();
+        public DbSet<StateSchedule> StateSchedules => Set<StateSchedule>();
+        public DbSet<StateScheduleTable> StateScheduleTables => Set<StateScheduleTable>();
+        public DbSet<StateReviewHistory> StateReviewHistories => Set<StateReviewHistory>();
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
